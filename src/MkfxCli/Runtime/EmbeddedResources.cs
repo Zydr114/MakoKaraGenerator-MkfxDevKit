@@ -183,58 +183,18 @@ internal static class EmbeddedResources
 
     /// <summary>生成确定性的深色舞台渐变测试背景 PNG（适合人眼审美验收与市场预览）。</summary>
     internal static string EnsureDarkStageBackgroundPath(int width, int height)
+        => BackgroundPresetRenderer.EnsurePresetPath("dark-stage", width, height);
+
+    /// <summary>按内置背景预设名称（不区分大小写，支持 material-stage 别名）生成确定性背景 PNG 并返回路径。</summary>
+    internal static bool TryEnsurePresetBackgroundPath(string spec, int width, int height, out string path)
     {
-        string assetsDir = Path.Combine(GetUserCacheRoot(), "assets");
-        Directory.CreateDirectory(assetsDir);
-        string target = Path.Combine(assetsDir, $"dark-stage-{width}x{height}-v1.png");
-        if (File.Exists(target))
-            return target;
-
-        using var bitmap = new SkiaSharp.SKBitmap(new SkiaSharp.SKImageInfo(width, height, SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Premul));
-        using (var canvas = new SkiaSharp.SKCanvas(bitmap))
+        if (BackgroundPresetRenderer.TryNormalizePresetName(spec, out string canonical))
         {
-            using var bgPaint = new SkiaSharp.SKPaint
-            {
-                Shader = SkiaSharp.SKShader.CreateLinearGradient(
-                    new SkiaSharp.SKPoint(0, 0),
-                    new SkiaSharp.SKPoint(0, height),
-                    [new SkiaSharp.SKColor(14, 18, 34), new SkiaSharp.SKColor(22, 31, 56), new SkiaSharp.SKColor(12, 16, 28)],
-                    [0f, 0.55f, 1f],
-                    SkiaSharp.SKShaderTileMode.Clamp),
-            };
-            canvas.DrawRect(0, 0, width, height, bgPaint);
-
-            using var glowPaint = new SkiaSharp.SKPaint
-            {
-                Shader = SkiaSharp.SKShader.CreateRadialGradient(
-                    new SkiaSharp.SKPoint(width * 0.5f, height * 0.42f),
-                    Math.Max(width, height) * 0.52f,
-                    [new SkiaSharp.SKColor(72, 118, 196, 56), new SkiaSharp.SKColor(140, 82, 168, 22), SkiaSharp.SKColors.Transparent],
-                    [0f, 0.55f, 1f],
-                    SkiaSharp.SKShaderTileMode.Clamp),
-            };
-            canvas.DrawRect(0, 0, width, height, glowPaint);
-
-            // 细微舞台网格纹理，便于观察折射/玻璃/位移参考
-            using var gridPaint = new SkiaSharp.SKPaint
-            {
-                Color = new SkiaSharp.SKColor(255, 255, 255, 11),
-                StrokeWidth = 1,
-                IsAntialias = false,
-            };
-            int step = Math.Max(40, width / 16);
-            for (int x = step; x < width; x += step)
-                canvas.DrawLine(x, 0, x, height, gridPaint);
-            for (int y = step; y < height; y += step)
-                canvas.DrawLine(0, y, width, y, gridPaint);
+            path = BackgroundPresetRenderer.EnsurePresetPath(canonical, width, height);
+            return true;
         }
-
-        using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
-        using var png = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
-        string temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        File.WriteAllBytes(temp, png.ToArray());
-        File.Move(temp, target, overwrite: true);
-        return target;
+        path = string.Empty;
+        return false;
     }
 
     internal static (string FamilyName, IReadOnlyList<ReadOnlyMemory<byte>> ExtraFonts) ResolveFont(string? fontOption, string fixturePreset)

@@ -302,9 +302,9 @@ internal static class FixtureFactory
         {
             return BackgroundSource.ForImage(EmbeddedResources.EnsureCheckerboardBackgroundPath(), BackgroundFit.Cover);
         }
-        if (string.Equals(bgSpec, "dark-stage", StringComparison.OrdinalIgnoreCase))
+        if (EmbeddedResources.TryEnsurePresetBackgroundPath(bgSpec, width, height, out string presetPath))
         {
-            return BackgroundSource.ForImage(EmbeddedResources.EnsureDarkStageBackgroundPath(width, height), BackgroundFit.Cover);
+            return BackgroundSource.ForImage(presetPath, BackgroundFit.Cover);
         }
 
         string candidate = Path.IsPathRooted(bgSpec) || string.IsNullOrWhiteSpace(baseDir)

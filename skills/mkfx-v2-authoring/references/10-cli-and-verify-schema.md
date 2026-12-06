@@ -110,7 +110,7 @@
 | 字段 | 可选值 / 说明 |
 | :--- | :--- |
 | `fixture.preset` / `variants[].preset` | `"ja-standard"`（默认）、`"ja-ruby"`、`"zh-workshop"`、`"repeated-chorus"` |
-| `fixture.background` / `variants[].background` / `preview.background` | `"checkerboard"`（彩色高反差棋盘格，默认验证背景）、`"dark-stage"`（深蓝微渐变舞台底，默认预览背景）、`"solid"`（纯深色 `#141A2C`）、或相对 `verify.json` 的图片路径 |
+| `fixture.background` / `variants[].background` / `preview.background` | 内置背景预设名（见下方第 3.1 节：`checkerboard`、`dark-stage`、`neon-stage`/`material-stage`、`sunset-stage`、`aurora-stage`、`sakura-stage`、`prism-studio`、`daylight-paper`、`solid`）或相对 `verify.json` 的本地图片路径 |
 | `fixture.font` | `"embedded"`（默认内置完整 Noto Serif CJK）、本地 `.ttf/.otf/.ttc` 路径、或系统字体族名 |
 | `fixture.audioAnalysis` / `variants[].audioAnalysis` | `"none"`（无音频分析，测 `fallbackBpm`）或 `"synthetic-120bpm"`（120 BPM 合成低频/脉冲音频分析） |
 | `fixture.customLines` | 可选数组；省略时使用 `preset` 内置歌词；提供后按字均分单字时间 |
@@ -120,6 +120,22 @@
 | `variants[].overrides` | JSON 对象，覆盖 `manifest.json` 中的参数默认值（注意 `default` 变体建议保持 `{}`） |
 | `variants[].timesMs` | 整数毫秒数组，决定 `mkfx verify` 渲染并拼进 Contact Sheet 的采样帧时刻 |
 | `variants[].preview` | `mkfx preview` 默认截取区间：`startMs`、`durationMs`、`coverMs`、`background` |
+
+### 3.1 内置背景预设选型指南（`background`）
+
+> **Agent 选景提醒**：编写 `verify.json` 与生成市场 `preview` 时，**请根据效果包的风格定位、色彩冷暖与光学特性主动挑选最合适的内置背景**，不要所有效果包千篇一律只用 `dark-stage` 或 `checkerboard`。对 `media.features`（背景采样）或浅色可读性敏感的效果，建议在多变体中同时覆盖深色与浅色背景（如 `neon-stage` + `daylight-paper`）。
+
+| 预设名 | 视觉特征（原生分辨率程序化渲染） | 推荐适用场景 |
+| :--- | :--- | :--- |
+| `dark-stage` | 深蓝微渐变舞台底 + 细腻参考网格 | 通用默认预览底、浅色辉光、细腻粒子 |
+| `neon-stage` *(别名 `material-stage`)* | 深蓝紫夜舞台 + 坐标网格 + 青/品红/暖金/紫/薄荷交叉霓虹激光束与散景光环 | 金属箔反射、玻璃折射、赛博/电音/炫彩高潮、`media.features` 彩色环境采样 |
+| `sunset-stage` | 暮紫酒红至暖琥珀渐变 + 暖金/珊瑚斜向剧场光束与柔焦光斑 | 抒情副歌、火焰灼烧、暖金流光、浪漫复古主题 |
+| `aurora-stage` | 午夜深青底 + 多层流动极光贝塞尔光带 + 星尘光晕 | 水波涟漪、冰晶、星尘、治愈/空灵风格 |
+| `sakura-stage` | 靛蓝暮紫过渡柔粉樱霞 + 柔和斜光与散景光圈/失焦光瓣 | 日系动漫 OP/ED、樱花飘落、柔光抒情旋律 |
+| `prism-studio` | 中性暗石墨棚底（零色偏）+ 双级精密刻度网格 + 光谱棱镜色散光带 + 中性白对照束 | 客观验收色散、折射、毛玻璃、半透明边缘与 `media.features` 色彩响应 |
+| `daylight-paper` | 暖白至晴空浅蓝晨光纸感底 + 淡雅彩带与微细坐标线（**浅色背景**） | 水墨、手写、深色描边、检验效果在亮底下的可读性与适应性 |
+| `checkerboard` | 彩色高反差棋盘格 | 严格像素级技术验收、折射扭曲与透明遮罩边缘定位 |
+| `solid` | 纯深色 `#141A2C` | 极简纯色基准对照 |
 
 ---
 
@@ -131,10 +147,10 @@ mkfx init MyFx --template <controller|visual|graph|material|hybrid> --id author.
 mkfx refresh MyFx                                         # 刷新 manifest.json 的 files[].sha256
 mkfx check MyFx --compile --strict --json                 # 准入编译 + 零 MKV2008/MKV2009 分配检查
 mkfx verify MyFx --focus-sheet --json                     # 多变体 Vulkan 渲染 + 生成 *-contact-sheet.png 与深底特写 *-focus-sheet.png
-mkfx verify MyFx --background dark-stage --focus-sheet --only-contact-sheet
+mkfx verify MyFx --background neon-stage --focus-sheet --only-contact-sheet
 mkfx verify MyFx --variant default,with-ruby --only-contact-sheet
 mkfx verify MyFx --workshop --strict --json               # 官方工坊 720 帧（360 普通 + 360 透明）严苛验证
-mkfx preview MyFx --format webm --size 640x360 --fps 30   # 生成 preview.webm + cover.webp
+mkfx preview MyFx --background sunset-stage --format webm --size 640x360 --fps 30   # 指定场景背景生成 preview.webm + cover.webp
 mkfx preview MyFx --format webp --cover-time 3.25s        # 无 FFmpeg 时导出静态 cover.webp
 mkfx pack MyFx --refresh --strict -o dist --json          # 确定性打包 .mkfx + 往返一致性校验
 mkfx inspect dist/MyFx.mkfx --json                        # 导出归档结构化元数据
@@ -142,4 +158,4 @@ mkfx inspect dist/MyFx.mkfx --json                        # 导出归档结构�
 
 > **沙盒 / CI 缓存隔离**：所有子命令均支持全局参数 `--cache-dir <目录>` 或环境变量 `MKFX_CACHE_DIR=<目录>`，将内嵌 SDK 参考集与编译缓存固定在指定目录（如工作目录内的 `.mkfx-cache/`），避免写入 `~/.cache/mkfx-cli`。
 >
-> **浅色光效检视建议**：彩色 `checkerboard` 适合验证折射、毛玻璃与半透明边缘；检视浅青/淡白辉光、细水波纹、微粒子与 Ruby 细节时，直接添加 `--focus-sheet`（输出 `*-focus-sheet.png` 深底高清裁切特写网格）或在变体中设置 `"background": "dark-stage"`（也可临时传 `--background dark-stage`），无需手写外部裁图脚本。
+> **场景背景与光效检视建议**：彩色 `checkerboard` 与零色偏 `prism-studio` 适合验证折射、色散、毛玻璃与半透明边缘；金属箔与 `media.features` 环境采样效果优先用 `neon-stage` / `prism-studio`；检视浅色辉光、水波、粒子与 Ruby 细节时，可配合 `--focus-sheet` 或按题材选用 `aurora-stage`、`sunset-stage`、`sakura-stage`、`dark-stage`；水墨/深色描边效果请务必额外用 `daylight-paper` 确认亮底表现。无需手写外部裁图或背景生成脚本。

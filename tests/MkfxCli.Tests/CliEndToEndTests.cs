@@ -143,6 +143,162 @@ public sealed class CliEndToEndTests : IDisposable
         Assert.True(File.Exists(Path.Combine(previewOut, "cover.webp")));
     }
 
+    [Fact]
+    public async Task MediaFeaturePackagePassesWorkshopVerificationWhenVulkanAvailable()
+    {
+        var doctor = await RunCliAsync("doctor", "--json");
+        Assert.Equal(0, doctor.ExitCode);
+        using var doc = JsonDocument.Parse(doctor.Stdout);
+        if (!doc.RootElement.GetProperty("vulkanReady").GetBoolean())
+            return;
+
+        string target = Path.Combine(_tempRoot, "MediaFeatureWorkshop");
+        string pkgDir = Path.Combine(target, "package");
+        Directory.CreateDirectory(Path.Combine(pkgDir, "src"));
+
+        File.WriteAllText(Path.Combine(pkgDir, "README.md"), "# Media Feature Workshop Test\n");
+        File.WriteAllText(Path.Combine(pkgDir, "src", "MediaAdaptiveTest.cs"), """
+            using System;
+            using MakoKaraGenerator.Scripting;
+            using MakoKaraGenerator.Scripting.V2;
+
+            public sealed record MediaAdaptiveTestData(MediaQueryId EnvQuery, Vector2 CanvasSize) : PreparedEffect;
+
+            public sealed class MediaAdaptiveTestController : IPureKaraokeEffect<MediaAdaptiveTestData>
+            {
+                public MediaAdaptiveTestData Declare(DeclareContext source) =>
+                    new(source.Media.GetId("env"), source.CanvasSize);
+
+                public void Evaluate(in TextFrame frame, MediaAdaptiveTestData data, TextOutput output)
+                {
+                    var tokens = frame.Presentations.TokensInBinding;
+                    if (tokens.Length == 0) return;
+
+                    ColorRgba tint = new(0.95, 0.72, 0.32, 1.0);
+                    if (frame.OutputMode == OutputMode.Opaque && frame.Media.Catalog.Input?.State == MediaInputState.Available)
+                    {
+                        var rect = new Rect2(0, 0, Math.Max(1.0, data.CanvasSize.X * 0.25), Math.Max(1.0, data.CanvasSize.Y * 0.25));
+                        var sample = frame.Media.Sample(data.EnvQuery, rect, frame.TimeUs);
+                        if (sample.Input.State == MediaInputState.Available && sample.CanvasValues is { } vals)
+                        {
+                            double luma = Math.Clamp(Math.Sqrt(Math.Max(0.0, vals.MeanPremulY)), 0.0, 1.0);
+                            tint = new(Math.Clamp(0.45 + 0.5 * luma, 0.0, 1.0), 0.78, 0.96, 1.0);
+                        }
+                    }
+
+                    var fill = MaterialValue.Solid(tint);
+                    for (int i = 0; i < tokens.Length; i++)
+                    {
+                        output.SetFill(tokens[i].WithRuby, TextState.Both, fill);
+                    }
+                }
+            }
+            """);
+
+        File.WriteAllText(Path.Combine(pkgDir, "manifest.json"), """
+            {
+              "packageVersion": 3,
+              "packageId": "makokara.test.media-workshop",
+              "name": "Media Workshop Test",
+              "version": "1.0.0",
+              "sdkVersion": "2.0.0",
+              "shaderProfile": "skia-ganesh-3.119.4-v2",
+              "files": [
+                { "path": "src/MediaAdaptiveTest.cs", "role": "csharp", "sha256": "0000000000000000000000000000000000000000000000000000000000000000" },
+                { "path": "README.md", "role": "asset", "sha256": "0000000000000000000000000000000000000000000000000000000000000000" }
+              ],
+              "parameters": [
+                { "id": "smoothUs", "type": "duration", "label": "Smooth", "default": 200000, "min": 0, "max": 1000000, "unit": "us" }
+              ],
+              "mediaQueries": [
+                { "id": "env", "space": "canvasPixels", "window": { "kind": "parameter", "parameter": "smoothUs" } }
+              ],
+              "exports": [
+                {
+                  "id": "media-adaptive-test",
+                  "kind": "controller",
+                  "name": "Media Adaptive Test",
+                  "entryType": "MediaAdaptiveTestController",
+                  "parameters": ["smoothUs"],
+                  "bindingKinds": ["project", "branch", "lines", "tokens", "clips", "node"],
+                  "outputs": [
+                    { "id": "style", "kind": "StyleModulation", "target": "tokenFamily", "requires": [], "dependsOn": [] }
+                  ],
+                  "mediaQueries": [
+                    {
+                      "query": "env",
+                      "fallback": {
+                        "pending": { "kind": "authorBranch", "outputs": ["style"] },
+                        "unavailable": { "kind": "authorBranch", "outputs": ["style"] },
+                        "noMedia": { "kind": "authorBranch", "outputs": ["style"] }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "requires": ["style.fill", "media.features"],
+              "lineExit": { "durationUs": 0 },
+              "emitters": []
+            }
+            """);
+
+        var refresh = await RunCliAsync("refresh", target, "--json");
+        Assert.True(refresh.ExitCode == 0, $"refresh failed:\nSTDOUT:{refresh.Stdout}\nSTDERR:{refresh.Stderr}");
+
+        var verify = await RunCliAsync("verify", target, "--backend", "vulkan", "--workshop", "--strict", "--no-images", "--json");
+        Assert.True(verify.ExitCode == 0, $"workshop verify failed:\nSTDOUT:{verify.Stdout}\nSTDERR:{verify.Stderr}");
+
+        using var vdoc = JsonDocument.Parse(verify.Stdout);
+        Assert.True(vdoc.RootElement.GetProperty("ok").GetBoolean());
+        var workshop = vdoc.RootElement.GetProperty("workshop");
+        Assert.Equal(1, workshop.GetArrayLength());
+        Assert.True(workshop[0].GetProperty("ok").GetBoolean());
+        Assert.Equal(360, workshop[0].GetProperty("opaqueFrames").GetInt32());
+        Assert.Equal(360, workshop[0].GetProperty("transparentFrames").GetInt32());
+    }
+
+    [Fact]
+    public async Task AllBuiltInBackgroundPresetsRenderSuccessfullyWhenVulkanAvailable()
+    {
+        var doctor = await RunCliAsync("doctor", "--json");
+        Assert.Equal(0, doctor.ExitCode);
+        using var doc = JsonDocument.Parse(doctor.Stdout);
+        if (!doc.RootElement.GetProperty("vulkanReady").GetBoolean())
+            return;
+
+        string target = Path.Combine(_tempRoot, "BgPresetPkg");
+        Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller")).ExitCode);
+
+        string cacheDir = Path.Combine(_tempRoot, "bg-cache");
+        string[] presets =
+        [
+            "dark-stage", "neon-stage", "material-stage", "sunset-stage",
+            "aurora-stage", "sakura-stage", "prism-studio", "daylight-paper",
+        ];
+
+        foreach (string preset in presets)
+        {
+            string outDir = Path.Combine(_tempRoot, "bg-out-" + preset);
+            var preview = await RunCliAsync(
+                "--cache-dir", cacheDir,
+                "preview", target,
+                "--backend", "vulkan",
+                "--background", preset,
+                "--format", "webp",
+                "--size", "320x180",
+                "-o", outDir,
+                "--json");
+            Assert.True(preview.ExitCode == 0, $"preview failed for background '{preset}':\nSTDOUT:{preview.Stdout}\nSTDERR:{preview.Stderr}");
+            string cover = Path.Combine(outDir, "cover.webp");
+            Assert.True(File.Exists(cover), $"cover.webp missing for preset '{preset}'");
+            Assert.True(new FileInfo(cover).Length > 0);
+        }
+
+        // material-stage 应复用 neon-stage 缓存，不产生重复文件
+        Assert.True(File.Exists(Path.Combine(cacheDir, "assets", "neon-stage-320x180-v1.png")));
+        Assert.False(File.Exists(Path.Combine(cacheDir, "assets", "material-stage-320x180-v1.png")));
+    }
+
     private Task<(int ExitCode, string Stdout, string Stderr)> RunCliAsync(params string[] cliArgs)
         => RunCliWithEnvAsync(null, cliArgs);
 

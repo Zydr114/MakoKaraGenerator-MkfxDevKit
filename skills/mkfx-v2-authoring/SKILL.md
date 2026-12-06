@@ -39,7 +39,9 @@ description: >-
    mkfx check --compile --strict --json <effect-dir>
    mkfx verify --focus-sheet --json <effect-dir>
    ```
-   - 根据效果特点完善 `<effect-dir>/verify.json`（如补齐 Ruby 变体、音频变体、入场/退场过渡精确采样时刻 `timesMs`；浅色辉光/水波类效果可在变体中设 `"background": "dark-stage"` 或临时传 `--background dark-stage`）。
+   - 根据效果特点完善 `<effect-dir>/verify.json`（补齐 Ruby 变体、音频变体、入场/退场精确采样时刻 `timesMs`，并**按场景主动挑选合适的内置背景预设**，勿千篇一律只用 `dark-stage` / `checkerboard`）：
+     - 技术验证可用 `checkerboard` / `prism-studio`（零色偏、双级刻度网格 + 色散光带）；
+     - 视觉与市场预览建议按题材从 `neon-stage`（别名 `material-stage`，金属箔/玻璃/赛博）、`sunset-stage`（抒情/暖金/火焰）、`aurora-stage`（水波/冰晶/星尘）、`sakura-stage`（日系 OP/ED、樱花/柔光）、`daylight-paper`（浅色晨光纸底，水墨/手写/深色描边与亮底可读性）或 `dark-stage` 中挑选（详表见 [10-cli-and-verify-schema.md](references/10-cli-and-verify-schema.md)）。
    - **必做目视自检**：直接读取 `out/<effect-name>/*-contact-sheet.png`（上行 `normal`、下行 `transparent`）与 `*-focus-sheet.png`（基于透明帧联合包围盒自动裁切并叠深色舞台底的高清多列特写拼图，**无需手写 ImageMagick / PIL 裁图脚本**），重点核查：
      - 同行未退场字符是否被意外裁切；
      - 缩放/旋转支点是否偏移、3D 翻折侧立是否奇异；
@@ -49,6 +51,7 @@ description: >-
    ```bash
    mkfx preview <effect-dir> --format webm --size 640x360 --fps 30
    ```
+   - 在 `verify.json` 的 `variants[0].preview.background` 中为当前效果挑选最契合氛围的内置背景预设（如 `neon-stage` / `sunset-stage` / `aurora-stage` / `sakura-stage` / `prism-studio` / `daylight-paper`），让市场预览视频与封面图丰富且凸显材质/光影特色。
    - 将 **Contact Sheet 拼图 + `preview.webm` / `cover.webp` 路径 + 默认参数清单** 交给用户审查，按反馈微调缓动、色彩与节奏。
    - 用户确认定稿后，执行官方工坊 720 帧严苛准入（360 普通 + 360 透明）并打包交付：
      ```bash

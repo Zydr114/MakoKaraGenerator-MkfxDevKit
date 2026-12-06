@@ -46,6 +46,7 @@ mkfx inspect dist/MyFx.mkfx --json                        # 导出归档结构�
 ```
 
 > 所有子命令支持 `--json` 输出；沙盒或 CI 环境可通过 `--cache-dir <目录>` 或 `MKFX_CACHE_DIR` 指定缓存目录。
+> `verify` 与 `preview` 内置多套程序化高清背景预设：`dark-stage`、`neon-stage`（别名 `material-stage`）、`sunset-stage`、`aurora-stage`、`sakura-stage`、`prism-studio`、`daylight-paper`、`checkerboard` 与 `solid`，可通过 `--background` 或 `verify.json` 按场景自由选用。
 
 ## 从源码构建（需 .NET 10 SDK）
 

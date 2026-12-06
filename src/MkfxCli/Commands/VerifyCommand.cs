@@ -5,9 +5,12 @@ using MakoKaraGenerator.Media;
 using MakoKaraGenerator.MkfxCli.Cli;
 using MakoKaraGenerator.MkfxCli.Runtime;
 using MakoKaraGenerator.MkfxCli.Verification;
+using MakoKaraGenerator.Rendering;
+using MakoKaraGenerator.Rendering.Abstractions;
 using MakoKaraGenerator.Rendering.Skia;
 using MakoKaraGenerator.Runtime.Hosting;
 using MakoKaraGenerator.Runtime.Hosting.Authoring;
+using MakoKaraGenerator.Scripting;
 using MakoKaraGenerator.Scripting.Compilation;
 
 namespace MakoKaraGenerator.MkfxCli.Commands;
@@ -35,7 +38,7 @@ internal static class VerifyCommand
                   --scenario <verify.json>  显式指定验收配置（省略时自动探测包旁 verify.json 或从 manifest 自动推导）
                   --variant <名称,...>       仅运行指定变体（逗号分隔）
                   --backend <vulkan|cpu>    渲染后端（默认 vulkan）
-                  --background <预设|路径>  临时覆盖背景（checkerboard / dark-stage / solid / 图片路径）
+                  --background <预设|路径>  临时覆盖背景（dark-stage / neon-stage / sunset-stage / aurora-stage / sakura-stage / prism-studio / daylight-paper / checkerboard / solid / 图片路径）
                   --font <路径|字体族名>     指定字体文件或系统族名（默认使用内嵌完整 Noto Serif CJK）
                   --contact-sheet           生成 normal+transparent 关键帧拼图（默认开启）
                   --no-contact-sheet        关闭关键帧拼图
@@ -56,7 +59,15 @@ internal static class VerifyCommand
                   repeated-chorus  跨 5 行重复词素「光」，用于测试时间线重复计数效果
 
                 内置背景（fixture.background / preview.background）：
-                  checkerboard（默认验证底）、dark-stage（默认预览底）、solid、或图片文件路径
+                  checkerboard     高反差彩色棋盘格（默认技术验证底，适合检查折射与半透明边缘）
+                  dark-stage       深蓝微渐变舞台底（默认预览底，适合通用与浅色辉光）
+                  neon-stage       深蓝紫交叉霓虹激光与散景环（别名 material-stage，适合金属箔、玻璃折射、赛博/高潮）
+                  sunset-stage     暮紫酒红至暖琥珀斜向追光（适合抒情副歌、火焰、暖金流光）
+                  aurora-stage     午夜深青流动极光与星尘（适合水波、冰晶、星尘、治愈系）
+                  sakura-stage     靛蓝暮紫过渡柔粉樱霞（适合日系 OP/ED、樱花、柔光与抒情）
+                  prism-studio     中性暗石墨色散棱镜测棚（零色偏，适合客观验收色散、毛玻璃与 media.features）
+                  daylight-paper   暖白至晴空浅蓝晨光纸底（浅色背景，适合水墨、手写、深色描边与亮底适应性）
+                  solid            纯深色底（#141A2C），或指定任意本地图片路径
                 """);
             return ExitCodes.Success;
         }
@@ -272,10 +283,6 @@ internal static class VerifyCommand
                 ? definition.Exports.ToArray()
                 : definition.Exports.Take(1).ToArray();
 
-            var sessionFactory = new ProjectRenderSessionFactory(
-                compiler, videos, renderBackend: backend, graphPixelChecks: true, extraFonts: extraFonts);
-            var validator = new ScriptSampleValidator(sessionFactory);
-
             foreach (var export in targetExports)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -291,8 +298,13 @@ internal static class VerifyCommand
                         ?? targets.First();
 
                     output.Info($"== 工坊验证 {export.Id} (target={sampleTarget.Key}, 720 frames)...");
-                    var res = await validator.ValidateAsync(new ScriptSampleRequest(cfg, sampleTarget, slot, MultiLine: true),
-                        cancellationToken: cancellationToken).ConfigureAwait(false);
+                    var res = await ValidateWorkshopSampleAsync(
+                        compiler,
+                        videos,
+                        backend,
+                        extraFonts,
+                        new ScriptSampleRequest(cfg, sampleTarget, slot, MultiLine: true),
+                        cancellationToken).ConfigureAwait(false);
 
                     bool wOk = res.Succeeded;
                     anyFailed |= !wOk;
@@ -339,5 +351,78 @@ internal static class VerifyCommand
         }
 
         return anyFailed ? ExitCodes.ValidationFailed : ExitCodes.Success;
+    }
+
+    private static async Task<RuntimeValidationResult> ValidateWorkshopSampleAsync(
+        IScriptCompilationService compiler,
+        IVideoFrameProvider videos,
+        string backend,
+        IReadOnlyList<ReadOnlyMemory<byte>> extraFonts,
+        ScriptSampleRequest request,
+        CancellationToken cancellationToken)
+    {
+        await using var mediaLease = new TemplateSampleLease(Path.Combine(Path.GetTempPath(), "makokara-script-validation"));
+        try
+        {
+            var resources = await mediaLease.LoadAsync(cancellationToken).ConfigureAwait(false);
+            var baseSnapshot = ScriptSampleBuilder.Build(request, resources);
+            var mediaPlan = ProjectMediaDependencyResolver.Resolve(
+                baseSnapshot.Effects,
+                baseSnapshot.LyricStyle,
+                baseSnapshot.Lyrics,
+                baseSnapshot.LyricPresentation,
+                baseSnapshot.PresetApplications,
+                cancellationToken);
+
+            await using var normalMedia = mediaPlan.Dependencies.IsEmpty
+                ? null
+                : await MediaVerifyContext.CreateAsync(baseSnapshot, mediaPlan, transparent: false, cancellationToken).ConfigureAwait(false);
+            await using var transparentMedia = mediaPlan.Dependencies.IsEmpty
+                ? null
+                : await MediaVerifyContext.CreateAsync(baseSnapshot, mediaPlan, transparent: true, cancellationToken).ConfigureAwait(false);
+
+            var normalSnapshot = normalMedia is null
+                ? baseSnapshot
+                : baseSnapshot with { MediaFeatureInput = normalMedia.Input };
+            var normalFactory = new ProjectRenderSessionFactory(
+                compiler,
+                videos,
+                renderBackend: backend,
+                mediaBinding: normalMedia?.Binding,
+                graphPixelChecks: true,
+                extraFonts: extraFonts);
+
+            RuntimeTransparentOutput? transparentOutput = null;
+            if (transparentMedia is not null)
+            {
+                var transparentSnapshot = baseSnapshot with { MediaFeatureInput = transparentMedia.Input };
+                var transparentFactory = new ProjectRenderSessionFactory(
+                    compiler,
+                    videos,
+                    renderBackend: backend,
+                    mediaBinding: transparentMedia.Binding,
+                    graphPixelChecks: true,
+                    extraFonts: extraFonts);
+                transparentOutput = new RuntimeTransparentOutput(transparentSnapshot, transparentFactory);
+            }
+
+            return await new RuntimeFrameValidator(normalFactory, transparentOutput)
+                .ValidateAsync(normalSnapshot, new(ScriptSampleValidator.FramesPerOutput), cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception error)
+        {
+            string code = error switch
+            {
+                TemplateSampleException => nameof(ArgumentException),
+                PreparedFrameException prepared => prepared.Code,
+                EffectPackageException package => package.Code,
+                EffectOutputException output => output.Code,
+                _ => error.GetType().Name,
+            };
+            return new(false, 0, 0, [new(false, 0, code, error.Message, true)
+                { SampleFailureCode = (error as TemplateSampleException)?.Code }]);
+        }
     }
 }

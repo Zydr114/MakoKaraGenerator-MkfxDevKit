@@ -41,13 +41,23 @@ internal static class PreviewCommand
                   --duration <时长>               预览时长（如 4.5s / 4500ms，默认取 verify.json 或 4200ms）
                   --cover-time <时长>             封面截图时刻（默认取 verify.json 或片段中点）
                   --no-cover                     生成视频时不额外输出 cover.webp
-                  --background <预设|图片路径>     背景（默认 dark-stage；可选 checkerboard / solid / 图片路径）
+                  --background <预设|图片路径>     背景（默认 dark-stage；可选 neon-stage / sunset-stage / aurora-stage / sakura-stage / prism-studio / daylight-paper / checkerboard / solid / 图片路径）
                   --transparent                  透明背景渲染（视频仅 webm 支持 yuva420p，自动做反预乘）
                   --backend <vulkan|cpu>         渲染后端（默认 vulkan）
                   --font <路径|字体族名>          指定字体文件或系统族名（默认使用内嵌 Noto Serif CJK）
                   --ffmpeg <路径>                 指定 ffmpeg 可执行文件路径
                   -o, --output <目录>             输出目录（默认 ./out/<包名>/preview）
                   --json                         输出结构化 JSON 结果
+
+                内置背景预设（也可在 verify.json 的 preview.background 中指定，避免市场预览单调）：
+                  dark-stage       深蓝微渐变舞台底（通用默认）
+                  neon-stage       深蓝紫交叉霓虹激光与散景环（别名 material-stage，适合金属/玻璃/电音赛博）
+                  sunset-stage     暮紫至暖琥珀剧场光束（适合抒情/火焰/暖金高潮）
+                  aurora-stage     深青流动极光与星尘（适合水波/冰晶/星尘/治愈系）
+                  sakura-stage     靛蓝暮紫樱霞光圈（适合日系 OP/ED、樱花与柔光）
+                  prism-studio     中性暗石墨棱镜色散测棚（零色偏，适合折射/色散/media.features）
+                  daylight-paper   暖白至浅天蓝晨光纸底（浅色底，适合水墨/手写/深色描边）
+                  checkerboard / solid / 任意本地图片路径
                 """);
             return ExitCodes.Success;
         }
