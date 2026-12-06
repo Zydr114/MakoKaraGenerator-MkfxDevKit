@@ -1,0 +1,3 @@
+[submodule "deps/MakoKaraGenerator-App"]
+	path = deps/MakoKaraGenerator-App
+	url = https://github.com/Zydr114/MakoKaraGenerator-App.git

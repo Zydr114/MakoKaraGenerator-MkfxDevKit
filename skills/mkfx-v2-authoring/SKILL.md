@@ -1,0 +1,90 @@
+---
+name: mkfx-v2-authoring
+description: >-
+  End-to-end guide for wish-driven authoring, debugging, Vulkan rendering verification,
+  preview generation, and deterministic .mkfx packaging of MakoKaraGenerator SDK v2
+  effect packages using the standalone mkfx CLI.
+---
+
+# MKFX SDK v2 效果包开发与验收工作流（`mkfx` DevKit）
+
+面向开发者与“许愿式 Agent”的 MakoKaraGenerator SDK v2（`packageVersion: 3`、`sdkVersion: "2.0.0"`、`shaderProfile: "skia-ganesh-3.119.4-v2"`）完整闭环指南。所有操作统一通过单文件 CLI `mkfx` 完成。
+
+## 1. 许愿式开发 5 步闭环
+
+1. **环境体检（首次执行）**
+   ```bash
+   mkfx doctor --json
+   ```
+   - 确认 `vulkanReady: true`、`scriptSdk.ready: true`、`embeddedFont.ready: true`。
+   - 若系统未安装 `mkfx`，请先按 DevKit 仓库 `scripts/install.sh`（Linux x64）或 `scripts/install.ps1`（Windows x64）安装预编译单文件二进制；若未装 `ffmpeg`，仍可完整运行 `verify` 拼图与 `preview --format webp`。
+2. **愿望拆解与方案对齐（写代码前先与用户确认）**
+   - 将用户的自然语言效果需求拆解为：
+     - **架构选型**：纯控制器 `controller` / 零 C# 纯图 `graph` / 纯材质 `material` / 控制器+图混合 `hybrid`；
+     - **生命周期**：入场（`RevealTimeUs`）、演唱中（`Performance.Progress` / `SungCoverage` / 音频 / 背景特征）、注音响应（`Ruby`）、退场（`lineExit` + `ExitReplica`）；
+     - **核心可调参数**（控制在实用、清晰的范围内，带合理上下界与中文 `label`）。
+   - 若存在重要审美/交互分歧，先向用户简明确认方案再动手实现。
+3. **脚手架创建与编码**
+   ```bash
+   mkfx init <effect-dir> --template <controller|graph|material|hybrid> --id <packageId> --name "<中文名>"
+   ```
+   - 默认生成隔离目录 `<effect-dir>/{package/, verify.json}`：**仅 `package/` 会被打进 `.mkfx`**，`verify.json` 留在外层避免触发 `PackageFileUndeclared`。
+   - 按需查阅下方第 2 节的专题文档，**不要一次全量读取 80KB+ 的签名速查表**。
+4. **自动校验、Vulkan 真机验证与拼图自检**
+   ```bash
+   mkfx refresh <effect-dir>
+   mkfx check --compile --strict --json <effect-dir>
+   mkfx verify --json <effect-dir>
+   ```
+   - 根据效果特点完善 `<effect-dir>/verify.json`（如补齐 Ruby 变体、音频变体、入场/退场过渡精确采样时刻 `timesMs`）。
+   - **必做目视自检**：用图像查看工具读取 `out/<effect-name>/*-contact-sheet.png`（上行 `normal`、下行叠棋盘格的 `transparent`），重点核查：
+     - 同行未退场字符是否被意外裁切；
+     - 缩放/旋转支点是否偏移、3D 翻折侧立是否奇异；
+     - 半透明、发光、模糊与材质透明兜底（`fallback`）边缘是否自然；
+     - 分段与未分段 Ruby 是否正常跟随或独立响应。
+5. **生成动效预览 -> 交由人类把控 -> 720 帧准入打包**
+   ```bash
+   mkfx preview <effect-dir> --format webm --size 640x360 --fps 30
+   ```
+   - 将 **Contact Sheet 拼图 + `preview.webm` / `cover.webp` 路径 + 默认参数清单** 交给用户审查，按反馈微调缓动、色彩与节奏。
+   - 用户确认定稿后，执行官方工坊 720 帧严苛准入（360 普通 + 360 透明）并打包交付：
+     ```bash
+     mkfx verify --workshop --strict <effect-dir>
+     mkfx pack --refresh --strict --json <effect-dir> -o dist
+     ```
+
+---
+
+## 2. 按需查阅参考文档（`references/`）
+
+按当前任务只读对应专题，节省上下文：
+
+| 主题 | 参考文件 | 何时查阅 |
+| :--- | :--- | :--- |
+| 清单、能力、参数与基础类型 | [01-manifest-and-basics.md](references/01-manifest-and-basics.md) | 编写 `manifest.json`、参数定义、曲线/随机数、坐标/颜色 |
+| 入口生命周期与帧数据 | [02-lifecycle-and-frame.md](references/02-lifecycle-and-frame.md) | `Declare` / `Evaluate`、源歌词与当前帧结构 |
+| 几何、注音、变换、样式与行退场 | [03-text-geometry-style-and-exit.md](references/03-text-geometry-style-and-exit.md) | 仿射、`GridWarp`、`BaseOnly`/`TextClusterTarget`、填充/描边/辉光/扫字、`BindGraph`、`ExitReplica` |
+| 时间线、粒子、晚期绘制与 SVG | [04-timeline-particles-visuals-svg.md](references/04-timeline-particles-visuals-svg.md) | `TokenStarted`/`Completed`、`CursorEmissionPlan`/`EventBurstPlan`、`DrawTrails`/`DrawPaths`/`DrawAtlasSprites` |
+| 图效果、SkSL 着色器与材质 | [05-image-graph-shader-material.md](references/05-image-graph-shader-material.md) | `*.graph.json`、`*.program.json`、SkSL 着色器、`material` 透明兜底 |
+| 音频分析与背景媒体特征 | [06-audio-and-media-features.md](references/06-audio-and-media-features.md) | `Audio.GetAt`/`GetRange`、`fallbackBpm`、`mediaQueries` 与 `frame.Media.Sample` |
+| 规模预算与诊断排查 | [07-limits-and-diagnostics.md](references/07-limits-and-diagnostics.md) | 触发预算上限、`MKV2001`–`MKV2009` 或运行时诊断码时 |
+| 完整类型与成员签名速查 | [08-api-signature-index.md](references/08-api-signature-index.md) | 需确认精确构造函数/属性名时**按类型名 grep 检索**（勿通篇读取） |
+| 实战避坑与高频模式 | [09-authoring-pitfalls.md](references/09-authoring-pitfalls.md) | 零分配查找表、局部 `BindGraph` 防裁切、3D 投影矩阵、逐字退场、Ruby 切片 |
+
+---
+
+## 3. 高频硬红线（编写时时刻遵守）
+
+- **严格纯度与零分配（`MKV2001`–`MKV2009`）**：
+  - `Evaluate` 禁止 `out`/`ref` 与元组解构（`MKV2003`）：字典查找写 `dict.ContainsKey(k) ? dict[k] : fallback`，多返回值用 `readonly record struct`。
+  - 禁止在热路径每帧 `new GlowValue(...)`、`new ParameterValues(...)`、`new GraphBindingValue(...)`、LINQ、闭包或 `[]` 集合表达式（`MKV2008`/`MKV2009`）：一律在 `Declare` 预建 `ImmutableArray<T>` 量化查找表与 `ImmutableDictionary`，空数组写 `ImmutableArray<T>.Empty`。
+- **合同严格闭合**：
+  - `manifest.json` 根字段仅允许 SDK 规范内字段（不得混入市场元数据或自定义字段）；每次改完文件必须运行 `mkfx refresh`。
+  - `manifest.json` 根级 `requires` 必须覆盖全部 `outputs[].requires`、`lineExit > 0` 必须声明 `"line.exit"`、发射器必须对应声明 `particles.continuous` / `particles.burst`。
+- **目标能力与连字安全**：
+  - 任何逐字/字簇操作前必须检查 `CanTransformIndependently`；`TextClusterTarget` 仅支持 `AppendTransform` 与 `SetWarp`（不支持透明度/发光/填充/描边）。
+  - 构造 `Affine2` 时行列式不得接近 0（缩放与 3D 翻折投影余弦均须保留非零下限如 `>= 0.05`）。
+  - SkSL 中对应清单 `color` 参数的 uniform 必须标注 `layout(color) uniform float4 ...;`，返回像素必须是**已预乘 Alpha 的 `half4(rgb * a, a)`**。
+- **逐字/整行退场与局部 `BindGraph`**：
+  - 已退场完成的字必须持续调用 `output.MultiplyOpacity(token.WithRuby, 0.0)`，切勿 `continue` 跳过导致重新闪现。
+  - 混合包仅对行内部分字族调用 `BindGraph`（如逐字 `Blur`）时，图末尾必须串联全画布 `outputBounds` 的单位 `Transform`（`fit` 节点），防止裁切同行其余未退出文字。

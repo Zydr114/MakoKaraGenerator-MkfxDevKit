@@ -1,0 +1,320 @@
+using MakoKaraGenerator.Application;
+using MakoKaraGenerator.Core.Effects;
+using MakoKaraGenerator.Core.Persistence;
+using MakoKaraGenerator.Media;
+using MakoKaraGenerator.MkfxCli.Cli;
+using MakoKaraGenerator.MkfxCli.Runtime;
+using MakoKaraGenerator.MkfxCli.Verification;
+using MakoKaraGenerator.Rendering.Skia;
+using MakoKaraGenerator.Runtime.Hosting;
+using MakoKaraGenerator.Runtime.Hosting.Authoring;
+using MakoKaraGenerator.Scripting.Compilation;
+
+namespace MakoKaraGenerator.MkfxCli.Commands;
+
+internal static class VerifyCommand
+{
+    private static readonly HashSet<string> Flags =
+    [
+        "contact-sheet", "no-contact-sheet", "no-images", "only-contact-sheet",
+        "workshop", "all-exports", "allow-zero-diff", "strict",
+        "json", "quiet", "verbose", "help",
+    ];
+    private static readonly HashSet<string> ValueOptions = ["scenario", "variant", "backend", "font", "output"];
+
+    internal static async Task<int> RunAsync(string[] args, CancellationToken cancellationToken)
+    {
+        var parsed = ParsedArgs.Parse(args, Flags, ValueOptions,
+            new Dictionary<string, string> { ["h"] = "help", ["q"] = "quiet", ["o"] = "output" });
+        if (parsed.HasFlag("help"))
+        {
+            Console.WriteLine("""
+                用法：mkfx verify <效果包目录> [选项]
+
+                对效果包执行全链路准入验证：目录闭包 -> .mkfx 往返 -> Roslyn/资源编译 -> GPU/CPU 渲染与像素变化核验。
+                  --scenario <verify.json>  显式指定验收配置（省略时自动探测包旁 verify.json 或从 manifest 自动推导）
+                  --variant <名称,...>       仅运行指定变体（逗号分隔）
+                  --backend <vulkan|cpu>    渲染后端（默认 vulkan）
+                  --font <路径|字体族名>     指定字体文件或系统族名（默认使用内嵌完整 Noto Serif CJK）
+                  --contact-sheet           生成 normal+transparent 关键帧拼图（默认开启）
+                  --no-contact-sheet        关闭关键帧拼图
+                  --only-contact-sheet      只保留关键帧拼图，不写单帧 PNG
+                  --no-images               不输出任何图片文件
+                  --workshop                额外运行官方工坊 720 帧（360 普通 + 360 透明）严苛验证
+                  --all-exports             与 --workshop 联用，对包内全部导出执行工坊验证（默认仅验证主导出）
+                  --allow-zero-diff         允许与基准逐像素相同（默认零变化判为失败）
+                  --strict                  将编译器 Warning 视为失败
+                  -o, --output <目录>       验证图片输出目录（默认 ./out/<包名>）
+                  --json                    输出结构化 JSON 报告
+                """);
+            return ExitCodes.Success;
+        }
+
+        if (parsed.Positionals.Count != 1)
+            throw new CliUsageException("请指定一个效果包目录。用法：mkfx verify <效果包目录>");
+
+        var output = new CliOutput(parsed.HasFlag("json"), parsed.HasFlag("quiet"), parsed.HasFlag("verbose"));
+        var resolved = PackagePathResolver.ResolvePackageDirectory(parsed.Positionals[0], parsed.GetOption("scenario"));
+
+        string backend = (parsed.GetOption("backend") ?? "vulkan").ToLowerInvariant();
+        if (backend is not ("vulkan" or "cpu"))
+            throw new CliUsageException($"不支持的渲染后端：{backend}（仅支持 vulkan 或 cpu）。");
+
+        bool noImages = parsed.HasFlag("no-images");
+        bool writeContactSheet = !noImages && !parsed.HasFlag("no-contact-sheet");
+        bool writeIndividualFrames = !noImages && !parsed.HasFlag("only-contact-sheet");
+        bool runWorkshop = parsed.HasFlag("workshop");
+        bool allExports = parsed.HasFlag("all-exports");
+        bool allowZeroDiff = parsed.HasFlag("allow-zero-diff");
+        bool strict = parsed.HasFlag("strict");
+
+        HashSet<string> variantFilter = parsed.GetOptions("variant")
+            .SelectMany(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .ToHashSet(StringComparer.Ordinal);
+
+        string outDir = Path.GetFullPath(parsed.GetOption("output")
+            ?? Path.Combine(Directory.GetCurrentDirectory(), "out", resolved.DisplayName));
+
+        string refsDir = EmbeddedResources.EnsureScriptRefsDirectory();
+        string cacheDir = Path.Combine(EmbeddedResources.GetUserCacheRoot(), "script-cache");
+        Directory.CreateDirectory(cacheDir);
+
+        var compiler = new ScriptCompiler(refsDir, cacheDir);
+        using var videos = new FfmpegVideoFrameProvider();
+
+        // 1. 静态校验 + 归档往返 + 编译准入
+        output.Info($"[1/3 准入编译] {resolved.DisplayName} ({resolved.PackageDir})");
+        var check = await CheckCommand.CheckSingleAsync(resolved, compiler, strict, cancellationToken).ConfigureAwait(false);
+        if (!check.Ok)
+        {
+            if (output.JsonMode)
+            {
+                output.WriteJson(new { ok = false, stage = "admission", package = check });
+            }
+            else
+            {
+                foreach (string err in check.Errors) output.Error("  [Error] " + err);
+                foreach (var d in check.Diagnostics)
+                    output.Error($"  [{d.Severity}] {d.Code} {d.Path}:{d.Line}:{d.Column} {d.Message}");
+            }
+            return ExitCodes.ValidationFailed;
+        }
+
+        var contents = await EffectPackageStorage.ReadSupportedDirectoryAsync(resolved.PackageDir, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var definition = EffectPackageDefinition.Read(contents, cancellationToken);
+
+        // .mkfx 归档往返校验
+        string tempArchive = Path.Combine(cacheDir, resolved.DisplayName + "." + Guid.NewGuid().ToString("N") + ".verify.mkfx");
+        try
+        {
+            await EffectPackageTransfer.WriteArchiveAsync(tempArchive, contents, cancellationToken).ConfigureAwait(false);
+            var reloaded = await EffectPackageTransfer.ReadSupportedArchiveAsync(tempArchive, cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (reloaded.PackageId != contents.PackageId || reloaded.Revision != contents.Revision)
+                throw new InvalidOperationException("归档往返后 PackageId 或 Revision 不一致。");
+        }
+        finally
+        {
+            if (File.Exists(tempArchive)) File.Delete(tempArchive);
+        }
+
+        output.Info($"   OK  {contents.PackageId}  {contents.Revision[..Math.Min(19, contents.Revision.Length)]}…  导出: {string.Join(", ", check.Exports)}");
+
+        // 2. 加载验证场景配置
+        var config = resolved.ScenarioPath is not null
+            ? VerifyConfigLoader.LoadFromFile(resolved.ScenarioPath, definition)
+            : VerifyConfigLoader.BuildAutomatic(definition);
+
+        var selectedVariants = config.Variants
+            .Where(v => variantFilter.Count == 0 || variantFilter.Contains(v.Name))
+            .ToArray();
+        if (selectedVariants.Length == 0)
+            throw new CliUsageException($"没有匹配到任何验证变体（可用：{string.Join(", ", config.Variants.Select(v => v.Name))}）。");
+
+        string? fontOpt = parsed.GetOption("font") ?? config.Fixture.Font;
+        var (defaultFontFamily, extraFonts) = EmbeddedResources.ResolveFont(fontOpt, config.Fixture.Preset);
+
+        // 3. 逐变体渲染与像素核验
+        output.Info($"[2/3 场景渲染] backend={backend}  变体={selectedVariants.Length}  字体={defaultFontFamily}");
+        List<object> variantReports = [];
+        bool anyFailed = false;
+
+        foreach (var variant in selectedVariants)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string label = $"{resolved.DisplayName}/{variant.Name}";
+            string preset = variant.PresetOverride ?? config.Fixture.Preset;
+            string fontFamily = string.IsNullOrWhiteSpace(fontOpt) || string.Equals(fontOpt, "embedded", StringComparison.OrdinalIgnoreCase)
+                ? EmbeddedResources.GetDefaultEmbeddedFontFamily(preset)
+                : defaultFontFamily;
+
+            output.Info($"== 渲染 {label} ({variant.Mount}:{variant.ExportId})");
+            List<string> variantErrors = [];
+            List<object> frameSummaries = [];
+            List<ContactSheetFrame> normalSheet = [];
+            List<ContactSheetFrame> transparentSheet = [];
+            long normalDiffTotal = 0;
+            long transparentDiffTotal = 0;
+            string? contactSheetPath = null;
+
+            try
+            {
+                var baseline = FixtureFactory.CreateBaselineProject(config, variant, fontFamily);
+                var project = FixtureFactory.ApplyVariant(baseline, contents, variant);
+
+                foreach (bool transparent in new[] { false, true })
+                {
+                    string mode = transparent ? "transparent" : "normal";
+                    var effectFrames = await FixtureFactory.RenderFramesAsync(
+                        compiler, videos, backend, extraFonts, project, variant.TimesUs, transparent, graphPixelChecks: true, cancellationToken).ConfigureAwait(false);
+                    var refFrames = await FixtureFactory.RenderFramesAsync(
+                        compiler, videos, backend, extraFonts, baseline, variant.TimesUs, transparent, graphPixelChecks: true, cancellationToken).ConfigureAwait(false);
+
+                    long modeDiff = 0;
+                    for (int idx = 0; idx < effectFrames.Count; idx++)
+                    {
+                        var frame = effectFrames[idx];
+                        long diff = FixtureFactory.CountChangedPixels(frame.Pixels, refFrames[idx].Pixels);
+                        modeDiff += diff;
+
+                        string? imagePath = null;
+                        if (writeIndividualFrames)
+                        {
+                            string fileName = $"{variant.Name}-{mode}-{frame.TimeUs / 1000:D5}ms.png";
+                            imagePath = Path.Combine(outDir, fileName);
+                            FixtureFactory.WritePng(imagePath, frame.Width, frame.Height, frame.Pixels);
+                        }
+
+                        if (transparent) transparentSheet.Add(new(frame, diff));
+                        else normalSheet.Add(new(frame, diff));
+
+                        string codes = frame.Codes.Count == 0 ? "无" : string.Join(" ", frame.Codes);
+                        output.Info($"   {mode,-11} {frame.TimeUs / 1e6,6:F2}s  变化像素 {diff,7}  诊断 {codes}");
+                        frameSummaries.Add(new
+                        {
+                            mode,
+                            timeUs = frame.TimeUs,
+                            changedPixels = diff,
+                            hasError = frame.HasError,
+                            diagnostics = frame.Codes,
+                            imagePath,
+                        });
+
+                        if (frame.HasError)
+                            variantErrors.Add($"{mode} {frame.TimeUs}us 出现 Error 诊断：{codes}");
+                    }
+
+                    if (transparent) transparentDiffTotal = modeDiff;
+                    else normalDiffTotal = modeDiff;
+
+                    if (modeDiff == 0 && !allowZeroDiff)
+                        variantErrors.Add($"{mode} 输出与无效果基准逐像素完全相同，效果未生效。");
+                }
+
+                if (writeContactSheet && (normalSheet.Count > 0 || transparentSheet.Count > 0))
+                {
+                    contactSheetPath = Path.Combine(outDir, $"{variant.Name}-contact-sheet.png");
+                    string subtitle = $"backend={backend}  {config.Canvas.Width}x{config.Canvas.Height}  normalΔ={normalDiffTotal:N0}px  transparentΔ={transparentDiffTotal:N0}px  font={fontFamily}";
+                    ContactSheetRenderer.WriteContactSheet(contactSheetPath, label, subtitle, normalSheet, transparentSheet);
+                    output.Info($"   拼图 -> {contactSheetPath}");
+                }
+            }
+            catch (Exception ex)
+            {
+                variantErrors.Add($"{ex.GetType().Name}: {ex.Message}");
+                output.Error($"!! 渲染失败 {label}: {ex.Message}");
+            }
+
+            bool variantOk = variantErrors.Count == 0;
+            anyFailed |= !variantOk;
+            variantReports.Add(new
+            {
+                name = variant.Name,
+                exportId = variant.ExportId,
+                mount = variant.Mount,
+                ok = variantOk,
+                normalChangedPixels = normalDiffTotal,
+                transparentChangedPixels = transparentDiffTotal,
+                contactSheetPath,
+                errors = variantErrors,
+                frames = frameSummaries,
+            });
+        }
+
+        // 4. 可选：官方工坊 720 帧（360 normal + 360 transparent）严苛验证
+        List<object> workshopReports = [];
+        if (runWorkshop)
+        {
+            output.Info($"[3/3 工坊 720 帧验证] backend={backend}");
+            var targetExports = allExports
+                ? definition.Exports.ToArray()
+                : definition.Exports.Take(1).ToArray();
+
+            var sessionFactory = new ProjectRenderSessionFactory(
+                compiler, videos, renderBackend: backend, graphPixelChecks: true, extraFonts: extraFonts);
+            var validator = new ScriptSampleValidator(sessionFactory);
+
+            foreach (var export in targetExports)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    var cfg = ScriptConfiguration.Create("mkfx-workshop-" + export.Id, export.Name, contents, export.Id);
+                    TemplateMaterialSlot slot = cfg.Kind == ScriptConfigurationKind.Material
+                        ? ScriptSampleBuilder.MaterialSlots(cfg).First()
+                        : TemplateMaterialSlot.UnsungFill;
+                    var targets = ScriptSampleBuilder.Targets(cfg, slot, multiLine: true);
+                    var sampleTarget = targets.FirstOrDefault(t => t.Key == "project")
+                        ?? targets.FirstOrDefault(t => t.Key == "line")
+                        ?? targets.First();
+
+                    output.Info($"== 工坊验证 {export.Id} (target={sampleTarget.Key}, 720 frames)...");
+                    var res = await validator.ValidateAsync(new ScriptSampleRequest(cfg, sampleTarget, slot, MultiLine: true),
+                        cancellationToken: cancellationToken).ConfigureAwait(false);
+
+                    bool wOk = res.Succeeded;
+                    anyFailed |= !wOk;
+                    workshopReports.Add(new
+                    {
+                        exportId = export.Id,
+                        target = sampleTarget.Key,
+                        ok = wOk,
+                        opaqueFrames = res.OpaqueFrames,
+                        transparentFrames = res.TransparentFrames,
+                        issues = res.Issues.Select(i => new { i.Transparent, i.TimeUs, i.Code, i.Message, i.IsError }),
+                    });
+
+                    output.Info($"   {(wOk ? "OK" : "FAIL")}  opaque={res.OpaqueFrames}  transparent={res.TransparentFrames}  issues={res.Issues.Length}");
+                    foreach (var issue in res.Issues.Where(i => i.IsError))
+                        output.Error($"   [Error] {(issue.Transparent ? "transparent" : "normal")} {issue.TimeUs / 1e6:F2}s {issue.Code}: {issue.Message}");
+                }
+                catch (Exception ex)
+                {
+                    anyFailed = true;
+                    workshopReports.Add(new { exportId = export.Id, ok = false, error = ex.Message });
+                    output.Error($"!! 工坊验证异常 {export.Id}: {ex.Message}");
+                }
+            }
+        }
+
+        if (output.JsonMode)
+        {
+            output.WriteJson(new
+            {
+                ok = !anyFailed,
+                package = new { contents.PackageId, contents.Name, contents.Version, contents.Revision },
+                scenarioSource = resolved.ScenarioPath ?? "auto",
+                backend,
+                font = defaultFontFamily,
+                diagnostics = check.Diagnostics,
+                variants = variantReports,
+                workshop = runWorkshop ? workshopReports : null,
+            });
+        }
+        else
+        {
+            output.Info(anyFailed ? "验证未通过。" : "全部验证通过！");
+        }
+
+        return anyFailed ? ExitCodes.ValidationFailed : ExitCodes.Success;
+    }
+}

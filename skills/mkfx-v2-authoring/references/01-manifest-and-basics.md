@@ -1,0 +1,295 @@
+# SDK v2 快速开始、时间/坐标/颜色、包清单、能力与参数
+
+> 本文档由 `scripts/sync-sdk-docs.py` 自动从 `deps/MakoKaraGenerator-App/docs/style-reference/script-sdk-v2.md` 按专题同步切分。
+
+---
+
+## 1. 快速开始
+
+一个 C# 效果包至少包含 `manifest.json` 和一个 `.cs` 文件。下面的效果把正在演唱的字及其注音逐渐放大。
+
+### 1.1 编写入口
+
+保存为 `src/QuickStart.cs`：
+
+```csharp
+using MakoKaraGenerator.Scripting;
+using MakoKaraGenerator.Scripting.V2;
+
+public sealed record QuickStartData(double PeakScale) : PreparedEffect;
+
+public sealed class QuickStart : IPureKaraokeEffect<QuickStartData>
+{
+    public QuickStartData Declare(DeclareContext source)
+        => new(source.Parameters.GetNumber("peakScale"));
+
+    public void Evaluate(in TextFrame frame, QuickStartData data, TextOutput output)
+    {
+        foreach (var token in frame.Presentations.TokensInBinding)
+        {
+            if (!token.Performance.IsCurrent || token.Performance.Progress is not { } progress)
+                continue;
+
+            foreach (var geometry in frame.Geometry)
+            {
+                if (geometry.WithRuby != token.WithRuby ||
+                    !geometry.BaseGeometry.CanTransformIndependently)
+                    continue;
+
+                double scale = 1 + (data.PeakScale - 1) * Curves.EaseOut(progress);
+                output.AppendTransform(token.WithRuby,
+                    Affine2.ScaleAt(scale, geometry.BaseGeometry.AdvanceBounds.Center));
+            }
+        }
+    }
+}
+```
+
+`WithRuby` 表示基础字与关联注音组成的字族。`Progress` 是当前字的演唱进度。围绕字框中心缩放时，使用与矩阵相同的局部坐标。
+
+### 1.2 编写清单
+
+保存为 `manifest.json`。其中 `sha256` 先保留空串，再执行下一步填入文件摘要。
+
+```json
+{
+  "packageVersion": 3,
+  "packageId": "example.quick-start",
+  "name": "逐字放大",
+  "version": "1.0.0",
+  "sdkVersion": "2.0.0",
+  "shaderProfile": "skia-ganesh-3.119.4-v2",
+  "files": [
+    {"path": "src/QuickStart.cs", "role": "csharp", "sha256": ""}
+  ],
+  "parameters": [
+    {"id": "peakScale", "type": "number", "label": "最大比例", "default": 1.3, "min": 1, "max": 3}
+  ],
+  "exports": [
+    {
+      "id": "quick-start",
+      "kind": "controller",
+      "name": "逐字放大",
+      "entryType": "QuickStart",
+      "parameters": ["peakScale"],
+      "bindingKinds": ["project", "branch", "lines", "tokens", "clips", "node"],
+      "outputs": [
+        {"id": "scale", "kind": "VisualTransform", "target": "tokenFamily", "requires": [], "dependsOn": []}
+      ]
+    }
+  ],
+  "requires": ["token.affine"],
+  "lineExit": {"durationUs": 0},
+  "emitters": []
+}
+```
+
+### 1.3 更新摘要并使用
+
+在包目录执行以下命令。每次修改包内文件后，执行一次即可更新 `files` 中全部文件的 SHA-256。
+
+```bash
+python3 - <<'PY'
+from pathlib import Path
+import hashlib
+import json
+manifest_path = Path("manifest.json")
+manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+for item in manifest["files"]:
+    item["sha256"] = hashlib.sha256(Path(item["path"]).read_bytes()).hexdigest()
+manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+PY
+```
+
+在样式库中导入效果包，创建作者草稿，选择 GPU，编译并采用该源码修订。在试样中调整参数，再保存到效果组件库，供模板和工程使用。包文件可通过作者页下载为 `.mkfx`。
+
+## 2. 时间、坐标、颜色与身份
+
+### 2.1 时间
+
+时间统一使用 `long` 整数微秒，`1_000_000` 微秒等于一秒。`frame.TimeUs` 是歌曲中的绝对时刻；动画应直接由这个时刻和固定输入计算。
+
+`new TimeRange(startUs, endUs)` 表示半开区间 `[startUs, endUs)`：`startUs >= 0`，`endUs > startUs`。成员为 `StartUs`、`EndUs`、`DurationUs`、`IsValid` 和 `Contains(timeUs)`。例如 `[0, 1_000_000)` 在一秒整时已经结束。
+
+可空时间或进度表示“尚无该项数据”。读取 `TimeRange?`、`Progress?`、`ProjectDurationUs` 时，先按可空值分支处理。粒子的 `BirthWindow` 另用两端都包含的区间，详见粒子一节。
+
+### 2.2 坐标与矩阵
+
+画布原点位于左上，X 向右，Y 向下；尺寸与图元位置使用逻辑像素。文字的字框、基线和 Warp 定义域使用目标局部坐标；通过几何对象的映射方法取得画布坐标。
+
+| 类型 / 方法 | 用途 |
+| --- | --- |
+| `Point2(x, y)` | 一个位置 |
+| `Vector2(x, y)`、`Vector2.Zero` | 位移、方向、速度或加速度；单位随字段规定 |
+| `Rect2(left, top, right, bottom)` | 四条边的位置；提供 `Width`、`Height`、`Center` |
+| `Affine2(a, b, c, d, tx, ty)` | 六分量仿射；`x' = a*x + c*y + tx`，`y' = b*x + d*y + ty` |
+| `Affine2.Identity` | 恒等变换 |
+| `Affine2.Translation(x, y)` | 平移 |
+| `Affine2.ScaleAt(factor, pivot)` | 绕支点做正比例等比缩放 |
+| `matrix.Map(point)` | 映射点 |
+| `parent.Compose(child)` | 先应用 `child`，再应用 `parent` |
+| `matrix.TryInverse(out inverse)` | 获取可用的逆矩阵，成功返回 `true` |
+
+几何分量使用有限数值。`Rect2` 的右边界大于或等于左边界，下边界大于或等于上边界。变换使用可逆矩阵；恒等值写作 `Affine2.Identity`。
+
+### 2.3 颜色
+
+`new ColorRgba(red, green, blue, alpha)` 使用 sRGB 颜色，每个分量取 `[0,1]`，alpha 与 RGB 分开表示。白色为 `new ColorRgba(1, 1, 1, 1)`。`MultiplyRgb(factor)` 调整 RGB，并保留 alpha；结果分量仍需位于 `[0,1]`。
+
+背景媒体统计中的 `LinearPremulMean` 使用线性、已乘 alpha 的颜色，详见媒体特征一节。
+
+### 2.4 身份
+
+| 身份 | 代表的对象 |
+| --- | --- |
+| `BranchId`、`LineId`、`TokenId`、`RubyId` | 源歌词分支、行、元素、注音 |
+| `NodeId`、`ProgramId`、`ClipId`、`CueId` | 场景节点、显示程序、片段、前奏配置 |
+| `BindingId` | 一次真实的展示装载 |
+| `OccurrenceId` | 一次真实的源元素演唱 |
+| `EventId`、`CursorTrackId` | 时间线事件、播放头轨道 |
+| `EffectInstanceId` | 当前效果实例 |
+| `EmitterId`、`OutputId` | 包声明的发射器与输出 |
+| `DrawUnitId` | 一个真实字形绘制单元 |
+
+这些类型大多提供 `Value` 与 `IsValid`。查询和输出时沿用宿主返回的身份；包中自行声明的发射器和输出使用清单中对应的名字。同一行可以有多个装载，每个装载各有 `BindingId`，而源歌词身份保持一致。
+
+## 3. 包清单与能力声明
+
+### 3.1 清单字段
+
+| 字段 | 写法与含义 |
+| --- | --- |
+| `packageVersion` | `3` |
+| `packageId`、`name`、`version` | 包 ID、显示名、包自身版本 |
+| `sdkVersion` | 规范的 `2.0.x` 版本号，例如 `2.0.0` |
+| `shaderProfile` | `skia-ganesh-3.119.4-v2` |
+| `files` | 文件条目：`path`、`role`、`sha256`；摘要为 64 位小写十六进制 |
+| `parameters` | 全包参数定义 |
+| `exports` | 一个或多个导出；导出 ID 在包内唯一 |
+| `requires` | 全包使用的能力名 |
+| `lineExit` | `{"durationUs": 0}`；非零时声明 `line.exit` |
+| `emitters` | 发射器定义；每项有 `id`、`kind`、`maxLifetimeUs` |
+| `mediaQueries` | 背景媒体查询定义；由各导出显式引用 |
+
+除 `mediaQueries` 可按需省略外，表中其余根字段均填写；空集合写 `[]`，零退场写 `{"durationUs":0}`。JSON 对象使用本参考列出的字段，每个键出现一次。后文标为“加入”或“示意”的 JSON 是相应位置的片段。
+
+文件路径为包内相对路径，采用 `/` 分隔。`manifest.json` 单独作为清单，其余分发内容列入 `files`。源码和资源按这一份文件集合及摘要共同确定版本。
+
+| `files[].role` | 内容 |
+| --- | --- |
+| `csharp` | C# 源码 |
+| `asset` | README 等一般附属文件 |
+| `image` | 包图片 |
+| `svg` | SVG 源文件 |
+| `svgResource` | SVG 使用描述文件 |
+| `graph` | 图 JSON |
+| `shaderProgram` | shader 程序描述 JSON |
+| `shader` | SkSL 源码 |
+
+### 3.2 三种导出
+
+`controller` 导出由 C# 入口实现；`entryType` 为入口完整类型名。其 `parameters` 列出该导出使用的参数 ID，`bindingKinds` 列出可绑定范围，`outputs` 描述文字或画布输出。
+
+`graph` 导出引用 `graph` 文件，由宿主按绑定范围应用图效果。`material` 导出也引用图，另用 `regions` 指定 `fill` / `stroke`，用 `coverageMode` 指定 `masked` / `unmasked`，并给出 `fallback` 基础外观。这两类导出可完全由 JSON 和 SkSL 编写。
+
+绑定范围可为 `project`、`branch`、`lines`、`tokens`、`clips`、`node`。节点绑定还由实例配置选择是否包含后代。输出范围随绑定确定；读取时间线等源信息的范围由实例的读取配置确定。
+
+| 输出 `kind` | 支持的 `target` | 用途 |
+| --- | --- | --- |
+| `VisualTransform` | `tokenFamily`、`baseToken`、`line`、`group`、`textMark`、`cluster` | 仿射与对应目标的 Warp |
+| `StyleModulation` | `tokenFamily`、`baseToken`、`group`、`textMark` | 对应目标的透明度、外观、扫字或材质参数 |
+| `ImageGraph` | `tokenFamily`、`line`、`group`、`textMark` | 图绑定 |
+| `ImageGraph` | `region` | 材质导出 |
+| `Overlay` | `canvas` | controller 的粒子与晚期图元 |
+
+每项输出包括 `id`、`kind`、`target`、`requires` 和 `dependsOn`。当前可执行导出的 `dependsOn` 写作 `[]`。手动晚期绘制还需在 `Declare` 的 `VisualOutputs` 中声明相同的输出 ID、图元种类与图层。
+
+### 3.3 能力名速查
+
+| 用途 | `requires` 中的能力名 |
+| --- | --- |
+| 仿射 | `token.affine`、`line.affine`、`group.affine`、`mark.affine`、`cluster.affine` |
+| 透明度 | `token.opacity`、`group.opacity` |
+| 外观 | `style.fill`、`style.stroke`、`style.shadow`、`style.glow`、`style.wipe` |
+| 材质参数 | `material.uniform` |
+| Warp | `token.warp`、`cluster.warp`、`mark.warp` |
+| 时间线与退场 | `timeline.index`、`line.exit` |
+| 粒子 | `particles.continuous`、`particles.burst` |
+| 晚期绘制 | `visuals.dots`、`visuals.segments`、`visuals.trails`、`visuals.sprites`、`visuals.paths` |
+| SVG | `resources.svg.vector`、`resources.svg.atlas` |
+| 图 | `image.graph`、`image.graph.group` |
+| 背景特征 | `media.features` |
+
+C# 中可用 `CapabilityNames` 的同值常量，`CapabilityNames.All` 列出全集。名称区分大小写。画布输出在自身的 `requires` 中同时列出所用能力；全包 `requires` 覆盖各导出的能力需求。
+
+## 4. 参数、曲线与随机数
+
+### 4.1 参数定义和读取
+
+所有参数都有 `id`、`type`、`label`、`default`，可附 `unit`。`id` 区分大小写。数值上下限是参数可编辑的完整范围。
+
+| `type` | `default` 的例子 | 读取方法与结果 |
+| --- | --- | --- |
+| `number` | `1.25` | `GetNumber(id)` → `double`；定义 `min`、`max` |
+| `integer` | `8` | `GetInteger(id)` → `long`；定义 `min`、`max` |
+| `duration` | `300000` | `GetDuration(id)` → `long` 微秒；定义非负 `min`、`max` |
+| `boolean` | `true` | `GetBoolean(id)` → `bool` |
+| `enum` | `"soft"` | `GetEnum(id)` → 选项 ID；另定义 `values` |
+| `text` | `"Hello"` | `GetText(id)` → `string`，允许空串 |
+| `color` | `{"r":1,"g":0.5,"b":0.2,"a":1}` | `GetColor(id)` → `ColorRgba` |
+| `curve` | `{"kind":"easing","easing":"easeOut"}` | `GetCurve(id)` → `CurveValue` |
+| `asset` | `"assets/spark.png"` | `GetAsset(id)` → 本包 `ImageHandle` |
+
+枚举定义示例：
+
+```json
+{"id":"mode","type":"enum","label":"模式","default":"soft","values":[{"value":"soft","label":"柔和"},{"value":"sharp","label":"锐利"}]}
+```
+
+实例参数覆盖使用 JSON 对象，例如 `{"peakScale":1.6}`。键取当前导出 `parameters` 中的 ID，值使用该参数的原类型并位于其声明范围内；其余项采用清单默认值。`unit` 用于显示，数值仍按参数类型和原单位读取。`asset` 参数的默认值指向同包 `role: "image"` 文件。
+
+参数类型与读取方法逐项对应。`ParameterValues.Ids` 返回按名字稳定排序的参数 ID。帧中可通过 `frame.Parameters` 读取；固定参数也可以在 `Declare` 中读取并保存为准备数据。
+
+### 4.2 曲线
+
+`CurveValue.Evaluate(progress)` 接受 `[0,1]` 进度。可用曲线如下：
+
+| C# | 清单中的曲线值 |
+| --- | --- |
+| `new CurveValue.Easing(EasingKind.Linear)` | `{"kind":"easing","easing":"linear"}` |
+| `new CurveValue.Easing(EasingKind.EaseOut)` | `{"kind":"easing","easing":"easeOut"}` |
+| `new CurveValue.Easing(EasingKind.EaseInOut)` | `{"kind":"easing","easing":"easeInOut"}` |
+| `new CurveValue.CubicBezier(new(.2, 0), new(.8, 1))` | `{"kind":"cubicBezier","first":[0.2,0],"second":[0.8,1]}` |
+| `new CurveValue.ControlPoints([new(0,0), new(.5,.8), new(1,1)])` | `{"kind":"controlPoints","points":[[0,0],[0.5,0.8],[1,1]]}` |
+
+`EaseOut` 为三次缓出，`EaseInOut` 为 `3p²−2p³`。贝塞尔控制点 X 位于 `[0,1]`；分段控制点 X 严格递增，首尾为 `(0,0)`、`(1,1)`。自定义控制点的 Y 可用于表现过冲；把结果用于透明度、尺寸等字段时，按该字段的数值范围转换。
+
+便捷成员：`Curves.LinearCurve`、`Curves.EaseOutCurve`、`Curves.EaseInOutCurve`，以及 `Curves.EaseOut(progress)`。
+
+### 4.3 自行构造参数集
+
+给包材质或图传参时，使用对应的 `ParameterValue`：
+
+```csharp
+var parameters = new ParameterValues([
+    new("strength", new ParameterValue.Number(0.8)),
+    new("count", new ParameterValue.Whole(8)),
+    new("enabled", new ParameterValue.Toggle(true)),
+    new("mode", new ParameterValue.Choice("soft")),
+    new("duration", new ParameterValue.Duration(300_000)),
+    new("caption", new ParameterValue.Text("Hello")),
+    new("tint", new ParameterValue.Color(new ColorRgba(1, 1, 1, 1))),
+    new("curve", new ParameterValue.Curve(Curves.EaseOutCurve))
+]);
+```
+
+图片参数使用 `new ParameterValue.Asset(imageHandle)`。空参数集为 `ParameterValues.Empty`。传入图或材质的参数集应完整对应那个导出的 `parameters`。
+
+### 4.4 确定性随机
+
+```csharp
+uint bits = frame.Random.GetUInt32("spark", 10UL);
+double unit = frame.Random.GetUnitDouble("spark", 10UL);
+```
+
+`unit` 位于 `[0,1)`。种子、实例、流键和下标一致时，结果一致；每次查询独立，可以按任意顺序调用。为颜色、散布、旋转等用途各取一个清楚的流键，并用稳定的源顺序或粒子来源序号作为下标。

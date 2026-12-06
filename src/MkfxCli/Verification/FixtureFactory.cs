@@ -1,0 +1,404 @@
+using System.Security.Cryptography;
+using System.Text;
+using MakoKaraGenerator.Core.Effects;
+using MakoKaraGenerator.Core.Lyrics;
+using MakoKaraGenerator.Core.Projects;
+using MakoKaraGenerator.Core.Time;
+using MakoKaraGenerator.Media;
+using MakoKaraGenerator.MkfxCli.Runtime;
+using MakoKaraGenerator.Rendering;
+using MakoKaraGenerator.Rendering.Abstractions;
+using MakoKaraGenerator.Runtime.Hosting;
+using MakoKaraGenerator.Scripting;
+using MakoKaraGenerator.Scripting.Compilation;
+using SkiaSharp;
+
+namespace MakoKaraGenerator.MkfxCli.Verification;
+
+internal sealed record RenderedFrameData(
+    long TimeUs,
+    int Width,
+    int Height,
+    byte[] Pixels,
+    bool HasError,
+    IReadOnlyList<string> Codes);
+
+internal static class FixtureFactory
+{
+    private static readonly string[] JaTexts =
+        ["朝の光浴びて", "青い空見上げ", "風の声を聞く", "君と歩く道に", "夢の花が咲く", "明日へ続いて"];
+
+    private static readonly string[] ZhTexts =
+        ["晨光照亮天际", "微风拂过耳畔", "星辰闪耀夜空", "与你同行远方", "梦想之花盛放", "奔向明日彼岸"];
+
+    internal static Project CreateBaselineProject(
+        VerifyConfig config,
+        VariantConfig variant,
+        string fontFamilyName,
+        string? backgroundOverride = null,
+        int? widthOverride = null,
+        int? heightOverride = null,
+        int? fpsOverride = null)
+    {
+        int width = widthOverride ?? config.Canvas.Width;
+        int height = heightOverride ?? config.Canvas.Height;
+        int fps = fpsOverride ?? config.Canvas.Fps;
+        string preset = variant.PresetOverride ?? config.Fixture.Preset;
+        string bgSpec = backgroundOverride ?? variant.BackgroundOverride ?? config.Fixture.Background;
+
+        LyricLine[] lines;
+        long totalDurationUs;
+
+        if (config.Fixture.CustomLines is { Count: > 0 } custom)
+        {
+            lines = [.. custom.Select((line, row) => CreateUniformLine($"line-{row}", line.Text, line.StartMs * 1000L, line.EndMs * 1000L, $"r{row}t"))];
+            totalDurationUs = Math.Max(10_000_000L, custom.Max(l => l.EndMs) * 1000L + 3_000_000L);
+        }
+        else if (string.Equals(preset, "zh-workshop", StringComparison.OrdinalIgnoreCase))
+        {
+            lines = [.. ZhTexts.Select((text, row) =>
+            {
+                long start = 2_000_000L + row * 3_000_000L;
+                long end = row == ZhTexts.Length - 1 ? 20_000_000L : start + 3_000_000L;
+                return CreateUniformLine($"line-{row}", text, start, end, $"r{row}t");
+            })];
+            totalDurationUs = 20_000_000L;
+        }
+        else
+        {
+            lines = [.. JaTexts.Select((text, row) =>
+            {
+                long start = 2_000_000L + row * 3_000_000L;
+                long end = row == JaTexts.Length - 1 ? 20_000_000L : start + 3_000_000L;
+                return CreateUniformLine($"line-{row}", text, start, end, $"r{row}t");
+            })];
+            totalDurationUs = 20_000_000L;
+        }
+
+        BackgroundSource bgSource = ResolveBackground(bgSpec, config.BaseDirectory, width, height);
+        int fontSizePx = width == config.Canvas.Width
+            ? config.Fixture.FontSizePx
+            : Math.Max(28, (int)Math.Round(config.Fixture.FontSizePx * (width / (double)config.Canvas.Width)));
+        float strokeWidth = Math.Max(2f, (float)(4.0 * width / 1280.0));
+
+        var frameRate = fps switch
+        {
+            24 => FrameRate.Fps24,
+            30 => FrameRate.Fps30,
+            60 => FrameRate.Fps60,
+            _ => new FrameRate(fps, 1),
+        };
+
+        var project = Project.Create(
+            "MKFX DevKit verification",
+            Composition.Create(width, height, frameRate, backgroundColor: new(20, 26, 44), outputDurationUs: totalDurationUs),
+            LyricsDocument.Create(lines),
+            lyricStyle: LyricStyle.Default with
+            {
+                FontFamilyName = fontFamilyName,
+                FontSizePx = fontSizePx,
+                UnsungFill = new() { Color = new(242, 244, 248, 255) },
+                SungFill = new() { Color = new(255, 120, 170, 255) },
+                Stroke = new() { Color = new(26, 28, 38, 255), WidthPx = strokeWidth },
+            },
+            background: bgSource);
+
+        if (variant.Ruby || string.Equals(preset, "ja-ruby", StringComparison.OrdinalIgnoreCase))
+        {
+            project = string.Equals(preset, "zh-workshop", StringComparison.OrdinalIgnoreCase)
+                ? WithSampleChineseRuby(project)
+                : WithSampleJapaneseRuby(project);
+        }
+
+        if (string.Equals(preset, "repeated-chorus", StringComparison.OrdinalIgnoreCase))
+        {
+            project = WithRepeatedChorus(project);
+        }
+
+        if (variant.WithAudioAnalysis)
+        {
+            project = project with
+            {
+                AudioPath = "synthetic-audio.wav",
+                AudioAnalysis = CreateSyntheticAudioAnalysis(totalDurationUs),
+            };
+        }
+
+        return project;
+    }
+
+    internal static Project ApplyVariant(Project baseline, EffectPackageContents package, VariantConfig variant)
+    {
+        if (string.Equals(variant.Mount, "material", StringComparison.OrdinalIgnoreCase))
+        {
+            var material = new MaterialSpec.PackageMaterial(
+                package.PackageId,
+                package.Revision,
+                variant.ExportId,
+                EffectParameterOverrides.Parse(variant.OverridesJson));
+            var style = baseline.LyricStyle;
+            if (variant.MaterialUnsungFill) style = style with { UnsungFill = new() { Material = material } };
+            if (variant.MaterialSungFill) style = style with { SungFill = new() { Material = material } };
+            if (variant.MaterialStroke) style = style with { Stroke = new() { Material = material, WidthPx = Math.Max(4f, (style.Stroke?.WidthPx ?? 4f) * 1.5f) } };
+            return baseline with { LyricStyle = style, Effects = new([package]) };
+        }
+
+        var binding = ResolveBinding(baseline, variant.Binding);
+        return baseline with
+        {
+            Effects = new([package], [new ProjectEffectInstance
+            {
+                Id = "mkfx-verify-" + variant.ExportId,
+                Name = variant.ExportId,
+                PackageId = package.PackageId,
+                Revision = package.Revision,
+                ExportId = variant.ExportId,
+                Binding = binding,
+                Subscription = new("project"),
+                Seed = variant.Seed,
+                Parameters = EffectParameterOverrides.Parse(variant.OverridesJson),
+            }]),
+        };
+    }
+
+    internal static async Task<List<RenderedFrameData>> RenderFramesAsync(
+        IScriptCompilationService compiler,
+        IVideoFrameProvider videos,
+        string backend,
+        IReadOnlyList<ReadOnlyMemory<byte>> extraFonts,
+        Project project,
+        IReadOnlyList<long> timesUs,
+        bool transparent,
+        bool graphPixelChecks = true,
+        CancellationToken cancellationToken = default)
+    {
+        var snapshot = ProjectSnapshot.FromProject(project);
+        var mediaPlan = ProjectMediaDependencyResolver.Resolve(
+            snapshot.Effects, snapshot.LyricStyle, snapshot.Lyrics,
+            snapshot.LyricPresentation, snapshot.PresetApplications);
+
+        await using var media = mediaPlan.Dependencies.IsEmpty
+            ? null
+            : await MediaVerifyContext.CreateAsync(snapshot, mediaPlan, transparent, cancellationToken).ConfigureAwait(false);
+        if (media is not null)
+            snapshot = snapshot with { MediaFeatureInput = media.Input };
+
+        var factory = new ProjectRenderSessionFactory(
+            compiler,
+            videos,
+            renderBackend: backend,
+            mediaBinding: media?.Binding,
+            graphPixelChecks: graphPixelChecks,
+            extraFonts: extraFonts);
+
+        int width = snapshot.Composition.CanvasWidth;
+        int height = snapshot.Composition.CanvasHeight;
+
+        await using var session = await factory.CreateAsync(snapshot, cancellationToken).ConfigureAwait(false);
+        List<RenderedFrameData> results = new(timesUs.Count);
+        foreach (long timeUs in timesUs)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var request = RenderRequest.At(snapshot, timeUs) with
+            {
+                Target = new() { PixelWidth = width, PixelHeight = height },
+                Quality = RenderQuality.Final,
+                TransparentBackground = transparent,
+            };
+            using RenderFrame frame = await session.RenderAsync(request, cancellationToken).ConfigureAwait(false);
+            if (frame.Format != PixelFormat.Bgra8888Premultiplied || frame.Stride != width * 4)
+                throw new InvalidOperationException("渲染帧格式或步长不符合 BGRA8888 预乘约定。");
+
+            List<string> codes = [];
+            codes.AddRange(frame.DiagnosticSnapshot.ReadAll().Select(item =>
+                $"{item.Diagnostic.Diagnostic.Severity}:{item.Diagnostic.Diagnostic.Code}({item.Diagnostic.Diagnostic.Message})"));
+            codes.AddRange(frame.ImageEffectDiagnostics.Select(item => "image:" + item.Code));
+            codes.AddRange(frame.MaterialDiagnostics.Select(item => "material:" + item.Code));
+            results.Add(new(timeUs, width, height, frame.PixelMemory.ToArray(), frame.DiagnosticSnapshot.HasError,
+                [.. codes.Distinct(StringComparer.Ordinal)]));
+        }
+        return results;
+    }
+
+    internal static long CountChangedPixels(byte[] left, byte[] right)
+    {
+        long count = 0;
+        int len = Math.Min(left.Length, right.Length);
+        for (int offset = 0; offset + 3 < len; offset += 4)
+        {
+            if (BitConverter.ToUInt32(left, offset) != BitConverter.ToUInt32(right, offset))
+                count++;
+        }
+        return count;
+    }
+
+    internal static void WritePng(string path, int width, int height, byte[] pixels)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var bitmap = ToBitmap(width, height, pixels);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(path, png.ToArray());
+    }
+
+    internal static void WriteWebp(string path, int width, int height, byte[] pixels, int quality = 85)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var bitmap = ToBitmap(width, height, pixels);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var webp = image.Encode(SKEncodedImageFormat.Webp, quality);
+        File.WriteAllBytes(path, webp.ToArray());
+    }
+
+    internal static SKBitmap ToBitmap(int width, int height, byte[] pixels)
+    {
+        var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        System.Runtime.InteropServices.Marshal.Copy(pixels, 0, bitmap.GetPixels(), pixels.Length);
+        return bitmap;
+    }
+
+    internal static ProjectAudioAnalysis CreateSyntheticAudioAnalysis(long durationUs)
+    {
+        long sampleCount = durationUs * AudioAnalysisProfile.SampleRate / 1_000_000L;
+        long hopCount = sampleCount / AudioAnalysisProfile.HopSamples +
+                        (sampleCount % AudioAnalysisProfile.HopSamples == 0 ? 0 : 1);
+        var points = new List<AudioAnalysisPoint>((int)hopCount);
+        for (long i = 0; i < hopCount; i++)
+        {
+            long timeUs = i * AudioAnalysisProfile.HopUs;
+            double beats = (timeUs / 1_000_000d) * 2.0; // 120 BPM
+            double phase = beats - Math.Floor(beats);
+            double impulse = Math.Pow(1.0 - phase, 2.2);
+            double bass = Math.Clamp(0.25 + 0.70 * impulse, 0.0, 1.0);
+            double pulse = Math.Clamp(0.20 + 0.75 * impulse, 0.0, 1.0);
+            points.Add(new AudioAnalysisPoint(timeUs, bass, pulse, phase, 0.92));
+        }
+
+        string sourceHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("mkfx-verify-audio-source")));
+        string pcmHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("mkfx-verify-audio-pcm")));
+        return ProjectAudioAnalysis.Available(new AudioAnalysisRevision(sourceHash, pcmHash, sampleCount, points));
+    }
+
+    private static LyricLine CreateUniformLine(string id, string text, long startUs, long endUs, string tokenPrefix)
+    {
+        int count = Math.Max(1, text.Length);
+        long step = (endUs - startUs) / count;
+        var tokens = text.Select((ch, index) => LyricToken.Create(
+            tokenPrefix + index,
+            ch.ToString(),
+            new(startUs + index * step, index == count - 1 ? endUs : startUs + (index + 1) * step),
+            TimingStatus.Edited)).ToArray();
+        return LyricLine.Create(id, text, new(startUs, endUs), TimingStatus.Edited, tokens);
+    }
+
+    private static BackgroundSource ResolveBackground(string bgSpec, string? baseDir, int width, int height)
+    {
+        if (string.Equals(bgSpec, "solid", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(bgSpec, "none", StringComparison.OrdinalIgnoreCase))
+        {
+            return BackgroundSource.Color;
+        }
+        if (string.Equals(bgSpec, "checkerboard", StringComparison.OrdinalIgnoreCase))
+        {
+            return BackgroundSource.ForImage(EmbeddedResources.EnsureCheckerboardBackgroundPath(), BackgroundFit.Cover);
+        }
+        if (string.Equals(bgSpec, "dark-stage", StringComparison.OrdinalIgnoreCase))
+        {
+            return BackgroundSource.ForImage(EmbeddedResources.EnsureDarkStageBackgroundPath(width, height), BackgroundFit.Cover);
+        }
+
+        string candidate = Path.IsPathRooted(bgSpec) || string.IsNullOrWhiteSpace(baseDir)
+            ? Path.GetFullPath(bgSpec)
+            : Path.GetFullPath(Path.Combine(baseDir, bgSpec));
+        if (!File.Exists(candidate))
+            throw new FileNotFoundException($"找不到验证背景图片：{candidate}", candidate);
+        return BackgroundSource.ForImage(candidate, BackgroundFit.Cover);
+    }
+
+    private static ProjectEffectBinding ResolveBinding(Project project, string binding)
+    {
+        var branch = project.Lyrics.Branches[0];
+        var firstLine = branch.Lines[0];
+        return binding.ToLowerInvariant() switch
+        {
+            "project" => new(ProjectEffectBindingKind.Project),
+            "branch" => new(ProjectEffectBindingKind.Branch, branch.Id),
+            "lines" or "line" => new(ProjectEffectBindingKind.Lines, ids: [firstLine.Id]),
+            "tokens" or "token" => new(ProjectEffectBindingKind.Tokens, ids: [firstLine.Tokens[0].Id]),
+            _ => new(ProjectEffectBindingKind.Project),
+        };
+    }
+
+    private static Project WithSampleJapaneseRuby(Project project)
+    {
+        var branch = project.Lyrics.Branches[0];
+        var line0 = branch.Lines[0];
+        if (line0.Tokens.Length < 4) return project;
+        long t0Start = line0.Tokens[0].Time!.Value.StartUs;
+        long t0Mid = (t0Start + line0.Tokens[0].Time!.Value.EndUs) / 2;
+        long t0End = line0.Tokens[0].Time!.Value.EndUs;
+        long t3Start = line0.Tokens[3].Time!.Value.StartUs;
+        long t3End = line0.Tokens[3].Time!.Value.EndUs;
+
+        var ruby0 = new RubyAnnotation
+        {
+            Id = "ruby-r0t0",
+            BaseTokenId = line0.Tokens[0].Id,
+            Text = "あさ",
+            Segments =
+            [
+                RubyTextSegment.Create("ruby-r0t0-seg-1", "あ", new MakoKaraGenerator.Core.Time.TimeRange(t0Start, t0Mid), TimingStatus.Edited),
+                RubyTextSegment.Create("ruby-r0t0-seg-2", "さ", new MakoKaraGenerator.Core.Time.TimeRange(t0Mid, t0End), TimingStatus.Edited),
+            ],
+            Language = "ja",
+            RelativeScale = 0.5,
+            GapPx = 2,
+            Alignment = RubyAlignment.Center,
+        };
+        var ruby2 = RubyAnnotation.Create("ruby-r0t2", line0.Tokens[2].Id, "ひかり", language: "ja");
+        var ruby3 = new RubyAnnotation
+        {
+            Id = "ruby-r0t3",
+            BaseTokenId = line0.Tokens[3].Id,
+            Text = "あ",
+            Segments = [RubyTextSegment.Create("ruby-r0t3-seg-1", "あ", new MakoKaraGenerator.Core.Time.TimeRange(t3Start, t3End), TimingStatus.Edited)],
+            Language = "ja",
+            RelativeScale = 0.5,
+            GapPx = 2,
+            Alignment = RubyAlignment.Center,
+        };
+
+        var updatedLine0 = line0 with { RubyAnnotations = [ruby0, ruby2, ruby3] };
+        var updatedBranch = branch with { Lines = branch.Lines.SetItem(0, updatedLine0) };
+        return project with { Lyrics = project.Lyrics with { Branches = project.Lyrics.Branches.SetItem(0, updatedBranch) } };
+    }
+
+    private static Project WithSampleChineseRuby(Project project)
+    {
+        var branch = project.Lyrics.Branches[0];
+        var line0 = branch.Lines[0];
+        if (line0.Tokens.Length < 3) return project;
+        var ruby0 = RubyAnnotation.Create("ruby-zh-0", line0.Tokens[0].Id, "chén", language: "zh");
+        var ruby1 = RubyAnnotation.Create("ruby-zh-1", line0.Tokens[1].Id, "guāng", language: "zh");
+        var updatedLine0 = line0 with { RubyAnnotations = [ruby0, ruby1] };
+        var updatedBranch = branch with { Lines = branch.Lines.SetItem(0, updatedLine0) };
+        return project with { Lyrics = project.Lyrics with { Branches = project.Lyrics.Branches.SetItem(0, updatedBranch) } };
+    }
+
+    private static Project WithRepeatedChorus(Project project)
+    {
+        var branch = project.Lyrics.Branches[0];
+        var lines = branch.Lines;
+        for (int row = 0; row < lines.Length && row < 5; row++)
+        {
+            var line = lines[row];
+            if (line.Tokens.Length < 2) continue;
+            var t1 = line.Tokens[1];
+            var updatedTokens = line.Tokens.SetItem(1, t1 with { Text = "光" });
+            string text = string.Concat(updatedTokens.Select(t => t.Text));
+            lines = lines.SetItem(row, line with { Text = text, Tokens = updatedTokens });
+        }
+        var updatedBranch = branch with { Lines = lines };
+        return project with { Lyrics = project.Lyrics with { Branches = project.Lyrics.Branches.SetItem(0, updatedBranch) } };
+    }
+}

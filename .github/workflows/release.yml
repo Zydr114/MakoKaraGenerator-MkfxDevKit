@@ -1,0 +1,142 @@
+name: Build and Release mkfx CLI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: "Create GitHub Release for current ref"
+        required: false
+        default: "false"
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+            archive: mkfx-linux-x64.tar.gz
+            exe: mkfx
+          - os: windows-latest
+            rid: win-x64
+            archive: mkfx-win-x64.zip
+            exe: mkfx.exe
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout with submodule
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Install Linux Vulkan software ICD (Lavapipe) for smoke tests
+        if: matrix.rid == 'linux-x64'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libfontconfig1
+
+      - name: Run unit & E2E tests
+        run: |
+          dotnet test MakoKaraGenerator.MkfxDevKit.slnx -c Release --artifacts-path .artifacts --blame-hang-timeout 60s --blame-hang-dump-type none
+
+      - name: Publish single-file self-contained CLI (${{ matrix.rid }})
+        run: dotnet publish src/MkfxCli/MkfxCli.csproj -c Release -r ${{ matrix.rid }} --self-contained true --artifacts-path .artifacts -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o release/${{ matrix.rid }}
+
+      - name: Smoke test isolated single-file executable (Linux)
+        if: matrix.rid == 'linux-x64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ISO_DIR="$(mktemp -d)"
+          cp "release/linux-x64/mkfx" "$ISO_DIR/mkfx"
+          chmod +x "$ISO_DIR/mkfx"
+          "$ISO_DIR/mkfx" --version
+          "$ISO_DIR/mkfx" doctor --json
+          for tpl in controller graph material hybrid; do
+            "$ISO_DIR/mkfx" init "$ISO_DIR/pkg-$tpl" --template "$tpl" --json
+            "$ISO_DIR/mkfx" check "$ISO_DIR/pkg-$tpl" --compile --strict --json
+            "$ISO_DIR/mkfx" pack "$ISO_DIR/pkg-$tpl" -o "$ISO_DIR/dist" --strict --json
+          done
+          "$ISO_DIR/mkfx" inspect "$ISO_DIR/dist/pkg-controller.mkfx" --json
+          if "$ISO_DIR/mkfx" doctor --json | grep -q '"vulkanReady": true'; then
+            "$ISO_DIR/mkfx" verify "$ISO_DIR/pkg-controller" --backend vulkan -o "$ISO_DIR/out" --json
+          fi
+
+      - name: Smoke test isolated single-file executable (Windows)
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $IsoDir = Join-Path ([System.IO.Path]::GetTempPath()) ("mkfx-smoke-" + [Guid]::NewGuid().ToString("N"))
+          New-Item -ItemType Directory -Path $IsoDir -Force | Out-Null
+          Copy-Item "release/win-x64/mkfx.exe" (Join-Path $IsoDir "mkfx.exe")
+          $Exe = Join-Path $IsoDir "mkfx.exe"
+          & $Exe --version
+          & $Exe doctor --json
+          foreach ($tpl in @("controller", "graph", "material", "hybrid")) {
+            $Pkg = Join-Path $IsoDir "pkg-$tpl"
+            & $Exe init $Pkg --template $tpl --json
+            & $Exe check $Pkg --compile --strict --json
+            & $Exe pack $Pkg -o (Join-Path $IsoDir "dist") --strict --json
+          }
+          & $Exe inspect (Join-Path $IsoDir "dist/pkg-controller.mkfx") --json
+
+      - name: Package release archive (Linux)
+        if: matrix.rid == 'linux-x64'
+        shell: bash
+        run: |
+          mkdir -p release/stage-linux
+          cp release/linux-x64/mkfx LICENSE third-party/noto-serif-cjk/OFL-1.1.txt release/stage-linux/
+          tar -czf release/mkfx-linux-x64.tar.gz -C release/stage-linux mkfx LICENSE OFL-1.1.txt
+
+      - name: Package release archive (Windows)
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path release/stage-win -Force | Out-Null
+          Copy-Item release/win-x64/mkfx.exe, LICENSE, third-party/noto-serif-cjk/OFL-1.1.txt release/stage-win/
+          Compress-Archive -Path release/stage-win/* -DestinationPath release/mkfx-win-x64.zip -Force
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.rid }}
+          path: release/${{ matrix.archive }}
+
+  publish-release:
+    needs: build-and-smoke
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release == true)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all release archives
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: artifacts
+        run: sha256sum mkfx-linux-x64.tar.gz mkfx-win-x64.zip > SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/mkfx-linux-x64.tar.gz
+            artifacts/mkfx-win-x64.zip
+            artifacts/SHA256SUMS.txt

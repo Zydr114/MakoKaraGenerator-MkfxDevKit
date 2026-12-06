@@ -1,0 +1,184 @@
+using MakoKaraGenerator.Core.Effects;
+using MakoKaraGenerator.Core.Persistence;
+using MakoKaraGenerator.MkfxCli.Cli;
+using MakoKaraGenerator.MkfxCli.Runtime;
+using MakoKaraGenerator.Rendering.Skia;
+using MakoKaraGenerator.Scripting.Compilation;
+
+namespace MakoKaraGenerator.MkfxCli.Commands;
+
+internal static class CheckCommand
+{
+    private static readonly HashSet<string> Flags = ["compile", "strict", "json", "quiet", "verbose", "help"];
+    private static readonly HashSet<string> ValueOptions = [];
+
+    internal static async Task<int> RunAsync(string[] args, CancellationToken cancellationToken)
+    {
+        var parsed = ParsedArgs.Parse(args, Flags, ValueOptions, new Dictionary<string, string> { ["h"] = "help", ["q"] = "quiet" });
+        if (parsed.HasFlag("help"))
+        {
+            Console.WriteLine("""
+                用法：mkfx check <效果包目录> [...] [--compile] [--strict] [--json]
+
+                校验效果包目录闭包、manifest 合同、文件 SHA-256 与语义规则。
+                  --compile  同时运行 Roslyn C# 14 + 纯度分析器（MKV2001-2009）与全套图片/Shader/图/材质/SVG 准入校验
+                  --strict   将编译器 Warning（含 MKV2008/MKV2009 分配提示）视为失败
+                """);
+            return ExitCodes.Success;
+        }
+
+        if (parsed.Positionals.Count == 0)
+            throw new CliUsageException("请至少指定一个效果包目录。用法：mkfx check <效果包目录> [--compile]");
+
+        bool runCompile = parsed.HasFlag("compile");
+        bool strict = parsed.HasFlag("strict");
+        var output = new CliOutput(parsed.HasFlag("json"), parsed.HasFlag("quiet"), parsed.HasFlag("verbose"));
+
+        ScriptCompiler? compiler = null;
+        if (runCompile)
+        {
+            string refsDir = EmbeddedResources.EnsureScriptRefsDirectory();
+            string cacheDir = Path.Combine(EmbeddedResources.GetUserCacheRoot(), "script-cache");
+            Directory.CreateDirectory(cacheDir);
+            compiler = new ScriptCompiler(refsDir, cacheDir);
+        }
+
+        List<object> reports = [];
+        bool anyFailed = false;
+
+        foreach (string arg in parsed.Positionals)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var resolved = PackagePathResolver.ResolvePackageDirectory(arg);
+            var item = await CheckSingleAsync(resolved, compiler, strict, cancellationToken).ConfigureAwait(false);
+            anyFailed |= !item.Ok;
+            reports.Add(item);
+
+            if (!output.JsonMode)
+            {
+                if (item.Ok)
+                {
+                    output.Info($"{resolved.DisplayName}: 通过  {item.PackageId}  {item.Revision?[..Math.Min(19, item.Revision.Length)]}  导出=[{string.Join(", ", item.Exports)}]");
+                }
+                else
+                {
+                    output.Error($"{resolved.DisplayName}: 失败");
+                }
+
+                foreach (string err in item.Errors)
+                    output.Error("  [Error] " + err);
+                foreach (var diag in item.Diagnostics)
+                {
+                    string loc = string.IsNullOrEmpty(diag.Path) ? "" : $" {diag.Path}:{diag.Line}:{diag.Column}";
+                    string line = $"  [{diag.Severity}] {diag.Code}{loc} {diag.Message}";
+                    if (diag.Severity == "Error" || strict)
+                        output.Error(line);
+                    else
+                        output.Info(line);
+                }
+            }
+        }
+
+        if (output.JsonMode)
+            output.WriteJson(new { ok = !anyFailed, compiled = runCompile, strict, packages = reports });
+
+        return anyFailed ? ExitCodes.ValidationFailed : ExitCodes.Success;
+    }
+
+    internal static async Task<PackageCheckResult> CheckSingleAsync(
+        ResolvedTarget resolved,
+        ScriptCompiler? compiler,
+        bool strict,
+        CancellationToken cancellationToken)
+    {
+        List<string> errors = [];
+        List<DiagnosticItem> diagnostics = [];
+        List<string> exports = [];
+        string? packageId = null;
+        string? revision = null;
+
+        var precheck = ManifestHelper.Refresh(resolved.PackageDir, writeChanges: false);
+        errors.AddRange(precheck.Problems);
+        foreach (string stale in precheck.UpdatedFiles)
+            errors.Add($"SHA-256 过期：{stale}（请先运行 mkfx refresh）");
+
+        if (errors.Count == 0)
+        {
+            try
+            {
+                var contents = await EffectPackageStorage.ReadSupportedDirectoryAsync(resolved.PackageDir, cancellationToken: cancellationToken).ConfigureAwait(false);
+                var definition = EffectPackageDefinition.Read(contents, cancellationToken);
+                packageId = contents.PackageId;
+                revision = contents.Revision;
+                exports.AddRange(definition.Exports.Select(e => e switch
+                {
+                    EffectControllerDefinition => $"{e.Id}(controller)",
+                    EffectMaterialDefinition => $"{e.Id}(material)",
+                    EffectGraphDefinition => $"{e.Id}(graph)",
+                    _ => e.Id,
+                }));
+
+                if (compiler is not null)
+                {
+                    var compiled = await CompiledEffectPackage.CompileAsync(
+                        definition,
+                        compiler,
+                        new PackageImageValidator(),
+                        new PackageShaderValidator(),
+                        new PackageImageGraphValidator(),
+                        new PackageMaterialValidator(),
+                        new PackageSvgValidator(),
+                        cancellationToken).ConfigureAwait(false);
+
+                    if (compiled.ControllerArtifact is { } artifact)
+                    {
+                        foreach (var d in artifact.Diagnostics)
+                        {
+                            diagnostics.Add(new DiagnosticItem(
+                                d.IsError ? "Error" : "Warning",
+                                d.Code,
+                                d.Path,
+                                d.Line,
+                                d.Column,
+                                d.Message));
+                        }
+                    }
+
+                    if (!compiled.Succeeded)
+                        errors.Add("效果包准入校验或 C# 编译失败。");
+                    else if (strict && diagnostics.Any(d => d.Severity == "Warning"))
+                        errors.Add("严格模式下存在编译 Warning（含 MKV2008/MKV2009 提示）。");
+                }
+            }
+            catch (EffectPackageException ex)
+            {
+                errors.Add($"{ex.Code} ({ex.Path}): {ex.Message}");
+            }
+            catch (Exception ex)
+            {
+                errors.Add($"{ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        return new PackageCheckResult(
+            resolved.DisplayName,
+            resolved.PackageDir,
+            errors.Count == 0,
+            packageId,
+            revision,
+            exports,
+            errors,
+            diagnostics);
+    }
+
+    internal sealed record DiagnosticItem(string Severity, string Code, string? Path, int Line, int Column, string Message);
+    internal sealed record PackageCheckResult(
+        string Name,
+        string PackageDir,
+        bool Ok,
+        string? PackageId,
+        string? Revision,
+        IReadOnlyList<string> Exports,
+        IReadOnlyList<string> Errors,
+        IReadOnlyList<DiagnosticItem> Diagnostics);
+}
