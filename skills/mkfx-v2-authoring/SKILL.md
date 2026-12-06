@@ -17,6 +17,7 @@ description: >-
    mkfx doctor --json
    ```
    - 确认 `vulkanReady: true`、`scriptSdk.ready: true`、`embeddedFont.ready: true`。
+   - 若处于严格工作目录沙盒或只读 `$HOME` / CI 环境，可通过环境变量 `MKFX_CACHE_DIR=./.mkfx-cache` 或全局参数 `mkfx --cache-dir ./.mkfx-cache ...` 将 SDK 解压与编译缓存隔离到当前目录。
    - 若系统未安装 `mkfx`，请先按 DevKit 仓库 `scripts/install.sh`（Linux x64）或 `scripts/install.ps1`（Windows x64）安装预编译单文件二进制；若未装 `ffmpeg`，仍可完整运行 `verify` 拼图与 `preview --format webp`。
 2. **愿望拆解与方案对齐（写代码前先与用户确认）**
    - 将用户的自然语言效果需求拆解为：
@@ -36,10 +37,10 @@ description: >-
    ```bash
    mkfx refresh <effect-dir>
    mkfx check --compile --strict --json <effect-dir>
-   mkfx verify --json <effect-dir>
+   mkfx verify --focus-sheet --json <effect-dir>
    ```
-   - 根据效果特点完善 `<effect-dir>/verify.json`（如补齐 Ruby 变体、音频变体、入场/退场过渡精确采样时刻 `timesMs`）。
-   - **必做目视自检**：用图像查看工具读取 `out/<effect-name>/*-contact-sheet.png`（上行 `normal`、下行叠棋盘格的 `transparent`），重点核查：
+   - 根据效果特点完善 `<effect-dir>/verify.json`（如补齐 Ruby 变体、音频变体、入场/退场过渡精确采样时刻 `timesMs`；浅色辉光/水波类效果可在变体中设 `"background": "dark-stage"` 或临时传 `--background dark-stage`）。
+   - **必做目视自检**：直接读取 `out/<effect-name>/*-contact-sheet.png`（上行 `normal`、下行 `transparent`）与 `*-focus-sheet.png`（基于透明帧联合包围盒自动裁切并叠深色舞台底的高清多列特写拼图，**无需手写 ImageMagick / PIL 裁图脚本**），重点核查：
      - 同行未退场字符是否被意外裁切；
      - 缩放/旋转支点是否偏移、3D 翻折侧立是否奇异；
      - 半透明、发光、模糊与材质透明兜底（`fallback`）边缘是否自然；

@@ -59,6 +59,7 @@ internal static class DoctorCommand
 
         var ffmpeg = await FfmpegPreviewExporter.ProbeAsync(parsed.GetOption("ffmpeg"), cancellationToken).ConfigureAwait(false);
 
+        string cacheDir = EmbeddedResources.GetUserCacheRoot();
         bool healthy = cpu.Available && scriptInfo.Ready && fontInfo.Ready;
         var report = new
         {
@@ -69,6 +70,7 @@ internal static class DoctorCommand
             os = RuntimeInformation.OSDescription,
             architecture = RuntimeInformation.ProcessArchitecture.ToString(),
             runtime = RuntimeInformation.FrameworkDescription,
+            cacheDir,
             backends = new { vulkan, cpu },
             scriptSdk = scriptInfo,
             embeddedFont = fontInfo,
@@ -85,6 +87,7 @@ internal static class DoctorCommand
             output.Info($"  Vulkan : {(vulkan.Available ? $"OK ({vulkan.Vendor} {vulkan.Device} / API {vulkan.ApiVersion})" : $"不可用 ({vulkan.Error})")}");
             output.Info($"  CPU    : {(cpu.Available ? "OK" : $"失败 ({cpu.Error})")}");
             output.Info($"  SDK    : {(scriptInfo.Ready ? $"OK (Roslyn {scriptInfo.CompilerVersion}, {scriptInfo.ReferenceCount} refs, rules={scriptInfo.AnalysisRulesVersion})" : $"失败 ({scriptInfo.Error})")}");
+            output.Info($"  缓存   : {cacheDir}");
             output.Info($"  字体   : {(fontInfo.Ready ? $"OK ({fontInfo.Bytes / (1024 * 1024):F1} MiB, 族: {string.Join(", ", fontInfo.Families)})" : $"失败 ({fontInfo.Error})")}");
             output.Info($"  FFmpeg : {(ffmpeg.Available ? $"OK ({ffmpeg.VersionLine}; vp9={ffmpeg.HasLibVpxVp9}, x264={ffmpeg.HasLibX264})" : $"未检测到 ({ffmpeg.Error}) — 仍可用 webp/png-seq/contact-sheet")}");
         }

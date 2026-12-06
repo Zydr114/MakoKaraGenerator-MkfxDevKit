@@ -14,9 +14,24 @@ internal static class EmbeddedResources
     private static readonly object FontLock = new();
     private static ReadOnlyMemory<byte>? _cachedFontBytes;
     private static IReadOnlyList<string>? _cachedFontFamilies;
+    private static string? _cacheRootOverride;
+
+    internal static void SetCacheRootOverride(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            throw new ArgumentException("缓存目录路径不能为空。", nameof(path));
+        _cacheRootOverride = Path.GetFullPath(path);
+    }
 
     internal static string GetUserCacheRoot()
     {
+        if (!string.IsNullOrWhiteSpace(_cacheRootOverride))
+            return _cacheRootOverride;
+
+        string? mkfxCache = Environment.GetEnvironmentVariable("MKFX_CACHE_DIR");
+        if (!string.IsNullOrWhiteSpace(mkfxCache))
+            return Path.GetFullPath(mkfxCache);
+
         if (OperatingSystem.IsWindows())
         {
             string? local = Environment.GetEnvironmentVariable("LOCALAPPDATA");

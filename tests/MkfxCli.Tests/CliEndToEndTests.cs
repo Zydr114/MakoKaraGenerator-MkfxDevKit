@@ -86,6 +86,26 @@ public sealed class CliEndToEndTests : IDisposable
     }
 
     [Fact]
+    public async Task CacheDirOptionAndEnvironmentOverrideCacheRoot()
+    {
+        string cliCache = Path.Combine(_tempRoot, "cli-cache");
+        var resCli = await RunCliAsync("--cache-dir", cliCache, "doctor", "--json");
+        Assert.Equal(0, resCli.ExitCode);
+        using (var doc = JsonDocument.Parse(resCli.Stdout))
+        {
+            Assert.Equal(Path.GetFullPath(cliCache), doc.RootElement.GetProperty("cacheDir").GetString());
+        }
+
+        string envCache = Path.Combine(_tempRoot, "env-cache");
+        var resEnv = await RunCliWithEnvAsync(new Dictionary<string, string?> { ["MKFX_CACHE_DIR"] = envCache }, "doctor", "--json");
+        Assert.Equal(0, resEnv.ExitCode);
+        using (var doc = JsonDocument.Parse(resEnv.Stdout))
+        {
+            Assert.Equal(Path.GetFullPath(envCache), doc.RootElement.GetProperty("cacheDir").GetString());
+        }
+    }
+
+    [Fact]
     public async Task TemplatesVerifyAndPreviewWhenVulkanAvailable()
     {
         var doctor = await RunCliAsync("doctor", "--json");
@@ -101,9 +121,19 @@ public sealed class CliEndToEndTests : IDisposable
             Assert.Equal(0, (await RunCliAsync("init", target, "--template", template)).ExitCode);
 
             string verifyOut = Path.Combine(_tempRoot, $"verify-{template}");
-            var verify = await RunCliAsync("verify", target, "--backend", "vulkan", "-o", verifyOut, "--json");
+            string[] verifyArgs = template == "visual"
+                ? ["verify", target, "--backend", "vulkan", "--background", "dark-stage", "--focus-sheet", "-o", verifyOut, "--json"]
+                : ["verify", target, "--backend", "vulkan", "-o", verifyOut, "--json"];
+            var verify = await RunCliAsync(verifyArgs);
             Assert.True(verify.ExitCode == 0, $"verify failed for {template}:\nSTDOUT:{verify.Stdout}\nSTDERR:{verify.Stderr}");
             Assert.True(File.Exists(Path.Combine(verifyOut, "default-contact-sheet.png")));
+            if (template == "visual")
+            {
+                string expectedFocus = Path.Combine(verifyOut, "default-focus-sheet.png");
+                Assert.True(File.Exists(expectedFocus));
+                using var vdoc = JsonDocument.Parse(verify.Stdout);
+                Assert.Equal(expectedFocus, vdoc.RootElement.GetProperty("variants")[0].GetProperty("focusSheetPath").GetString());
+            }
         }
 
         string previewTarget = Path.Combine(_tempRoot, "Vulkan-controller");
@@ -113,7 +143,12 @@ public sealed class CliEndToEndTests : IDisposable
         Assert.True(File.Exists(Path.Combine(previewOut, "cover.webp")));
     }
 
-    private async Task<(int ExitCode, string Stdout, string Stderr)> RunCliAsync(params string[] cliArgs)
+    private Task<(int ExitCode, string Stdout, string Stderr)> RunCliAsync(params string[] cliArgs)
+        => RunCliWithEnvAsync(null, cliArgs);
+
+    private async Task<(int ExitCode, string Stdout, string Stderr)> RunCliWithEnvAsync(
+        IReadOnlyDictionary<string, string?>? envOverrides,
+        params string[] cliArgs)
     {
         using var proc = new Process
         {
@@ -125,6 +160,11 @@ public sealed class CliEndToEndTests : IDisposable
                 CreateNoWindow = true,
             },
         };
+        if (envOverrides is not null)
+        {
+            foreach ((string k, string? v) in envOverrides)
+                proc.StartInfo.Environment[k] = v;
+        }
         proc.StartInfo.ArgumentList.Add(_cliDll);
         foreach (string arg in cliArgs)
             proc.StartInfo.ArgumentList.Add(arg);

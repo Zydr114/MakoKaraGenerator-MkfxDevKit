@@ -2,6 +2,7 @@ using System.Reflection;
 using MakoKaraGenerator.Core.Projects;
 using MakoKaraGenerator.MkfxCli.Cli;
 using MakoKaraGenerator.MkfxCli.Commands;
+using MakoKaraGenerator.MkfxCli.Runtime;
 
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>
@@ -10,24 +11,26 @@ Console.CancelKeyPress += (_, e) =>
     cts.Cancel();
 };
 
-if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
-{
-    PrintRootHelp();
-    return ExitCodes.Success;
-}
-
-if (args[0] is "-v" or "--version" or "version")
-{
-    string cliVer = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.1.0";
-    Console.WriteLine($"mkfx {cliVer} (MakoKaraGenerator Engine {ProductVersion.Current}, SDK 2.0.x)");
-    return ExitCodes.Success;
-}
-
-string command = args[0].ToLowerInvariant();
-string[] subArgs = args[1..];
-
 try
 {
+    string[] effectiveArgs = ExtractGlobalOptions(args);
+
+    if (effectiveArgs.Length == 0 || effectiveArgs[0] is "-h" or "--help" or "help")
+    {
+        PrintRootHelp();
+        return ExitCodes.Success;
+    }
+
+    if (effectiveArgs[0] is "-v" or "--version" or "version")
+    {
+        string cliVer = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.1.0";
+        Console.WriteLine($"mkfx {cliVer} (MakoKaraGenerator Engine {ProductVersion.Current}, SDK 2.0.x)");
+        return ExitCodes.Success;
+    }
+
+    string command = effectiveArgs[0].ToLowerInvariant();
+    string[] subArgs = effectiveArgs[1..];
+
     return command switch
     {
         "doctor" => await DoctorCommand.RunAsync(subArgs, cts.Token).ConfigureAwait(false),
@@ -38,7 +41,7 @@ try
         "inspect" => await InspectCommand.RunAsync(subArgs, cts.Token).ConfigureAwait(false),
         "verify" => await VerifyCommand.RunAsync(subArgs, cts.Token).ConfigureAwait(false),
         "preview" => await PreviewCommand.RunAsync(subArgs, cts.Token).ConfigureAwait(false),
-        _ => throw new CliUsageException($"未知子命令：{args[0]}。运行 mkfx --help 查看可用命令。"),
+        _ => throw new CliUsageException($"未知子命令：{effectiveArgs[0]}。运行 mkfx --help 查看可用命令。"),
     };
 }
 catch (OperationCanceledException)
@@ -62,6 +65,50 @@ catch (Exception ex)
     return ExitCodes.ValidationFailed;
 }
 
+static string[] ExtractGlobalOptions(string[] rawArgs)
+{
+    List<string> remaining = new(rawArgs.Length);
+    bool restPositional = false;
+
+    for (int i = 0; i < rawArgs.Length; i++)
+    {
+        string arg = rawArgs[i];
+        if (restPositional)
+        {
+            remaining.Add(arg);
+            continue;
+        }
+
+        if (arg == "--")
+        {
+            restPositional = true;
+            remaining.Add(arg);
+            continue;
+        }
+
+        if (arg == "--cache-dir")
+        {
+            if (i + 1 >= rawArgs.Length || string.IsNullOrWhiteSpace(rawArgs[i + 1]))
+                throw new CliUsageException("参数 --cache-dir 缺少目录路径。");
+            EmbeddedResources.SetCacheRootOverride(rawArgs[++i]);
+            continue;
+        }
+
+        if (arg.StartsWith("--cache-dir=", StringComparison.Ordinal))
+        {
+            string value = arg["--cache-dir=".Length..];
+            if (string.IsNullOrWhiteSpace(value))
+                throw new CliUsageException("参数 --cache-dir 缺少目录路径。");
+            EmbeddedResources.SetCacheRootOverride(value);
+            continue;
+        }
+
+        remaining.Add(arg);
+    }
+
+    return [.. remaining];
+}
+
 static void PrintRootHelp()
 {
     Console.WriteLine($"""
@@ -82,9 +129,10 @@ static void PrintRootHelp()
           inspect    查看包目录或 .mkfx 归档的结构化元数据（--json 可供市场索引复用）
 
         全局选项：
-          --json     将结果以 JSON 格式输出到 stdout（进度走 stderr）
-          -q,--quiet 静默常规日志
-          -h,--help  查看帮助（可配合子命令，如 mkfx verify --help）
-          --version  查看版本信息
+          --cache-dir <目录>  覆盖 SDK 参考集与编译缓存目录（亦可通过环境变量 MKFX_CACHE_DIR 指定）
+          --json              将结果以 JSON 格式输出到 stdout（进度走 stderr）
+          -q,--quiet          静默常规日志
+          -h,--help           查看帮助（可配合子命令，如 mkfx verify --help）
+          --version           查看版本信息
         """);
 }

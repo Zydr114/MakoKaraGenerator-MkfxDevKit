@@ -126,11 +126,12 @@
 ## 4. `mkfx` 常用命令速查
 
 ```bash
-mkfx doctor --json                                        # 检查 Vulkan、SDK、字体、FFmpeg
+mkfx doctor --json                                        # 检查 Vulkan、SDK、缓存路径、字体、FFmpeg
 mkfx init MyFx --template <controller|visual|graph|material|hybrid> --id author.my-fx --name "我的效果"
 mkfx refresh MyFx                                         # 刷新 manifest.json 的 files[].sha256
 mkfx check MyFx --compile --strict --json                 # 准入编译 + 零 MKV2008/MKV2009 分配检查
-mkfx verify MyFx --json                                   # 多变体 Vulkan 渲染 + 生成 *-contact-sheet.png
+mkfx verify MyFx --focus-sheet --json                     # 多变体 Vulkan 渲染 + 生成 *-contact-sheet.png 与深底特写 *-focus-sheet.png
+mkfx verify MyFx --background dark-stage --focus-sheet --only-contact-sheet
 mkfx verify MyFx --variant default,with-ruby --only-contact-sheet
 mkfx verify MyFx --workshop --strict --json               # 官方工坊 720 帧（360 普通 + 360 透明）严苛验证
 mkfx preview MyFx --format webm --size 640x360 --fps 30   # 生成 preview.webm + cover.webp
@@ -138,3 +139,7 @@ mkfx preview MyFx --format webp --cover-time 3.25s        # 无 FFmpeg 时导出
 mkfx pack MyFx --refresh --strict -o dist --json          # 确定性打包 .mkfx + 往返一致性校验
 mkfx inspect dist/MyFx.mkfx --json                        # 导出归档结构化元数据
 ```
+
+> **沙盒 / CI 缓存隔离**：所有子命令均支持全局参数 `--cache-dir <目录>` 或环境变量 `MKFX_CACHE_DIR=<目录>`，将内嵌 SDK 参考集与编译缓存固定在指定目录（如工作目录内的 `.mkfx-cache/`），避免写入 `~/.cache/mkfx-cli`。
+>
+> **浅色光效检视建议**：彩色 `checkerboard` 适合验证折射、毛玻璃与半透明边缘；检视浅青/淡白辉光、细水波纹、微粒子与 Ruby 细节时，直接添加 `--focus-sheet`（输出 `*-focus-sheet.png` 深底高清裁切特写网格）或在变体中设置 `"background": "dark-stage"`（也可临时传 `--background dark-stage`），无需手写外部裁图脚本。

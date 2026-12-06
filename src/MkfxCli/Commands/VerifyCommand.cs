@@ -16,11 +16,11 @@ internal static class VerifyCommand
 {
     private static readonly HashSet<string> Flags =
     [
-        "contact-sheet", "no-contact-sheet", "no-images", "only-contact-sheet",
+        "contact-sheet", "no-contact-sheet", "focus-sheet", "no-images", "only-contact-sheet",
         "workshop", "all-exports", "allow-zero-diff", "strict",
         "json", "quiet", "verbose", "help",
     ];
-    private static readonly HashSet<string> ValueOptions = ["scenario", "variant", "backend", "font", "output"];
+    private static readonly HashSet<string> ValueOptions = ["scenario", "variant", "backend", "background", "font", "output"];
 
     internal static async Task<int> RunAsync(string[] args, CancellationToken cancellationToken)
     {
@@ -35,10 +35,12 @@ internal static class VerifyCommand
                   --scenario <verify.json>  显式指定验收配置（省略时自动探测包旁 verify.json 或从 manifest 自动推导）
                   --variant <名称,...>       仅运行指定变体（逗号分隔）
                   --backend <vulkan|cpu>    渲染后端（默认 vulkan）
+                  --background <预设|路径>  临时覆盖背景（checkerboard / dark-stage / solid / 图片路径）
                   --font <路径|字体族名>     指定字体文件或系统族名（默认使用内嵌完整 Noto Serif CJK）
                   --contact-sheet           生成 normal+transparent 关键帧拼图（默认开启）
                   --no-contact-sheet        关闭关键帧拼图
-                  --only-contact-sheet      只保留关键帧拼图，不写单帧 PNG
+                  --focus-sheet             额外生成深底自动裁切放大特写拼图（*-focus-sheet.png，便于检视辉光/波纹/Ruby 细节）
+                  --only-contact-sheet      只保留拼图（含 --focus-sheet），不写单帧 PNG
                   --no-images               不输出任何图片文件
                   --workshop                额外运行官方工坊 720 帧（360 普通 + 360 透明）严苛验证
                   --all-exports             与 --workshop 联用，对包内全部导出执行工坊验证（默认仅验证主导出）
@@ -71,7 +73,9 @@ internal static class VerifyCommand
 
         bool noImages = parsed.HasFlag("no-images");
         bool writeContactSheet = !noImages && !parsed.HasFlag("no-contact-sheet");
+        bool writeFocusSheet = !noImages && parsed.HasFlag("focus-sheet");
         bool writeIndividualFrames = !noImages && !parsed.HasFlag("only-contact-sheet");
+        string? backgroundOpt = parsed.GetOption("background");
         bool runWorkshop = parsed.HasFlag("workshop");
         bool allExports = parsed.HasFlag("all-exports");
         bool allowZeroDiff = parsed.HasFlag("allow-zero-diff");
@@ -164,10 +168,11 @@ internal static class VerifyCommand
             long normalDiffTotal = 0;
             long transparentDiffTotal = 0;
             string? contactSheetPath = null;
+            string? focusSheetPath = null;
 
             try
             {
-                var baseline = FixtureFactory.CreateBaselineProject(config, variant, fontFamily);
+                var baseline = FixtureFactory.CreateBaselineProject(config, variant, fontFamily, backgroundOverride: backgroundOpt);
                 var project = FixtureFactory.ApplyVariant(baseline, contents, variant);
 
                 foreach (bool transparent in new[] { false, true })
@@ -226,6 +231,14 @@ internal static class VerifyCommand
                     ContactSheetRenderer.WriteContactSheet(contactSheetPath, label, subtitle, normalSheet, transparentSheet);
                     output.Info($"   拼图 -> {contactSheetPath}");
                 }
+
+                if (writeFocusSheet && transparentSheet.Count > 0)
+                {
+                    focusSheetPath = Path.Combine(outDir, $"{variant.Name}-focus-sheet.png");
+                    string subtitle = $"backend={backend}  {config.Canvas.Width}x{config.Canvas.Height}  transparentΔ={transparentDiffTotal:N0}px  font={fontFamily}";
+                    ContactSheetRenderer.WriteFocusSheet(focusSheetPath, label, subtitle, transparentSheet);
+                    output.Info($"   特写拼图 -> {focusSheetPath}");
+                }
             }
             catch (Exception ex)
             {
@@ -244,6 +257,7 @@ internal static class VerifyCommand
                 normalChangedPixels = normalDiffTotal,
                 transparentChangedPixels = transparentDiffTotal,
                 contactSheetPath,
+                focusSheetPath,
                 errors = variantErrors,
                 frames = frameSummaries,
             });
