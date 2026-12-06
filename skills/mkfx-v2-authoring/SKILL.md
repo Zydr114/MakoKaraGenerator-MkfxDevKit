@@ -26,9 +26,11 @@ description: >-
    - 若存在重要审美/交互分歧，先向用户简明确认方案再动手实现。
 3. **脚手架创建与编码**
    ```bash
-   mkfx init <effect-dir> --template <controller|graph|material|hybrid> --id <packageId> --name "<中文名>"
+   mkfx init <effect-dir> --template <controller|visual|graph|material|hybrid> --id <packageId> --name "<中文名>"
    ```
+   - 模板选择：`controller`（纯文字变换/辉光）、`visual`（文字入场/退场 + 画布晚期绘制 `IPureVisualEffect` + `lineExit`）、`graph`（零 C# 纯图 + SkSL）、`material`（纯材质含透明兜底）、`hybrid`（控制器 + 局部 `BindGraph` 防裁切）。
    - 默认生成隔离目录 `<effect-dir>/{package/, verify.json}`：**仅 `package/` 会被打进 `.mkfx`**，`verify.json` 留在外层避免触发 `PackageFileUndeclared`。
+   - **配置 `verify.json` 或挑选采样时刻时，直接查阅 [10-cli-and-verify-schema.md](references/10-cli-and-verify-schema.md)**，切勿逆向 `mkfx` 二进制或写探测包猜内置时间轴！
    - 按需查阅下方第 2 节的专题文档，**不要一次全量读取 80KB+ 的签名速查表**。
 4. **自动校验、Vulkan 真机验证与拼图自检**
    ```bash
@@ -61,6 +63,8 @@ description: >-
 
 | 主题 | 参考文件 | 何时查阅 |
 | :--- | :--- | :--- |
+| **`mkfx` CLI 与 `verify.json` 规范** | [10-cli-and-verify-schema.md](references/10-cli-and-verify-schema.md) | **必看**：编写 `verify.json`、查 4 套内置测试歌词精确时间轴、配置采样点与预览 |
+| 实战避坑与高频完整骨架 | [09-authoring-pitfalls.md](references/09-authoring-pitfalls.md) | **推荐先看**：零分配查找表、`IPureVisualEffect` + `lineExit` 完整骨架、局部 `BindGraph` 防裁切、3D 翻折、Ruby 切片 |
 | 清单、能力、参数与基础类型 | [01-manifest-and-basics.md](references/01-manifest-and-basics.md) | 编写 `manifest.json`、参数定义、曲线/随机数、坐标/颜色 |
 | 入口生命周期与帧数据 | [02-lifecycle-and-frame.md](references/02-lifecycle-and-frame.md) | `Declare` / `Evaluate`、源歌词与当前帧结构 |
 | 几何、注音、变换、样式与行退场 | [03-text-geometry-style-and-exit.md](references/03-text-geometry-style-and-exit.md) | 仿射、`GridWarp`、`BaseOnly`/`TextClusterTarget`、填充/描边/辉光/扫字、`BindGraph`、`ExitReplica` |
@@ -69,7 +73,6 @@ description: >-
 | 音频分析与背景媒体特征 | [06-audio-and-media-features.md](references/06-audio-and-media-features.md) | `Audio.GetAt`/`GetRange`、`fallbackBpm`、`mediaQueries` 与 `frame.Media.Sample` |
 | 规模预算与诊断排查 | [07-limits-and-diagnostics.md](references/07-limits-and-diagnostics.md) | 触发预算上限、`MKV2001`–`MKV2009` 或运行时诊断码时 |
 | 完整类型与成员签名速查 | [08-api-signature-index.md](references/08-api-signature-index.md) | 需确认精确构造函数/属性名时**按类型名 grep 检索**（勿通篇读取） |
-| 实战避坑与高频模式 | [09-authoring-pitfalls.md](references/09-authoring-pitfalls.md) | 零分配查找表、局部 `BindGraph` 防裁切、3D 投影矩阵、逐字退场、Ruby 切片 |
 
 ---
 

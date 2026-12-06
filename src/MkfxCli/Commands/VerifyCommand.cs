@@ -46,6 +46,15 @@ internal static class VerifyCommand
                   --strict                  将编译器 Warning 视为失败
                   -o, --output <目录>       验证图片输出目录（默认 ./out/<包名>）
                   --json                    输出结构化 JSON 报告
+
+                内置测试预设（verify.json 中 fixture.preset）：
+                  ja-standard      默认 6 行日语（line-0 2000..5000ms 每字 500ms，line-1 5000..8000ms，Reveal=起点 / Hide=终点）
+                  ja-ruby          在 ja-standard 基础上附带分段/未分段/单段日语注音（也可在任意变体设 "ruby": true）
+                  zh-workshop      6 行简体中文歌词（2000..20000ms，自动切 Noto Serif CJK SC，支持拼音 Ruby）
+                  repeated-chorus  跨 5 行重复词素「光」，用于测试时间线重复计数效果
+
+                内置背景（fixture.background / preview.background）：
+                  checkerboard（默认验证底）、dark-stage（默认预览底）、solid、或图片文件路径
                 """);
             return ExitCodes.Success;
         }

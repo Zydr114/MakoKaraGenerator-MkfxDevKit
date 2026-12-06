@@ -73,7 +73,7 @@ static void PrintRootHelp()
 
         子命令：
           doctor     检查本机 Vulkan/CPU 后端、脚本 SDK 参考集、内嵌字体与 FFmpeg
-          init       生成合规 SDK v2 效果包骨架（controller / graph / material / hybrid）
+          init       生成合规 SDK v2 效果包骨架（controller / visual / graph / material / hybrid）
           refresh    刷新 manifest.json 中的 files[].sha256 并规范化格式
           check      静态闭包/合同校验（加 --compile 执行 Roslyn 纯度与资源准入编译）
           verify     真机 Vulkan/CPU 渲染验证、像素变化断言、关键帧拼图与 --workshop 720 帧准入

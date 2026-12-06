@@ -66,7 +66,7 @@ jobs:
           chmod +x "$ISO_DIR/mkfx"
           "$ISO_DIR/mkfx" --version
           "$ISO_DIR/mkfx" doctor --json
-          for tpl in controller graph material hybrid; do
+          for tpl in controller visual graph material hybrid; do
             "$ISO_DIR/mkfx" init "$ISO_DIR/pkg-$tpl" --template "$tpl" --json
             "$ISO_DIR/mkfx" check "$ISO_DIR/pkg-$tpl" --compile --strict --json
             "$ISO_DIR/mkfx" pack "$ISO_DIR/pkg-$tpl" -o "$ISO_DIR/dist" --strict --json
@@ -87,7 +87,7 @@ jobs:
           $Exe = Join-Path $IsoDir "mkfx.exe"
           & $Exe --version
           & $Exe doctor --json
-          foreach ($tpl in @("controller", "graph", "material", "hybrid")) {
+          foreach ($tpl in @("controller", "visual", "graph", "material", "hybrid")) {
             $Pkg = Join-Path $IsoDir "pkg-$tpl"
             & $Exe init $Pkg --template $tpl --json
             & $Exe check $Pkg --compile --strict --json

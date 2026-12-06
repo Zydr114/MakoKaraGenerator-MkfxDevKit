@@ -65,3 +65,145 @@
    - `Blur` 节点 `bounds.expandPx` 必须声明 `"ceil(3 * parameter:sigmaParam)"`，且 `maxExpandPx`、`maxSampleOffsetPx` 及图根 `bounds.maxExpandPx` 均须覆盖 `3 * max(sigma)`。
    - SkSL 接收清单 `color` 参数时必须写 `layout(color) uniform float4 ...;`，并输出**预乘 Alpha** 颜色 `half4(rgb * alpha, alpha)`。
    - 依赖 `BackgroundMedia` / `BackdropBelow` 的材质必须声明 `fallback`（纯色或 `LinearRgb` 渐变，`#RRGGBBAA`）以及 `outputs[].bypass = {"kind": "materialFallback", "mapping": "identity"}`，确保透明导出时平滑回退且零 Error。
+
+---
+
+## 6. 复合效果最小可运行骨架（`IPureVisualEffect` + `RevealTimeUs` 入场 + `ExitReplica` 退场 + 晚期画布绘制）
+
+当需要同时做**文字入场/高亮/退场**与**画布晚期绘制**（波纹、气泡、星点、拖尾）时，可直接对照以下零分配（`--strict` 0 Warning）模式，或用 `mkfx init <Dir> --template visual` 一键生成：
+
+### 6.1 `manifest.json` 关键字段对齐
+
+```json
+"outputs": [
+  { "id": "transform", "kind": "VisualTransform", "target": "tokenFamily", "requires": [], "dependsOn": [] },
+  { "id": "style", "kind": "StyleModulation", "target": "tokenFamily", "requires": [], "dependsOn": [] },
+  { "id": "rings", "kind": "Overlay", "target": "canvas", "requires": ["visuals.segments"], "dependsOn": [] },
+  { "id": "bubbles", "kind": "Overlay", "target": "canvas", "requires": ["visuals.dots"], "dependsOn": [] }
+],
+"requires": ["token.affine", "token.opacity", "style.glow", "line.exit", "visuals.segments", "visuals.dots"],
+"lineExit": { "durationUs": 1100000 }
+```
+
+- 每个 `Overlay` 输出的 `id` 必须与 `Declare` 中 `PreparedEffect.VisualOutputs` 的 `OutputId` 一一对应，且在 `EvaluateVisuals` 中**每次调用仅能提交一次**对应输出（空批次传 `ImmutableArray<T>.Empty`，避免 `DuplicateOverlayBatch`）。
+- 画圆环/波纹最零分配的方式是用 `VisualPrimitiveKind.Segments`（`Segment` 是 `struct`，折线闭合成圆环）或 `VisualPrimitiveKind.Dots`（`Dot` 是 `struct`）；注意 `Trail` 是 `sealed class`（每条 `new Trail(...)` 会触发 `MKV2008` 分配警告，严格 `--strict` 模式优先用 `Segment` / `Dot`！）。
+
+### 6.2 C# 零分配核心结构与常用构造函数速查
+
+```csharp
+using System;
+using System.Collections.Immutable;
+using MakoKaraGenerator.Scripting;
+using MakoKaraGenerator.Scripting.V2;
+
+public sealed record VisualSampleData(
+    double PeakScale,
+    ImmutableArray<GlowValue> GlowTable) : PreparedEffect;
+
+public sealed class VisualSample : IPureKaraokeEffect<VisualSampleData>, IPureVisualEffect<VisualSampleData>
+{
+    private static readonly OutputId RingsOut = new("rings");
+    private static readonly OutputId BubblesOut = new("bubbles");
+
+    public VisualSampleData Declare(DeclareContext source)
+    {
+        // 在 Declare 预建 GlowTable，避免 Evaluate 逐帧分配 MKV2008
+        return new VisualSampleData(source.Parameters.GetNumber("peakScale"), ImmutableArray<GlowValue>.Empty)
+        {
+            VisualOutputs =
+            [
+                new VisualOutputDeclaration(RingsOut, VisualPrimitiveKind.Segments, OverlayLayer.BehindText),
+                new VisualOutputDeclaration(BubblesOut, VisualPrimitiveKind.Dots, OverlayLayer.AboveText),
+            ],
+        };
+    }
+
+    public void Evaluate(in TextFrame frame, VisualSampleData data, TextOutput output)
+    {
+        var tokens = frame.Presentations.TokensInBinding;
+        var loads = frame.LineLoads;
+        var geometries = frame.Geometry;
+
+        for (int i = 0; i < tokens.Length; i++)
+        {
+            var token = tokens[i];
+            // 1. 查找行装载状态（Active vs ExitReplica）
+            TextLineLoad? load = null;
+            for (int l = 0; l < loads.Length; l++)
+            {
+                if (loads[l].Line.BindingId == token.BindingId) { load = loads[l]; break; }
+            }
+            // 2. 读取行显现/隐藏基准时刻
+            SourcePresentationLoad? pres = frame.Indexes.Presentations.Get(token.BindingId);
+            long revealUs = pres?.RevealTimeUs ?? 0L;
+
+            if (load is { Phase: TextLinePhase.ExitReplica })
+            {
+                double exitP = Math.Clamp(load.ExitProgress, 0.0, 1.0);
+                output.MultiplyOpacity(token.WithRuby, Math.Clamp(1.0 - exitP, 0.0, 1.0));
+                output.AppendTransform(token.WithRuby, Affine2.Translation(18.0 * exitP, 14.0 * exitP));
+                continue;
+            }
+
+            // 3. 入场淡入上浮（revealUs 起 350ms）
+            double enterU = Math.Clamp((frame.TimeUs - revealUs) / 350_000.0, 0.0, 1.0);
+            if (enterU < 1.0)
+            {
+                double ease = Curves.EaseOut(enterU);
+                output.MultiplyOpacity(token.WithRuby, ease);
+                output.AppendTransform(token.WithRuby, Affine2.Translation(0.0, 18.0 * (1.0 - ease)));
+            }
+        }
+    }
+
+    public void EvaluateVisuals(in VisualFrame frame, VisualSampleData data, VisualOutput output)
+    {
+        // 关键：局部 Builder 必须直接在局部变量声明处直接初始化（切勿用 nullable + ??= 延迟赋值，否则触发 MKV2003！）
+        var tokens = frame.FinalGeometry.Presentations.TokensInBinding;
+        var geoms = frame.FinalGeometry.Tokens;
+        var rings = ImmutableArray.CreateBuilder<Segment>();
+        var dots = ImmutableArray.CreateBuilder<Dot>();
+
+        for (int i = 0; i < tokens.Length; i++)
+        {
+            var token = tokens[i];
+            if (!token.Performance.IsCurrent || token.Performance.Progress is not { } progress)
+                continue;
+
+            for (int g = 0; g < geoms.Length; g++)
+            {
+                if (geoms[g].WithRuby != token.WithRuby) continue;
+                Point2 center = geoms[g].BaseGeometry.MapPoint(geoms[g].BaseGeometry.AdvanceBounds.Center);
+                double r = 20.0 + 48.0 * progress;
+                ColorRgba col = new(0.45, 0.92, 0.95, Math.Clamp(1.0 - progress, 0.0, 1.0));
+                const int segs = 24;
+                for (int s = 0; s < segs; s++)
+                {
+                    double a0 = s * (Math.PI * 2.0 / segs);
+                    double a1 = (s + 1) * (Math.PI * 2.0 / segs);
+                    rings.Add(new Segment(
+                        new Point2(center.X + Math.Cos(a0) * r, center.Y + Math.Sin(a0) * r),
+                        new Point2(center.X + Math.Cos(a1) * r, center.Y + Math.Sin(a1) * r),
+                        2.0, col));
+                }
+                dots.Add(new Dot(new Point2(center.X, center.Y - r * 0.5), 3.0, col));
+                break;
+            }
+        }
+
+        output.DrawSegments(RingsOut, rings.Count == 0 ? ImmutableArray<Segment>.Empty : rings.ToImmutable(), OverlayLayer.BehindText);
+        output.DrawDots(BubblesOut, dots.Count == 0 ? ImmutableArray<Dot>.Empty : dots.ToImmutable(), OverlayLayer.AboveText);
+    }
+}
+```
+
+### 6.3 常用绘图类型精确构造签名速查
+- `new Dot(Point2 position, double radius, ColorRgba color)`（`struct`）
+- `new Segment(Point2 start, Point2 end, double width, ColorRgba color)`（`struct`）
+- `new TrailPoint(Point2 position, double width, ColorRgba color)`（`struct`）
+- `new Trail(ImmutableArray<TrailPoint> points)`（`sealed class`）
+- `new GlowValue(ColorRgba color, double opacity, double blurPx, double spreadPx = 0)`（`sealed class`，应在 `Declare` 预建查找表）
+- `frame.Random.GetUnitDouble(string streamKey, ulong index)`（返回 `[0, 1)` 确定性随机数）
+- `geom.BaseGeometry.MapPoint(Point2 localPoint)`（将字框局部坐标映射到画布世界坐标，自动跟随文字缩放/平移）
+- `Curves` 静态类仅提供 `Curves.EaseOut(p)`、`Curves.LinearCurve`、`Curves.EaseOutCurve`、`Curves.EaseInOutCurve`（无 `EaseIn` 方法，缓入请直接写 `p * p` 或 `p * p * p`）
+

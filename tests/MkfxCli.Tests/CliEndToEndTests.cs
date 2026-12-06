@@ -38,6 +38,7 @@ public sealed class CliEndToEndTests : IDisposable
 
     [Theory]
     [InlineData("controller")]
+    [InlineData("visual")]
     [InlineData("graph")]
     [InlineData("material")]
     [InlineData("hybrid")]
@@ -94,7 +95,7 @@ public sealed class CliEndToEndTests : IDisposable
         if (!vulkanReady)
             return;
 
-        foreach (string template in new[] { "controller", "graph", "material", "hybrid" })
+        foreach (string template in new[] { "controller", "visual", "graph", "material", "hybrid" })
         {
             string target = Path.Combine(_tempRoot, $"Vulkan-{template}");
             Assert.Equal(0, (await RunCliAsync("init", target, "--template", template)).ExitCode);

@@ -34,7 +34,7 @@ MakoKaraGenerator SDK v2（`.mkfx` / `packageVersion: 3`）独立开发者工具
 # 1. 环境体检（Vulkan/CPU 读回、SDK 参考集、内嵌字体、FFmpeg）
 mkfx doctor
 
-# 2. 创建效果包骨架（controller / graph / material / hybrid）
+# 2. 创建效果包骨架（controller / visual / graph / material / hybrid）
 mkfx init MyEffect --template controller --id author.my-effect --name "我的效果"
 
 # 3. 修改代码/资源后刷新 manifest.json 摘要并做准入编译（--strict 拦截 MKV2008/MKV2009 分配）
