@@ -5,7 +5,15 @@ MakoKaraGenerator SDK v2（`.mkfx` / `packageVersion: 3`）独立开发者工具
 - 支持 **Linux x64** 与 **Windows x64**，免装 .NET SDK，内置完整 **Noto Serif CJK** 字库与 `.NET 10` 脚本编译参考集。
 - 后端编译器与渲染引擎通过 Git Submodule 直接复用 [`MakoKaraGenerator-App`](https://github.com/Zydr114/MakoKaraGenerator-App)。
 
-## 安装
+## AI Agent 一键配置（推荐）
+
+直接复制下面这句话发给你的 AI 编程 Agent，让它自行完成初期环境配置：
+
+```text
+请帮我配置 MakoKaraGenerator .mkfx 开发环境：参考 https://github.com/Zydr114/MakoKaraGenerator-MkfxDevKit 按当前系统安装 mkfx 二进制，拉取并加载仓库中的 skills/mkfx-v2-authoring/ Skill，完成后运行 mkfx doctor 确认环境就绪。
+```
+
+## 手动安装
 
 **1. 安装 `mkfx` CLI**
 
@@ -19,7 +27,7 @@ curl -fsSL https://raw.githubusercontent.com/Zydr114/MakoKaraGenerator-MkfxDevKi
 irm https://raw.githubusercontent.com/Zydr114/MakoKaraGenerator-MkfxDevKit/main/scripts/install.ps1 | iex
 ```
 
-**2. 接入 AI Agent Skill**
+**2. 加载 AI Agent Skill**
 
 将 [`skills/mkfx-v2-authoring/`](skills/mkfx-v2-authoring/) 复制到项目的 `.agents/skills/mkfx-v2-authoring/`（或全局 Skills 目录），即可直接用自然语言“许愿”生成、渲染自检并打包 `.mkfx`。
 
@@ -53,4 +61,4 @@ dotnet publish src/MkfxCli/MkfxCli.csproj -c Release -r linux-x64 --self-contain
 
 ## 许可
 
-源码采用 [MIT License](LICENSE)；内嵌 Noto Serif CJK 字库采用 [SIL OFL 1.1](third-party/noto-serif-cjk/OFL-1.1.txt)。
+本仓库代码采用 [GNU AGPL v3.0](LICENSE)；内嵌 Noto Serif CJK 字库采用 [SIL OFL 1.1](third-party/noto-serif-cjk/OFL-1.1.txt)。
