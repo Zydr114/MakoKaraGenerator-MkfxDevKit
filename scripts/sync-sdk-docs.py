@@ -26,6 +26,43 @@ GROUPS: list[tuple[str, str, list[int]]] = [
 ]
 
 SECTION_RE = re.compile(r"^## (\d+)\.\s+(.*)$")
+SUBSECTION_RE = re.compile(r"^### (20\.\d+\s+.*)$")
+TYPE_RE = re.compile(r"^#### ([A-Za-z0-9_<>`]+)\s*$")
+
+
+def build_signature_index(section_lines: list[str]) -> str:
+    """从第 20 节自动提取按分类分组的精确类型名速览，便于先查类名再按名 grep。"""
+    groups: list[tuple[str, list[str]]] = []
+    current_title: str | None = None
+    current_types: list[str] = []
+
+    for line in section_lines:
+        sub_match = SUBSECTION_RE.match(line.strip())
+        if sub_match:
+            if current_title is not None and current_types:
+                groups.append((current_title, current_types))
+            current_title = sub_match.group(1)
+            current_types = []
+            continue
+
+        type_match = TYPE_RE.match(line.strip())
+        if type_match and current_title is not None:
+            current_types.append(type_match.group(1).strip("`"))
+
+    if current_title is not None and current_types:
+        groups.append((current_title, current_types))
+
+    if not groups:
+        return ""
+
+    out = [
+        "## 快速类型名索引（先查准确类名，再按 `#### <类名>` grep）\n\n",
+    ]
+    for title, types in groups:
+        joined = "、".join(f"`{t}`" for t in types)
+        out.append(f"- **{title}**：{joined}\n")
+    out.append("\n---\n\n")
+    return "".join(out)
 
 
 def main() -> int:
@@ -53,6 +90,8 @@ def main() -> int:
             "> 本文档由 `scripts/sync-sdk-docs.py` 自动从 `deps/MakoKaraGenerator-App/docs/style-reference/script-sdk-v2.md` 按专题同步切分。\n\n",
             "---\n\n",
         ]
+        if filename == "08-api-signature-index.md" and 20 in sections:
+            parts.append(build_signature_index(sections[20]))
         for num in nums:
             if num not in sections:
                 print(f"警告：源文档缺少第 {num} 节", file=sys.stderr)

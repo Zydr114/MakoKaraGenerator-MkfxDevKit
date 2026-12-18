@@ -49,7 +49,12 @@ internal static class FixtureFactory
         LyricLine[] lines;
         long totalDurationUs;
 
-        if (config.Fixture.CustomLines is { Count: > 0 } custom)
+        // 优先级：变体显式 customLines > 变体显式 preset（清空根 customLines，避免如 ja-ruby 错位贴到自定义歌词）> 根 fixture.customLines > 内置 preset
+        IReadOnlyList<CustomLineConfig>? effectiveCustomLines = variant.HasCustomLinesOverride
+            ? variant.CustomLinesOverride
+            : (variant.PresetOverride is not null ? null : config.Fixture.CustomLines);
+
+        if (effectiveCustomLines is { Count: > 0 } custom)
         {
             lines = [.. custom.Select((line, row) => CreateUniformLine($"line-{row}", line.Text, line.StartMs * 1000L, line.EndMs * 1000L, $"r{row}t"))];
             totalDurationUs = Math.Max(10_000_000L, custom.Max(l => l.EndMs) * 1000L + 3_000_000L);
@@ -93,14 +98,14 @@ internal static class FixtureFactory
             "MKFX DevKit verification",
             Composition.Create(width, height, frameRate, backgroundColor: new(20, 26, 44), outputDurationUs: totalDurationUs),
             LyricsDocument.Create(lines),
-            lyricStyle: LyricStyle.Default with
+            styleOverride: LyricStyleOverride.FromStyle(LyricStyle.Default with
             {
                 FontFamilyName = fontFamilyName,
                 FontSizePx = fontSizePx,
                 UnsungFill = new() { Color = new(242, 244, 248, 255) },
                 SungFill = new() { Color = new(255, 120, 170, 255) },
                 Stroke = new() { Color = new(26, 28, 38, 255), WidthPx = strokeWidth },
-            },
+            }),
             background: bgSource);
 
         if (variant.Ruby || string.Equals(preset, "ja-ruby", StringComparison.OrdinalIgnoreCase))
@@ -140,7 +145,7 @@ internal static class FixtureFactory
             if (variant.MaterialUnsungFill) style = style with { UnsungFill = new() { Material = material } };
             if (variant.MaterialSungFill) style = style with { SungFill = new() { Material = material } };
             if (variant.MaterialStroke) style = style with { Stroke = new() { Material = material, WidthPx = Math.Max(4f, (style.Stroke?.WidthPx ?? 4f) * 1.5f) } };
-            return baseline with { LyricStyle = style, Effects = new([package]) };
+            return baseline with { StyleOverride = LyricStyleOverride.FromStyle(style), Effects = new([package]) };
         }
 
         var binding = ResolveBinding(baseline, variant.Binding);
@@ -174,7 +179,7 @@ internal static class FixtureFactory
     {
         var snapshot = ProjectSnapshot.FromProject(project);
         var mediaPlan = ProjectMediaDependencyResolver.Resolve(
-            snapshot.Effects, snapshot.LyricStyle, snapshot.Lyrics,
+            snapshot.Effects, snapshot.StyleOverride, snapshot.Lyrics,
             snapshot.LyricPresentation, snapshot.PresetApplications);
 
         await using var media = mediaPlan.Dependencies.IsEmpty

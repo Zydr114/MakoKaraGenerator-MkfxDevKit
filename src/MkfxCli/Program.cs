@@ -123,7 +123,7 @@ static void PrintRootHelp()
           init       生成合规 SDK v2 效果包骨架（controller / visual / graph / material / hybrid）
           refresh    刷新 manifest.json 中的 files[].sha256 并规范化格式
           check      静态闭包/合同校验（加 --compile 执行 Roslyn 纯度与资源准入编译）
-          verify     真机 Vulkan/CPU 渲染验证、像素变化断言、关键帧拼图与 --workshop 720 帧准入
+          verify     真机 Vulkan/CPU 渲染验证、像素变化断言、关键帧拼图与 --workshop 工坊准入
           preview    渲染连续动画预览视频（webm/mp4）与静态封面（cover.webp）
           pack       准入校验并确定性导出 .mkfx 归档（含往返重读校验）
           inspect    查看包目录或 .mkfx 归档的结构化元数据（--json 可供市场索引复用）

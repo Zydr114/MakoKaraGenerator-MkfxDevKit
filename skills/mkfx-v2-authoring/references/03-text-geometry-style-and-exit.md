@@ -158,10 +158,11 @@ output.SetGlow(target, TextState.Sung,
 
 ```text
 ShadowValue(color, opacity = 1, angleDegrees = 45, distancePx = 4, blurRadiusPx = 8)
+ShadowValue(color, opacity, angleDegrees, distancePx, blurRadiusPx, spreadPx, gradient = null)
 GlowValue(color, opacity = 1, blurRadiusPx = 8, spreadPx = 0)
 ```
 
-不透明度取 `[0,1]`，距离、模糊半径、扩展为非负逻辑像素。阴影角度 0 指向右侧，90 指向下方。辉光从包含描边的轮廓向外扩展；模糊半径采用高斯 sigma。
+不透明度取 `[0,1]`，距离、模糊半径、扩展（`spreadPx`）为非负逻辑像素。阴影角度 0 指向右侧，90 指向下方；`blurRadiusPx` 为 0 时绘制硬边阴影，传入非空 `gradient` 时以渐变替代纯色着色。辉光从包含描边的轮廓向外扩展；模糊半径采用高斯 sigma。
 
 ### 9.4 渐变
 
@@ -187,11 +188,22 @@ GradientValue(stops, kind = Linear, angleDegrees = 0,
 | 选项 | 可选值与含义 |
 | --- | --- |
 | 坐标空间 | `Canvas`：画布；`Line`：整行字体度量框；`Glyph`：每个真实字簇的字体度量框 |
-| 插值空间 | `LinearRgb`、`Hsv`、`Oklch` |
+| 插值空间 | 可采样和渲染 `LinearRgb`、`Hsv`、`Oklch` 渐变。OKLCH 插值按 `HuePath` 选择色相路径，并沿用无彩色端点的另一端色相。 |
 | 色相方向 | `Shorter`、`Longer`、`Increasing`、`Decreasing` |
 | 线性角度 | 画布顺时针方向，单位度 |
 
 `GradientValue.Bands(colors, boundaries, ...)` 构造硬边分层渐变：n 色配 n−1 个严格递增、位于 `(0,1)` 的分界。它也接受种类、角度、坐标空间、径向中心和半径参数。
+
+`GradientValue.HardStops(colors, ...)` 让每种颜色占等宽色带，并在每个分界放置两个同位置色标。三色的分界位置为 `1/3` 和 `2/3`。`GradientValue.SoftStops(colors, ...)` 把颜色等距放在 `[0,1]` 上，三色的色标位置为 `0`、`0.5`、`1`。两种方法对单色均生成 `0` 和 `1` 两个同色色标，空数组会抛出 `ArgumentException`。可选的几何、坐标和插值参数及默认值与渐变构造函数一致。
+
+将 `ContentCatalog.GetPerformerColors(id)` 返回的颜色用于文字或装饰时，可用 `PerformerPalette` 取色。下列方法在颜色数组为空时均返回调用方提供的 `fallback`。
+
+| 方法 | 取色规则 |
+| --- | --- |
+| `PrimaryOr(colors, fallback)` | 取标注顺序中的首色 |
+| `Pick(colors, index, fallback)` | 按索引循环取色，`-1` 取末色 |
+| `Sample(colors, t, fallback)` | 多色时将 `[0,1]` 等分为相邻颜色之间的 OKLCH 插值段，`t` 须为有限数值，越界时取最近端点。单色直接返回该色 |
+| `Blend(colors, fallback)` | 取各色 OKLab 坐标和 alpha 的算术均值。单色直接返回该色 |
 
 ### 9.5 扫字
 

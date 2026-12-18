@@ -229,7 +229,7 @@ new GeometrySamplingPolicy(
 
 `IPureVisualEffect<TPrepared>` 的 `EvaluateVisuals` 使用文字阶段之后的最终几何和本实例粒子。
 
-`VisualFrame` 有 `Source`、`TimeUs`、`Binding`、`OutputMode`、`FinalGeometry`、`Particles`、`Media`，以及快捷属性 `Parameters`、`Audio`、`Resources`、`Random`、`Timeline`、`Indexes`、`CanvasSize`、`ProjectDurationUs`。
+`VisualFrame` 有 `Source`、`TimeUs`、`Binding`、`OutputMode`、`FinalGeometry`、`Particles`、`Media`，以及快捷属性 `Content`、`Parameters`、`Audio`、`Resources`、`Random`、`Timeline`、`Indexes`、`CanvasSize`、`ProjectDurationUs`。
 
 下面是完整的手动绘制入口，把一个圆点放在每个最终播放头上：
 

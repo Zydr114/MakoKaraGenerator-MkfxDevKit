@@ -134,7 +134,21 @@ PY
 
 ### 2.3 颜色
 
-`new ColorRgba(red, green, blue, alpha)` 使用 sRGB 颜色，每个分量取 `[0,1]`，alpha 与 RGB 分开表示。白色为 `new ColorRgba(1, 1, 1, 1)`。`MultiplyRgb(factor)` 调整 RGB，并保留 alpha；结果分量仍需位于 `[0,1]`。
+`new ColorRgba(red, green, blue, alpha)` 使用 sRGB 颜色，每个分量取 `[0,1]`，alpha 与 RGB 分开表示。`ColorRgba.White` 和 `ColorRgba.Black` 分别是不透明白色和黑色，`ColorRgba.Transparent` 为全透明黑色。
+
+| 方法 | 用法 |
+| --- | --- |
+| `color.MultiplyRgb(factor)` | 按非负系数调整 RGB，保留 alpha。结果分量须位于 `[0,1]` |
+| `color.WithAlpha(alpha)` | 保持 RGB，替换整个 alpha，取值范围为 `[0,1]` |
+| `color.ScaleAlpha(factor)` | 按非负系数缩放 alpha，结果上限为 1 |
+| `ColorRgba.Lerp(a, b, t)` | 分别对 sRGB 和 alpha 做线性插值，将 `t` 夹取到 `[0,1]` |
+| `ColorRgba.MixOklch(a, b, t)` | 沿 OKLCH 最短色相路径插值，近无彩色端点借用另一端的色相，同时线性插值 alpha。将 `t` 夹取到 `[0,1]` |
+| `color.ShiftHue(degrees)` | 按角度旋转 OKLCH 色相，支持负角度，无彩色保持原值 |
+| `color.AdjustLightness(delta)` | 正值按剩余距离向白色提亮，负值向黑色压暗，幅度上限为 1 |
+| `color.AdjustChroma(delta)` | 正值按剩余距离向 sRGB 色域边界增加彩度，负值按当前彩度比例去色，幅度上限为 1 |
+| `color.ContrastColor(dark, light)` | 按 WCAG 相对亮度选对比度较高的候选色，比较时忽略 alpha，平局取 `dark` |
+
+色相、明度和彩度调整保留 alpha。OKLCH 结果超出 sRGB 色域时，保持明度和色相并降低彩度。颜色构造、alpha 设置和上表中的运算参数均需要有限数值。
 
 背景媒体统计中的 `LinearPremulMean` 使用线性、已乘 alpha 的颜色，详见媒体特征一节。
 
@@ -143,6 +157,7 @@ PY
 | 身份 | 代表的对象 |
 | --- | --- |
 | `BranchId`、`LineId`、`TokenId`、`RubyId` | 源歌词分支、行、元素、注音 |
+| `PerformerId` | 工程演唱者。身份按原始字符串进行 ordinal 比较，默认值无效 |
 | `NodeId`、`ProgramId`、`ClipId`、`CueId` | 场景节点、显示程序、片段、前奏配置 |
 | `BindingId` | 一次真实的展示装载 |
 | `OccurrenceId` | 一次真实的源元素演唱 |

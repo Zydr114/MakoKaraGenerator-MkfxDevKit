@@ -1,6 +1,6 @@
 # SDK v2 实战编写经验与避坑指南
 
-本文档汇总了在真实 Vulkan GPU 渲染与 720 帧工坊准入验证中沉淀的核心模式，供编写复杂控制器、注音分离、逐字退场及混合图效果包时查阅。
+本文档汇总了在真实 Vulkan GPU 渲染与工坊准入验证中沉淀的核心模式，供编写复杂控制器、注音分离、逐字退场及混合图效果包时查阅。
 
 ---
 
@@ -26,7 +26,7 @@
 | :--- | :--- | :--- | :--- |
 | `TokenFamilyTarget` | `token.WithRuby` | 仿射、透明度、两态外观（填充/描边/阴影/辉光/扫字）、`BindGraph`、材质参数 | 连带主字与关联 Ruby 一同变换 |
 | `BaseTokenTarget` | `token.BaseOnly` | 仿射、透明度、两态外观、扫字、材质参数 | 仅作用于主字，关联 Ruby 保持原位 |
-| `TextClusterTarget` | `cluster.Target` | 字簇仿射（`cluster.affine`）、字簇网格（`cluster.warp`） | **不支持** `MultiplyOpacity`、`SetGlow`、`SetFill`、`SetStrokes` |
+| `TextClusterTarget` | `cluster.Target` | 字簇仿射（`cluster.affine`）、字簇网格（`cluster.warp`） | **不支持** `MultiplyOpacity`、`SetGlow`、`SetFill`、`SetStrokes`；**必须在 `manifest.json` 的 `outputs` 中额外声明 `{"id": "...", "kind": "VisualTransform", "target": "cluster", "requires": [], "dependsOn": []}`**，否则运行期报 `UndeclaredPackageOutput` |
 
 - **连字安全**：写入单字或字簇前，务必检查 `geometry.BaseGeometry.CanTransformIndependently` 与 `cluster.Geometry.CanTransformIndependently`，跳过共享字簇可避免 `UnsupportedGlyphPartition`。
 - **可逆矩阵下限**：`new Affine2(a, b, c, d, tx, ty)` 在 `float32` 精度下必须可逆；缩放系数必须夹取正下限（如 `>= 0.05`），切勿直接缩至 `0` 导致 `InvalidTransform`。
@@ -197,13 +197,20 @@ public sealed class VisualSample : IPureKaraokeEffect<VisualSampleData>, IPureVi
 }
 ```
 
-### 6.3 常用绘图类型精确构造签名速查
-- `new Dot(Point2 position, double radius, ColorRgba color)`（`struct`）
-- `new Segment(Point2 start, Point2 end, double width, ColorRgba color)`（`struct`）
-- `new TrailPoint(Point2 position, double width, ColorRgba color)`（`struct`）
-- `new Trail(ImmutableArray<TrailPoint> points)`（`sealed class`）
-- `new GlowValue(ColorRgba color, double opacity, double blurPx, double spreadPx = 0)`（`sealed class`，应在 `Declare` 预建查找表）
-- `frame.Random.GetUnitDouble(string streamKey, ulong index)`（返回 `[0, 1)` 确定性随机数）
-- `geom.BaseGeometry.MapPoint(Point2 localPoint)`（将字框局部坐标映射到画布世界坐标，自动跟随文字缩放/平移）
-- `Curves` 静态类仅提供 `Curves.EaseOut(p)`、`Curves.LinearCurve`、`Curves.EaseOutCurve`、`Curves.EaseInOutCurve`（无 `EaseIn` 方法，缓入请直接写 `p * p` 或 `p * p * p`）
+### 6.3 常用类型、帧字段与 SVG 约束速查
+- **高频帧与演唱状态类型**（避免写 helper 方法时写错参数类型）：
+  - `TokensInBinding` 元素类型为 `FrameToken`（非 `TokenPresentation`）：常用属性 `TokenId`（非 `Source.Id`）、`LineId`、`BindingId`、`WithRuby`、`BaseOnly`、`SourceText`、`Performance`（`PerformanceSample`）。
+  - `PerformanceSample` 常用属性：`IsCurrent`、`IsSung`、`Progress`（`double?`）、`TimeRange`（`TimeRange?`，含 `StartUs`/`EndUs`）、`ElapsedUs`、`DurationUs`。
+  - **`TextFrame` vs `VisualFrame` 关键差异**：`TextFrame` 提供 `frame.LineLoads`（含 `Phase == TextLinePhase.ExitReplica`、`ExitProgress`、`ExitDurationUs`），而 `VisualFrame` 与 `frame.FinalGeometry.Presentations` **没有 `LineLoads`**；在 `EvaluateVisuals` 中判断退场副本应读取 `frame.Indexes.Presentations.Get(token.BindingId)`，用 `pres?.HideTimeUs is { } hideUs && frame.TimeUs >= hideUs` 判定。
+- **常用绘图与工具签名**：
+  - `new Dot(Point2 position, double radius, ColorRgba color)`（`struct`）
+  - `new Segment(Point2 start, Point2 end, double width, ColorRgba color)`（`struct`）
+  - `new TrailPoint(Point2 position, double width, ColorRgba color)`（`struct`）
+  - `new Trail(ImmutableArray<TrailPoint> points)`（`sealed class`，`--strict` 优先改用 `Segment`）
+  - `new GlowValue(ColorRgba color, double opacity, double blurPx, double spreadPx = 0)`（`sealed class`，应在 `Declare` 预建查找表）
+  - `frame.Random.GetUnitDouble(string streamKey, ulong index)`（返回 `[0, 1)` 确定性随机数）
+  - `geom.BaseGeometry.MapPoint(Point2 localPoint)`（将字框局部坐标映射到画布世界坐标，自动跟随上游所有文字缩放/平移/网格变形）
+  - `Curves` 静态类仅提供 `Curves.EaseOut(p)`、`Curves.LinearCurve`、`Curves.EaseOutCurve`、`Curves.EaseInOutCurve`（无 `EaseIn` 方法，缓入请直接写 `p * p` 或 `p * p * p`）
+- **SVG 静态资源必守约束**：
+  - `mako-svg-static-1` 校验严格：`<linearGradient>` / `<radialGradient>` **必须显式声明 `gradientUnits="objectBoundingBox"`（或 `"userSpaceOnUse"`）**，滤镜必须显式给出有限区域与 `filterUnits`，否则 `mkfx check --compile` 直接报 `PackageSvgSyntaxInvalid`。
 

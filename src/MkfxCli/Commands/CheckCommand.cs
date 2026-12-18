@@ -118,6 +118,8 @@ internal static class CheckCommand
                     _ => e.Id,
                 }));
 
+                ValidateControllerCapabilityOutputCoverage(definition, errors);
+
                 if (compiler is not null)
                 {
                     var compiled = await CompiledEffectPackage.CompileAsync(
@@ -169,6 +171,45 @@ internal static class CheckCommand
             exports,
             errors,
             diagnostics);
+    }
+
+    private static void ValidateControllerCapabilityOutputCoverage(EffectPackageDefinition definition, List<string> errors)
+    {
+        if (definition.Controllers.Length == 0)
+            return;
+
+        // 汇总所有控制器导出声明的 (Kind, Target) 组合，避免等到工坊渲染才触发 UndeclaredPackageOutput
+        var declaredOutputs = definition.Controllers
+            .SelectMany(c => c.Outputs)
+            .Select(o => (o.Kind, o.Target))
+            .ToHashSet();
+
+        foreach (string cap in definition.Contents.Requires)
+        {
+            (string kind, string[] targets)? expected = cap switch
+            {
+                "cluster.affine" or "cluster.warp" => ("VisualTransform", ["cluster"]),
+                "line.affine" => ("VisualTransform", ["line"]),
+                "group.affine" => ("VisualTransform", ["group"]),
+                "group.opacity" => ("StyleModulation", ["group"]),
+                "mark.affine" or "mark.warp" => ("VisualTransform", ["textMark"]),
+                "token.affine" or "token.warp" => ("VisualTransform", ["tokenFamily", "baseToken"]),
+                "token.opacity" or "style.fill" or "style.stroke" or "style.shadow" or "style.glow" or "style.wipe" or "material.uniform"
+                    => ("StyleModulation", ["tokenFamily", "baseToken", "textMark"]),
+                "image.graph.group" => ("ImageGraph", ["group"]),
+                _ => null,
+            };
+
+            if (expected is not { } rule)
+                continue;
+
+            bool covered = rule.targets.Any(t => declaredOutputs.Contains((rule.kind, t)));
+            if (!covered)
+            {
+                string targetsDesc = string.Join(" / ", rule.targets.Select(t => $"{rule.kind}/{t}"));
+                errors.Add($"清单 requires 声明了 '{cap}'，但控制器导出的 outputs 中缺少对应的 {targetsDesc} 声明（运行期会触发 UndeclaredPackageOutput）。");
+            }
+        }
     }
 
     internal sealed record DiagnosticItem(string Severity, string Code, string? Path, int Line, int Column, string Message);

@@ -39,21 +39,19 @@ description: >-
    mkfx check --compile --strict --json <effect-dir>
    mkfx verify --focus-sheet --json <effect-dir>
    ```
-   - 根据效果特点完善 `<effect-dir>/verify.json`（补齐 Ruby 变体、音频变体、入场/退场精确采样时刻 `timesMs`，并**按场景主动挑选合适的内置背景预设**，勿千篇一律只用 `dark-stage` / `checkerboard`）：
-     - 技术验证可用 `checkerboard` / `prism-studio`（零色偏、双级刻度网格 + 色散光带）；
-     - 视觉与市场预览建议按题材从 `neon-stage`（别名 `material-stage`，金属箔/玻璃/赛博）、`sunset-stage`（抒情/暖金/火焰）、`aurora-stage`（水波/冰晶/星尘）、`sakura-stage`（日系 OP/ED、樱花/柔光）、`daylight-paper`（浅色晨光纸底，水墨/手写/深色描边与亮底可读性）或 `dark-stage` 中挑选（详表见 [10-cli-and-verify-schema.md](references/10-cli-and-verify-schema.md)）。
+   - 根据效果特点完善 `<effect-dir>/verify.json`（补齐 Ruby 变体、音频变体、入场/退场精确采样时刻 `timesMs`，并**按题材主动从内置背景预设选景**，勿千篇一律只用 `dark-stage` / `checkerboard`；完整选景表与 `customLines` 优先级规则见 [10-cli-and-verify-schema.md](references/10-cli-and-verify-schema.md)）。
    - **必做目视自检**：直接读取 `out/<effect-name>/*-contact-sheet.png`（上行 `normal`、下行 `transparent`）与 `*-focus-sheet.png`（基于透明帧联合包围盒自动裁切并叠深色舞台底的高清多列特写拼图，**无需手写 ImageMagick / PIL 裁图脚本**），重点核查：
      - 同行未退场字符是否被意外裁切；
      - 缩放/旋转支点是否偏移、3D 翻折侧立是否奇异；
      - 半透明、发光、模糊与材质透明兜底（`fallback`）边缘是否自然；
      - 分段与未分段 Ruby 是否正常跟随或独立响应。
-5. **生成动效预览 -> 交由人类把控 -> 720 帧准入打包**
+5. **生成动效预览 -> 交由人类把控 -> 工坊准入打包**
    ```bash
    mkfx preview <effect-dir> --format webm --size 640x360 --fps 30
    ```
-   - 在 `verify.json` 的 `variants[0].preview.background` 中为当前效果挑选最契合氛围的内置背景预设（如 `neon-stage` / `sunset-stage` / `aurora-stage` / `sakura-stage` / `prism-studio` / `daylight-paper`），让市场预览视频与封面图丰富且凸显材质/光影特色。
+   - 在 `verify.json` 的 `variants[0].preview.background` 中挑选最契合氛围的内置背景预设（详表见 [10-cli-and-verify-schema.md](references/10-cli-and-verify-schema.md) 第 3.1 节），让预览视频与封面图凸显材质与光影特色。
    - 将 **Contact Sheet 拼图 + `preview.webm` / `cover.webp` 路径 + 默认参数清单** 交给用户审查，按反馈微调缓动、色彩与节奏。
-   - 用户确认定稿后，执行官方工坊 720 帧严苛准入（360 普通 + 360 透明）并打包交付：
+   - 用户确认定稿后，执行官方工坊 300 帧严苛准入（150 普通 + 150 透明）并打包交付：
      ```bash
      mkfx verify --workshop --strict <effect-dir>
      mkfx pack --refresh --strict --json <effect-dir> -o dist
@@ -76,7 +74,7 @@ description: >-
 | 图效果、SkSL 着色器与材质 | [05-image-graph-shader-material.md](references/05-image-graph-shader-material.md) | `*.graph.json`、`*.program.json`、SkSL 着色器、`material` 透明兜底 |
 | 音频分析与背景媒体特征 | [06-audio-and-media-features.md](references/06-audio-and-media-features.md) | `Audio.GetAt`/`GetRange`、`fallbackBpm`、`mediaQueries` 与 `frame.Media.Sample` |
 | 规模预算与诊断排查 | [07-limits-and-diagnostics.md](references/07-limits-and-diagnostics.md) | 触发预算上限、`MKV2001`–`MKV2009` 或运行时诊断码时 |
-| 完整类型与成员签名速查 | [08-api-signature-index.md](references/08-api-signature-index.md) | 需确认精确构造函数/属性名时**按类型名 grep 检索**（勿通篇读取） |
+| 完整类型与成员签名速查 | [08-api-signature-index.md](references/08-api-signature-index.md) | 先读文件顶部「快速类型名索引」确认准确类名，再按 `#### <类名>` grep 检索（勿通篇读取） |
 
 ---
 
@@ -87,11 +85,12 @@ description: >-
   - 禁止在热路径每帧 `new GlowValue(...)`、`new ParameterValues(...)`、`new GraphBindingValue(...)`、LINQ、闭包或 `[]` 集合表达式（`MKV2008`/`MKV2009`）：一律在 `Declare` 预建 `ImmutableArray<T>` 量化查找表与 `ImmutableDictionary`，空数组写 `ImmutableArray<T>.Empty`。
 - **合同严格闭合**：
   - `manifest.json` 根字段仅允许 SDK 规范内字段（不得混入市场元数据或自定义字段）；每次改完文件必须运行 `mkfx refresh`。
-  - `manifest.json` 根级 `requires` 必须覆盖全部 `outputs[].requires`、`lineExit > 0` 必须声明 `"line.exit"`、发射器必须对应声明 `particles.continuous` / `particles.burst`。
-- **目标能力与连字安全**：
+  - `manifest.json` 根级 `requires` 必须覆盖全部 `outputs[].requires`，且**目标级写能力必须有对应 `outputs[].target` 声明**（如 `cluster.affine`/`cluster.warp` 必须配 `VisualTransform/cluster`，`line.affine` 配 `VisualTransform/line`，否则运行期报 `UndeclaredPackageOutput`）；`lineExit > 0` 必须声明 `"line.exit"`；发射器必须对应声明 `particles.continuous` / `particles.burst`。
+- **目标能力、连字与 SVG 资源安全**：
   - 任何逐字/字簇操作前必须检查 `CanTransformIndependently`；`TextClusterTarget` 仅支持 `AppendTransform` 与 `SetWarp`（不支持透明度/发光/填充/描边）。
   - 构造 `Affine2` 时行列式不得接近 0（缩放与 3D 翻折投影余弦均须保留非零下限如 `>= 0.05`）。
   - SkSL 中对应清单 `color` 参数的 uniform 必须标注 `layout(color) uniform float4 ...;`，返回像素必须是**已预乘 Alpha 的 `half4(rgb * a, a)`**。
+  - SVG 矢量/图集中的 `<linearGradient>` / `<radialGradient>` **必须显式声明 `gradientUnits="objectBoundingBox"`（或 `"userSpaceOnUse"`）**，否则触发 `PackageSvgSyntaxInvalid`。
 - **逐字/整行退场与局部 `BindGraph`**：
   - 已退场完成的字必须持续调用 `output.MultiplyOpacity(token.WithRuby, 0.0)`，切勿 `continue` 跳过导致重新闪现。
   - 混合包仅对行内部分字族调用 `BindGraph`（如逐字 `Blur`）时，图末尾必须串联全画布 `outputBounds` 的单位 `Transform`（`fit` 节点），防止裁切同行其余未退出文字。

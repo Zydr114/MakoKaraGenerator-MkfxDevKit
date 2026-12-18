@@ -41,7 +41,7 @@
 
 | 成员 | 类型 | 内容 |
 | --- | --- | --- |
-| `Content` | `ContentCatalog` | 完整源歌词目录 |
+| `Content` | `ContentCatalog` | 完整源歌词与演唱者目录 |
 | `Scene` | `SceneCatalog` | 完整场景目录 |
 | `Parameters` | `ParameterValues` | 当前导出的固定参数 |
 | `Audio` | `AudioFeatures` | 固定音频分析 |
@@ -77,19 +77,43 @@
 
 ### 6.1 源歌词目录
 
-`source.Content` 提供 `Branches`、`Lines`、`Tokens`、`Ruby`。集合保持原始分支、行和行内元素顺序，序号从 0 开始。
+`source.Content` 提供 `Branches`、`Lines`、`Tokens`、`Ruby` 和 `Performers`。集合保持原始分支、行、行内元素和工程演唱者表的顺序，序号从 0 开始。
 
 | 类型 | 主要字段 |
 | --- | --- |
 | `SourceBranch` | `Id`、`Name`、`Role`、`SourceOrder`、`LineIds` |
 | `SourceLine` | `Id`、`BranchId`、`Text`、`TimeRange?`、`TimingStatus`、`SourceOrder`、`TokenIds`、`RubyIds` |
 | `SourceToken` | `Id`、`BranchId`、`LineId`、`Text`、`TimeRange?`、`TimingStatus`、`SourceOrder` |
+| `SourcePerformer` | `Id`（`PerformerId`）、`Name`（显示名）、`Color`（`ColorRgba`）、`SourceOrder`（工程演唱者表中的位置） |
 | `SourceRuby` | `Id`、`LineId`、`BaseTokenId`、`Text`、`Language?`、`Segments` |
 | `SourceRubySegment` | `Id`、`Text`、`TimeRange?`、`TimingStatus` |
 
 查找方法：`GetBranch(id)`、`GetLine(id)`、`GetToken(id)`、`TryGetToken(id, out token)`、`GetRuby(id)`；`FindTokens(text, comparison = StringComparison.Ordinal)` 按文本找元素，比较方式可取 `Ordinal` 或 `OrdinalIgnoreCase`。
 
 `SourceTimingStatus` 为 `Missing`、`Imported`、`Estimated`、`Edited`、`Confirmed`、`Invalid`。可用于执行的定时数据具有有效时间区间；`Missing` 对应空时间。注音片段保留各自的源时间，适合在准备阶段构造与注音同步的动画表。
+
+`SourceBranch`、`SourceLine` 和 `SourceToken` 共有下表所列的演唱者属性。
+
+| 属性 | 含义 |
+| --- | --- |
+| `PerformerIds`、`PerformerColors` | 继承解析后的身份和颜色。两个不可变数组按标注顺序逐项对应 |
+| `HasExplicitPerformers` | 本层有显式标注，包括显式空列表或标注中的身份均已失效 |
+| `HasPerformers` | 解析后至少有一位演唱者 |
+| `IsChorus` | 解析后有两位或更多演唱者 |
+
+行继承分支，字词继承所在行。工程标注为 `null` 时沿用上层，显式空列表 `[]` 会阻断继承，非空列表使用本层标注。失效身份会被跳过。参与文字效果的内联前奏合成字词继承目标行解析后的身份和颜色，`HasExplicitPerformers` 为 `false`。
+
+已有 SDK v2 包仍可使用原有构造签名。用四参数构造函数创建的 `ContentCatalog` 的 `Performers` 为空。用原有构造函数创建的分支、行和字词也以空演唱者数组和 `false` 标记作为默认值。
+
+| `ContentCatalog` 查询 | 返回值或用途 |
+| --- | --- |
+| `GetPerformer(id)`、`TryGetPerformer(id, out performer)` | 查找演唱者。未知身份分别抛出 `KeyNotFoundException` 或返回 `false` |
+| `GetPerformerIds(id)`、`GetPerformerColors(id)` | 接受 `BranchId`、`LineId` 或 `TokenId`，读取对应目标的身份或颜色。目标不存在时抛出 `KeyNotFoundException`，目标存在且无演唱者时返回空数组 |
+| `FindLinesByPerformer(id)`、`FindTokensByPerformer(id)` | 按源顺序返回匹配目标的 ID 数组，无匹配时返回空数组 |
+| `HasPerformer(target, id)` | 检查行或字词是否包含指定演唱者，未知目标返回 `false` |
+| `SamePerformers(a, b)` | 比较两行或两个字词解析后的演唱者身份与顺序。空序列彼此相等，未知目标抛出 `KeyNotFoundException` |
+
+工程演唱者分色以单向只读数据提供给 `.mkfx`。脚本可据此编写文字样式与晚期绘制效果，SDK 不暴露样式表达式（MSE）。`Declare` 通过 `source.Content` 读取目录，`Evaluate` 和 `EvaluateVisuals` 通过 `frame.Content` 读取同一份固定目录。
 
 ### 6.2 场景目录
 
@@ -106,7 +130,7 @@
 
 ### 6.3 `TextFrame`
 
-`frame.Source` 为该实例的 `DeclareContext`；`frame.TimeUs` 为当前时刻。以下快捷属性与固定输入对应：`Parameters`、`Audio`、`Resources`、`Random`、`Timeline`、`Indexes`、`CanvasSize`、`ProjectDurationUs`。
+`frame.Source` 为该实例的 `DeclareContext`；`frame.TimeUs` 为当前时刻。以下快捷属性与固定输入对应：`Content`、`Parameters`、`Audio`、`Resources`、`Random`、`Timeline`、`Indexes`、`CanvasSize`、`ProjectDurationUs`。
 
 | 其他成员 | 内容 |
 | --- | --- |

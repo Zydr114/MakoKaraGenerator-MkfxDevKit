@@ -253,8 +253,8 @@ public sealed class CliEndToEndTests : IDisposable
         var workshop = vdoc.RootElement.GetProperty("workshop");
         Assert.Equal(1, workshop.GetArrayLength());
         Assert.True(workshop[0].GetProperty("ok").GetBoolean());
-        Assert.Equal(360, workshop[0].GetProperty("opaqueFrames").GetInt32());
-        Assert.Equal(360, workshop[0].GetProperty("transparentFrames").GetInt32());
+        Assert.Equal(150, workshop[0].GetProperty("opaqueFrames").GetInt32());
+        Assert.Equal(150, workshop[0].GetProperty("transparentFrames").GetInt32());
     }
 
     [Fact]
@@ -297,6 +297,87 @@ public sealed class CliEndToEndTests : IDisposable
         // material-stage 应复用 neon-stage 缓存，不产生重复文件
         Assert.True(File.Exists(Path.Combine(cacheDir, "assets", "neon-stage-320x180-v1.png")));
         Assert.False(File.Exists(Path.Combine(cacheDir, "assets", "material-stage-320x180-v1.png")));
+    }
+
+    [Fact]
+    public async Task CheckRejectsControllerRequiresWithoutMatchingOutputTarget()
+    {
+        string target = Path.Combine(_tempRoot, "MissingClusterOutput");
+        Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller")).ExitCode);
+
+        string manifestPath = Path.Combine(target, "package", "manifest.json");
+        string raw = await File.ReadAllTextAsync(manifestPath);
+        string withClusterCap = raw.Replace("\"token.affine\"", "\"token.affine\", \"cluster.affine\"");
+        await File.WriteAllTextAsync(manifestPath, withClusterCap);
+        Assert.Equal(0, (await RunCliAsync("refresh", target)).ExitCode);
+
+        var failedCheck = await RunCliAsync("check", target, "--json");
+        Assert.Equal(1, failedCheck.ExitCode);
+        Assert.Contains("VisualTransform/cluster", failedCheck.Stdout);
+
+        // 使用 JSON 节点准确添加 VisualTransform/cluster 输出声明
+        var node = System.Text.Json.Nodes.JsonNode.Parse(withClusterCap)!.AsObject();
+        var outputs = node["exports"]![0]!["outputs"]!.AsArray();
+        outputs.Add(System.Text.Json.Nodes.JsonNode.Parse("""
+            { "id": "cluster_xf", "kind": "VisualTransform", "target": "cluster", "requires": [], "dependsOn": [] }
+            """));
+        await File.WriteAllTextAsync(manifestPath, node.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        Assert.Equal(0, (await RunCliAsync("refresh", target)).ExitCode);
+
+        var okCheck = await RunCliAsync("check", target, "--json");
+        Assert.True(okCheck.ExitCode == 0, $"check should pass after declaring VisualTransform/cluster:\n{okCheck.Stdout}\n{okCheck.Stderr}");
+    }
+
+    [Fact]
+    public async Task VerifyVariantPresetOverrideIgnoresFixtureCustomLines()
+    {
+        var doctor = await RunCliAsync("doctor", "--json");
+        Assert.Equal(0, doctor.ExitCode);
+        using var doctorDoc = JsonDocument.Parse(doctor.Stdout);
+        if (!doctorDoc.RootElement.GetProperty("vulkanReady").GetBoolean())
+            return;
+
+        string target = Path.Combine(_tempRoot, "PresetOverridesCustomLines");
+        Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller")).ExitCode);
+
+        string verifyPath = Path.Combine(target, "verify.json");
+        await File.WriteAllTextAsync(verifyPath, """
+            {
+              "schemaVersion": 1,
+              "canvas": { "width": 640, "height": 360, "fps": 30 },
+              "fixture": {
+                "preset": "ja-standard",
+                "background": "dark-stage",
+                "font": "embedded",
+                "fontSizePx": 72,
+                "customLines": [
+                  { "text": "カスタム行", "startMs": 10000, "endMs": 13000 }
+                ]
+              },
+              "variants": [
+                {
+                  "name": "custom",
+                  "mount": "instance",
+                  "binding": "project",
+                  "timesMs": [11000]
+                },
+                {
+                  "name": "ruby-preset",
+                  "mount": "instance",
+                  "binding": "project",
+                  "preset": "ja-ruby",
+                  "ruby": true,
+                  "timesMs": [2250]
+                }
+              ]
+            }
+            """);
+
+        // 若 ruby-preset 错误沿用了 10000..13000ms 的 customLines，2250ms 处将无文字渲染（0 变化像素报错）
+        var res = await RunCliAsync("verify", target, "--backend", "vulkan", "--no-images", "--json");
+        Assert.True(res.ExitCode == 0, $"verify failed:\nSTDOUT:{res.Stdout}\nSTDERR:{res.Stderr}");
+        using var doc = JsonDocument.Parse(res.Stdout);
+        Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
     }
 
     private Task<(int ExitCode, string Stdout, string Stderr)> RunCliAsync(params string[] cliArgs)

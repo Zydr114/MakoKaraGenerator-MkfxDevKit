@@ -39,7 +39,7 @@ mkfx init MyFx --template visual --id author.my-fx        # 创建骨架（contr
 mkfx refresh MyFx                                         # 刷新 manifest.json 文件 SHA-256
 mkfx check MyFx --compile --strict                        # Roslyn 纯度与资源准入编译（零分配校验）
 mkfx verify MyFx --focus-sheet                            # Vulkan 真机验证 + 全景拼图 + 深底特写拼图
-mkfx verify MyFx --workshop --strict                      # 官方工坊 720 帧（360 普通 + 360 透明）严苛验收
+mkfx verify MyFx --workshop --strict                      # 官方工坊 300 帧（150 普通 + 150 透明）严苛验收
 mkfx preview MyFx --format webm --size 640x360 --fps 30   # 生成循环预览视频与 cover.webp
 mkfx pack MyFx --refresh --strict -o dist                 # 确定性打包 .mkfx（含往返重读校验）
 mkfx inspect dist/MyFx.mkfx --json                        # 导出归档结构化元数据

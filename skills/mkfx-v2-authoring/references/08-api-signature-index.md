@@ -4,6 +4,20 @@
 
 ---
 
+## 快速类型名索引（先查准确类名，再按 `#### <类名>` grep）
+
+- **20.1 入口与帧读写**：`BaseTokenStyle`、`BaseTokenTransform`、`CapabilityNames`、`DeclareContext`、`IPureKaraokeEffect`、`IPureKaraokeEffect<TPrepared>`、`IPureVisualEffect`、`IPureVisualEffect<TPrepared>`、`PreparedEffect`、`TextClusterTransform`、`TextFrame`、`TextOutput`、`TextOutputSnapshot`、`TextState`、`TextTarget`、`TextWrite`、`VisualFrame`、`VisualOutput`
+- **20.2 参数、曲线与随机**：`CurveValue`、`DeterministicRandom`、`EasingKind`、`ParameterValue`、`ParameterValues`
+- **20.3 源歌词、场景、绑定与身份**：`BindingId`、`BranchId`、`ClipId`、`ContentCatalog`、`CueId`、`CursorTrackId`、`DisplayPhase`、`DrawUnitId`、`EffectBinding`、`EffectInstanceId`、`EmitterId`、`EventId`、`FrameGroup`、`FrameLine`、`FrameMark`、`FramePresentations`、`FrameToken`、`LineId`、`NodeId`、`NodeLayoutKind`、`OccurrenceId`、`OutputId`、`PerformerId`、`ProgramId`、`RubyId`、`SceneCatalog`、`SceneNodeKind`、`SourceBranch`、`SourceClip`、`SourceCue`、`SourceLine`、`SourceNode`、`SourcePerformer`、`SourceProgram`、`SourceRuby`、`SourceRubySegment`、`SourceTimingStatus`、`SourceToken`、`TokenId`
+- **20.4 几何、映射与播放头**：`Affine2`、`BaseSceneGeometry`、`BaseTokenTarget`、`CursorAnchorMode`、`CursorGeometry`、`CursorIdentity`、`FinalSceneGeometry`、`GeometrySample`、`GridWarp`、`GroupGeometrySample`、`GroupTarget`、`LineGeometrySample`、`LineTarget`、`PerformanceSample`、`PlaybackCursor`、`PlaybackFrame`、`Point2`、`ProgressSource`、`Rect2`、`RubyGeometrySample`、`TextGeometryMapping`、`TextGeometryProjectionBudget`、`TextGeometryProjectionMesh`、`TextMarkGeometrySample`、`TextMarkTarget`、`TextProgressPath`、`TimeRange`、`TokenFamilyTarget`、`TokenGeometrySample`、`TextClusterGeometrySample`、`TextClusterTarget`、`Vector2`
+- **20.5 外观与渐变**：`AppearanceUpdate`、`AppearanceView`、`BaselineStyles`、`ColorRgba`、`GlowUpdate`、`GlowValue`、`GradientColorSpace`、`GradientCoordinateSpace`、`GradientHuePath`、`GradientKind`、`GradientStop`、`GradientValue`、`GroupStyleView`、`PerformerPalette`、`ShadowUpdate`、`ShadowValue`、`StrokeJoin`、`StrokeValue`、`StrokesUpdate`、`StyleUpdate`、`StyleView`、`TransitionMode`、`TextLineLoad`、`TextLinePhase`、`WipeHighlightBlend`、`WipeHighlightValue`、`WipeValue`
+- **20.6 时间线与源查询**：`CursorTransitionEvent`、`CursorTransitionReason`、`EventSourceOrder`、`ReplayReason`、`SourceFilter`、`TimelineEvent`、`TimelineEventKind`、`SourceCursorIndex`、`SourceCursorSegment`、`SourceIndexes`、`SourceLayoutIndex`、`SourcePresentationIndex`、`SourcePresentationLoad`、`SourcePresentationSample`、`TimelineIndex`、`TimelineIndexBudget`、`TimelineScope`、`TimelineSelector`
+- **20.7 粒子计划与粒子值**：`BurstAnchor`、`ParticleAgeCurve`、`ParticleDescription`、`ParticleMotion`、`ParticleRenderMode`、`ParticleSource`、`ParticleTrailSample`、`BirthWindow`、`BridgePolicy`、`BurstEventRow`、`CursorEmissionPlan`、`EventBurstPlan`、`GeometrySamplingMode`、`GeometrySamplingPolicy`、`ParticleBirth`、`ParticleBirthWindow`、`ParticleFrame`、`ParticleHead`、`ParticleIdentity`、`ParticleLimits`、`ParticleOrigin`、`ParticleSchedule`、`ParticleSpec`、`ParticleView`、`RateSegment`、`RateTrack`
+- **20.8 音频与媒体特征**：`AudioAvailability`、`AudioFeaturePoint`、`AudioFeatureRange`、`AudioFeatureSample`、`AudioFeatureValues`、`AudioFeatures`、`CanvasMediaFeatureValues`、`LinearPremulMean`、`MediaCoordinateSpace`、`MediaFeatureInputInfo`、`MediaFeatureSample`、`MediaFeatures`、`MediaInputState`、`MediaQueryCatalog`、`MediaQueryId`、`MediaQueryProfile`、`SourceMediaFeatureValues`
+- **20.9 资源、图、uniform 与图元**：`AtlasSprite`、`Dot`、`GraphBindingValue`、`GraphHandle`、`GraphTransformValue`、`GraphTransformValues`、`GraphUniformValues`、`ImageHandle`、`MaterialEdit`、`MaterialHandle`、`MaterialSlot`、`MaterialValue`、`OutputMode`、`OverlayLayer`、`ResourceCatalog`、`ResourceIdentity`、`Segment`、`Sprite`、`SpriteHandle`、`Trail`、`TrailPoint`、`UniformValue`、`UniformValueKind`、`VisualOutputDeclaration`、`VisualPrimitiveKind`、`VisualResourceKind`、`VectorHandle`、`VectorVisual`
+
+---
+
 ## 20. 完整类型与成员速查
 
 以下列出公开类型的构造器、方法、属性、常量与枚举值。通用值类型位于 `MakoKaraGenerator.Scripting`，纯求值入口及帧输出位于 `MakoKaraGenerator.Scripting.V2`；脚本通常同时引用这两个命名空间。
@@ -141,6 +155,7 @@ sealed class TextClusterTransform
 struct TextFrame
   property AudioFeatures Audio { get; }
   property BaselineStyles Baseline { get; }
+  property ContentCatalog Content { get; }
   property DeterministicRandom Random { get; }
   property EffectBinding Binding { get; }
   property FramePresentations Presentations { get; }
@@ -345,6 +360,7 @@ sealed class TextWrite.Wipe : TextWrite
 ```text
 struct VisualFrame
   property AudioFeatures Audio { get; }
+  property ContentCatalog Content { get; }
   property DeterministicRandom Random { get; }
   property EffectBinding Binding { get; }
   property FinalSceneGeometry FinalGeometry { get; }
@@ -557,14 +573,30 @@ struct ClipId
 ```text
 sealed class ContentCatalog
   ctor (ImmutableArray<SourceBranch> branches, ImmutableArray<SourceLine> lines, ImmutableArray<SourceToken> tokens, ImmutableArray<SourceRuby> ruby)
+  ctor (ImmutableArray<SourceBranch> branches, ImmutableArray<SourceLine> lines, ImmutableArray<SourceToken> tokens, ImmutableArray<SourceRuby> ruby, ImmutableArray<SourcePerformer> performers)
   method SourceBranch GetBranch(BranchId id)
   method SourceLine GetLine(LineId id)
+  method SourcePerformer GetPerformer(PerformerId id)
+  method bool TryGetPerformer(PerformerId id, out SourcePerformer? performer)
   method SourceRuby GetRuby(RubyId id)
   method SourceToken GetToken(TokenId id)
   method bool TryGetToken(TokenId id, out SourceToken? token)
+  method ImmutableArray<PerformerId> GetPerformerIds(BranchId id)
+  method ImmutableArray<PerformerId> GetPerformerIds(LineId id)
+  method ImmutableArray<PerformerId> GetPerformerIds(TokenId id)
+  method ImmutableArray<ColorRgba> GetPerformerColors(BranchId id)
+  method ImmutableArray<ColorRgba> GetPerformerColors(LineId id)
+  method ImmutableArray<ColorRgba> GetPerformerColors(TokenId id)
+  method ImmutableArray<LineId> FindLinesByPerformer(PerformerId id)
+  method ImmutableArray<TokenId> FindTokensByPerformer(PerformerId id)
+  method bool HasPerformer(LineId lineId, PerformerId performerId)
+  method bool HasPerformer(TokenId tokenId, PerformerId performerId)
+  method bool SamePerformers(LineId a, LineId b)
+  method bool SamePerformers(TokenId a, TokenId b)
   method ImmutableArray<SourceToken> FindTokens(string text, StringComparison comparison = StringComparison.Ordinal)
   property ImmutableArray<SourceBranch> Branches { get; }
   property ImmutableArray<SourceLine> Lines { get; }
+  property ImmutableArray<SourcePerformer> Performers { get; }
   property ImmutableArray<SourceRuby> Ruby { get; }
   property ImmutableArray<SourceToken> Tokens { get; }
 ```
@@ -802,6 +834,15 @@ struct OutputId
   property string Value { get; }
 ```
 
+#### PerformerId
+
+```text
+struct PerformerId
+  ctor (string value)
+  property bool IsValid { get; }
+  property string Value { get; }
+```
+
 #### ProgramId
 
 ```text
@@ -846,7 +887,12 @@ enum SceneNodeKind
 sealed class SourceBranch
   ctor (BranchId Id, string Name, string Role, int SourceOrder, ImmutableArray<LineId> LineIds)
   property BranchId Id { get; init; }
+  property bool HasExplicitPerformers { get; init; }
+  property bool HasPerformers { get; }
+  property bool IsChorus { get; }
+  property ImmutableArray<ColorRgba> PerformerColors { get; init; }
   property ImmutableArray<LineId> LineIds { get; init; }
+  property ImmutableArray<PerformerId> PerformerIds { get; init; }
   property int SourceOrder { get; init; }
   property string Name { get; init; }
   property string Role { get; init; }
@@ -886,6 +932,11 @@ sealed class SourceLine
   property LineId Id { get; init; }
   property SourceTimingStatus TimingStatus { get; init; }
   property TimeRange? TimeRange { get; init; }
+  property bool HasExplicitPerformers { get; init; }
+  property bool HasPerformers { get; }
+  property bool IsChorus { get; }
+  property ImmutableArray<ColorRgba> PerformerColors { get; init; }
+  property ImmutableArray<PerformerId> PerformerIds { get; init; }
   property ImmutableArray<RubyId> RubyIds { get; init; }
   property ImmutableArray<TokenId> TokenIds { get; init; }
   property int SourceOrder { get; init; }
@@ -906,6 +957,17 @@ sealed class SourceNode
   property SceneNodeKind Kind { get; init; }
   property Vector2 ReferenceRatio { get; init; }
   property int Order { get; init; }
+```
+
+#### SourcePerformer
+
+```text
+sealed record SourcePerformer
+  ctor (PerformerId Id, string Name, ColorRgba Color, int SourceOrder)
+  property PerformerId Id { get; init; }
+  property string Name { get; init; }
+  property ColorRgba Color { get; init; }
+  property int SourceOrder { get; init; }
 ```
 
 #### SourceProgram
@@ -965,6 +1027,11 @@ sealed class SourceToken
   property SourceTimingStatus TimingStatus { get; init; }
   property TimeRange? TimeRange { get; init; }
   property TokenId Id { get; init; }
+  property bool HasExplicitPerformers { get; init; }
+  property bool HasPerformers { get; }
+  property bool IsChorus { get; }
+  property ImmutableArray<ColorRgba> PerformerColors { get; init; }
+  property ImmutableArray<PerformerId> PerformerIds { get; init; }
   property int SourceOrder { get; init; }
   property string Text { get; init; }
 ```
@@ -1452,7 +1519,18 @@ sealed class BaselineStyles
 ```text
 struct ColorRgba
   ctor (double red, double green, double blue, double alpha)
+  method ColorRgba AdjustChroma(double delta)
+  method ColorRgba AdjustLightness(double delta)
+  method ColorRgba ContrastColor(ColorRgba dark, ColorRgba light)
   method ColorRgba MultiplyRgb(double factor)
+  method ColorRgba ScaleAlpha(double factor)
+  method ColorRgba ShiftHue(double degrees)
+  method ColorRgba WithAlpha(double alpha)
+  method static ColorRgba Lerp(ColorRgba a, ColorRgba b, double t)
+  method static ColorRgba MixOklch(ColorRgba a, ColorRgba b, double t)
+  property static ColorRgba Black { get; }
+  property static ColorRgba Transparent { get; }
+  property static ColorRgba White { get; }
   property double Alpha { get; }
   property double Blue { get; }
   property double Green { get; }
@@ -1529,6 +1607,8 @@ struct GradientStop
 sealed class GradientValue
   ctor (ImmutableArray<GradientStop> stops, GradientKind kind = GradientKind.Linear, double angleDegrees = 0, GradientCoordinateSpace coordinateSpace = GradientCoordinateSpace.Line, GradientColorSpace colorSpace = GradientColorSpace.LinearRgb, GradientHuePath huePath = GradientHuePath.Shorter, double centerX = 0.5, double centerY = 0.5, double radiusX = 0.5, double radiusY = 0.5)
   method static GradientValue Bands(ImmutableArray<ColorRgba> colors, ImmutableArray<double> boundaries, GradientKind kind = GradientKind.Linear, double angleDegrees = 0, GradientCoordinateSpace coordinateSpace = GradientCoordinateSpace.Line, double centerX = 0.5, double centerY = 0.5, double radiusX = 0.5, double radiusY = 0.5)
+  method static GradientValue HardStops(ImmutableArray<ColorRgba> colors, GradientKind kind = GradientKind.Linear, double angleDegrees = 0, GradientCoordinateSpace coordinateSpace = GradientCoordinateSpace.Line, GradientColorSpace colorSpace = GradientColorSpace.LinearRgb, GradientHuePath huePath = GradientHuePath.Shorter, double centerX = 0.5, double centerY = 0.5, double radiusX = 0.5, double radiusY = 0.5)
+  method static GradientValue SoftStops(ImmutableArray<ColorRgba> colors, GradientKind kind = GradientKind.Linear, double angleDegrees = 0, GradientCoordinateSpace coordinateSpace = GradientCoordinateSpace.Line, GradientColorSpace colorSpace = GradientColorSpace.LinearRgb, GradientHuePath huePath = GradientHuePath.Shorter, double centerX = 0.5, double centerY = 0.5, double radiusX = 0.5, double radiusY = 0.5)
   property GradientColorSpace ColorSpace { get; }
   property GradientCoordinateSpace CoordinateSpace { get; }
   property GradientHuePath HuePath { get; }
@@ -1549,6 +1629,16 @@ sealed class GroupStyleView
   property double Opacity { get; }
 ```
 
+#### PerformerPalette
+
+```text
+static class PerformerPalette
+  method static ColorRgba PrimaryOr(ImmutableArray<ColorRgba> colors, ColorRgba fallback)
+  method static ColorRgba Pick(ImmutableArray<ColorRgba> colors, int index, ColorRgba fallback)
+  method static ColorRgba Sample(ImmutableArray<ColorRgba> colors, double t, ColorRgba fallback)
+  method static ColorRgba Blend(ImmutableArray<ColorRgba> colors, ColorRgba fallback)
+```
+
 #### ShadowUpdate
 
 ```text
@@ -1562,11 +1652,14 @@ sealed class ShadowUpdate
 ```text
 sealed class ShadowValue
   ctor (ColorRgba color, double opacity = 1, double angleDegrees = 45, double distancePx = 4, double blurRadiusPx = 8)
+  ctor (ColorRgba color, double opacity, double angleDegrees, double distancePx, double blurRadiusPx, double spreadPx, GradientValue? gradient = null)
   property ColorRgba Color { get; }
+  property GradientValue? Gradient { get; }
   property double AngleDegrees { get; }
   property double BlurRadiusPx { get; }
   property double DistancePx { get; }
   property double Opacity { get; }
+  property double SpreadPx { get; }
 ```
 
 #### StrokeJoin
@@ -2985,25 +3078,27 @@ SourceSubscription.Branch(BranchId id)
 
 ## 21. 示例与源码索引
 
-### 21.1 可直接参考的完整效果包
+### 21.1 可直接参考的官方效果包与开发工具链
 
-官方效果包（`.mkfx`）示例已迁移至独立 GitHub 仓库维护：[Zydr114/MakoKaraGenerator-OfficialMkfxSamples](https://github.com/Zydr114/MakoKaraGenerator-OfficialMkfxSamples)。以下主题分类可对照查阅对应效果模式：
+- **官方 MKFX 在线效果市场**：[mkfx.talium.site](https://mkfx.talium.site/)（源码与静态 API 仓库：[Zydr114/MakoKaraGenerator-OfficialMkfxSamples](https://github.com/Zydr114/MakoKaraGenerator-OfficialMkfxSamples)），所有上架包均通过 720 帧（360 普通 + 360 透明）工坊严苛验收，并支持在软件「样式库 → 在线市场」或通过 `makokara://` 深链一键安装。
+- **独立开发者工具链与 AI Skill**：[Zydr114/MakoKaraGenerator-MkfxDevKit](https://github.com/Zydr114/MakoKaraGenerator-MkfxDevKit) 提供跨平台单文件无头 CLI `mkfx`（`doctor` / `init` / `check --compile --strict` / `verify --workshop` / `preview` / `pack` / `inspect`）及面向 AI Agent 的 `mkfx-v2-authoring` Skill。
 
-| 包 | 编写参考 |
-| --- | --- |
-| WordEmphasis | 逐字进度、字族缩放、唱完回落 |
-| RepeatEmphasis | 同文本演唱次数、范围选择、已唱填充 |
-| ClusterExit | 基础字和注音字簇错峰退场、整行变换 |
-| WaveWarp | 按当前进度生成局部网格、确定 Warp 范围 |
-| CursorTrail | 连续发射、分段速率、Bridge、自动圆点 |
-| EventBurst | 真实事件、Burst 计划与四类锚点 |
-| VectorTrail | 自定义粒子、圆点、线段、带状拖尾与图片精灵 |
-| SpriteTrail | 图片参数、粒子旋转与拖尾淡出 |
-| StarSweep | 最终播放头、SVG 矢量和跟随图元 |
-| AdaptiveStroke | 背景媒体特征、亮度和纹理自适应描边 |
-| CustomInk | JSON 与 SkSL 材质包 |
-| LineGlitch | 图效果、图输入、整行图像处理 |
-| GlassInk | 背景媒体、真实下层、区域覆盖与旁路 |
+官方市场仓库 `packages/` 下的核心参考效果包：
+
+| 包目录 | 类型 | 编写参考 |
+| --- | --- | --- |
+| `ClusterScaleEmphasis` | controller | 真实字簇级逐字缩放强调，主字与注音彻底解耦、独立缓动与支点 |
+| `TokenScaleEmphasis` | controller | 词元（Token）级逐词缩放，分段/整块注音独立缩放 |
+| `NoteCursorDrift` | controller | 扫字线连续粒子发射、SVG 音符精灵与前后层级控制 |
+| `SparkleCursorTrail` | controller | 扫字线字形高度内星芒轨迹、尾迹与闪烁控制 |
+| `DirectionalFadeTransition` | controller | 原地与四向滑入滑出整行入退场、`line.exit` 续播 |
+| `ClusterFlipTransition` | controller | 字簇级三轴投影 3D 翻转波浪出入场 |
+| `WindParticleTransition` | hybrid | 控制器 + 粒子 + 图像图混合的风蚀聚散出入场 |
+| `LiquidGlassMaterial` | material | 纯 SkSL 3D 凸面法线折射、RGB 色散与菲涅尔亮边材质 |
+| `FrostedGlassMaterial` | material | 亚克力柔焦磨砂与微晶粒立体倒角材质 |
+| `HalftoneDotsMaterial` | material | 解析抗锯齿波普半色调网点材质（透明安全） |
+| `MetallicFoilMaterial` | hybrid | `media.features` 环境光感知 + 3D 烫金拉丝混合材质 |
+| `HolographicPrismMaterial` | material | 物理薄膜干涉彩虹色散与斜向衍射光栅材质 |
 
 ### 21.2 维护与进阶阅读
 
@@ -3017,4 +3112,4 @@ SourceSubscription.Branch(BranchId id)
 - [图文件格式](../../backend/src/MakoKaraGenerator.Core/Effects/EffectPackageImageGraphs.cs)、[程序格式](../../backend/src/MakoKaraGenerator.Core/Effects/EffectPackageShaderPrograms.cs)、[SVG 格式](../../backend/src/MakoKaraGenerator.Core/Effects/EffectPackageSvgResources.Parser.cs)
 - [媒体查询](../../backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/MediaFeatures.cs)、[音频特征](../../backend/src/MakoKaraGenerator.Scripting.Abstractions/AudioFeatures.cs)
 - [公开签名核对文件](../../backend/tests/MakoKaraGenerator.Scripting.Tests/Snapshots/sdk-v2-public-surface.txt)
-- [HTTP 作者接口参考](../../backend/docs/style-reference/http-authoring.md)
+- [冻结 HTTP API 清单](../../backend/web/api-index.md)与[行为合同](../../backend/web/api-contract.md)

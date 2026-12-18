@@ -49,7 +49,9 @@ internal sealed record VariantConfig(
     string? PresetOverride,
     string? BackgroundOverride,
     ulong Seed,
-    PreviewSegmentConfig? Preview);
+    PreviewSegmentConfig? Preview,
+    bool HasCustomLinesOverride = false,
+    IReadOnlyList<CustomLineConfig>? CustomLinesOverride = null);
 
 internal static class VerifyConfigLoader
 {
@@ -88,18 +90,7 @@ internal static class VerifyConfigLoader
         List<CustomLineConfig>? customLines = null;
         if (fixtureObj?["customLines"] is JsonArray linesArray)
         {
-            customLines = [];
-            foreach (JsonNode? lineNode in linesArray)
-            {
-                if (lineNode is not JsonObject lo)
-                    throw new CliUsageException("fixture.customLines 的每一项必须为对象。");
-                string text = lo["text"]?.GetValue<string>() ?? throw new CliUsageException("customLines 缺少 text。");
-                long startMs = lo["startMs"]?.GetValue<long>() ?? throw new CliUsageException("customLines 缺少 startMs。");
-                long endMs = lo["endMs"]?.GetValue<long>() ?? throw new CliUsageException("customLines 缺少 endMs。");
-                if (endMs <= startMs)
-                    throw new CliUsageException($"customLines 时间区间无效：{text} ({startMs}..{endMs})");
-                customLines.Add(new CustomLineConfig(text, startMs, endMs));
-            }
+            customLines = ParseCustomLines(linesArray, "fixture.customLines");
         }
 
         var fixture = new FixtureConfig(
@@ -166,6 +157,20 @@ internal static class VerifyConfigLoader
                 string? bgOverride = vo["background"]?.GetValue<string>();
                 ulong seed = vo["seed"]?.GetValue<ulong>() ?? 7UL;
 
+                bool hasCustomLinesOverride = vo.ContainsKey("customLines");
+                List<CustomLineConfig>? variantCustomLines = null;
+                if (hasCustomLinesOverride && vo["customLines"] is JsonNode customLinesNode)
+                {
+                    if (customLinesNode is JsonArray variantLinesArr)
+                    {
+                        variantCustomLines = ParseCustomLines(variantLinesArr, $"variants[{name}].customLines");
+                    }
+                    else
+                    {
+                        throw new CliUsageException($"variants[{name}].customLines 必须为数组或 null。");
+                    }
+                }
+
                 PreviewSegmentConfig? preview = null;
                 if (vo["preview"] is JsonObject po)
                 {
@@ -191,7 +196,9 @@ internal static class VerifyConfigLoader
                     PresetOverride: presetOverride,
                     BackgroundOverride: bgOverride,
                     Seed: seed,
-                    Preview: preview));
+                    Preview: preview,
+                    HasCustomLinesOverride: hasCustomLinesOverride,
+                    CustomLinesOverride: variantCustomLines));
             }
         }
         else
@@ -206,6 +213,23 @@ internal static class VerifyConfigLoader
         }
 
         return new VerifyConfig(schemaVersion, canvas, fixture, variants, Path.GetDirectoryName(Path.GetFullPath(path)));
+    }
+
+    private static List<CustomLineConfig> ParseCustomLines(JsonArray linesArray, string fieldPath)
+    {
+        List<CustomLineConfig> result = [];
+        foreach (JsonNode? lineNode in linesArray)
+        {
+            if (lineNode is not JsonObject lo)
+                throw new CliUsageException($"{fieldPath} 的每一项必须为对象。");
+            string text = lo["text"]?.GetValue<string>() ?? throw new CliUsageException($"{fieldPath} 缺少 text。");
+            long startMs = lo["startMs"]?.GetValue<long>() ?? throw new CliUsageException($"{fieldPath} 缺少 startMs。");
+            long endMs = lo["endMs"]?.GetValue<long>() ?? throw new CliUsageException($"{fieldPath} 缺少 endMs。");
+            if (endMs <= startMs)
+                throw new CliUsageException($"{fieldPath} 时间区间无效：{text} ({startMs}..{endMs})");
+            result.Add(new CustomLineConfig(text, startMs, endMs));
+        }
+        return result;
     }
 
     internal static VerifyConfig BuildAutomatic(EffectPackageDefinition definition)

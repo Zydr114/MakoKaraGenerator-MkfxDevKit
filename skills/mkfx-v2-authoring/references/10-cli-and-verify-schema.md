@@ -51,11 +51,11 @@
 | `zh-workshop` | 6 行中文歌词（`晨光照亮天际`、`微风拂过耳畔`…，时间同上 `2000..20000ms`），自动切换 `Noto Serif CJK SC`；开启 `"ruby": true` 时附加拼音注音 `chén` / `guāng` |
 | `repeated-chorus` | 基于 `ja-standard`，将第 0~4 行第 2 字统一替换为 `光`（分别在 `2500/5500/8500/11500/14500ms` 达到第 1~5 次重复），专用于验证 `TimelineIndex` 重复词素递进效果 |
 
-### 2.3 官方工坊 720 帧准入场景（`mkfx verify --workshop`）
+### 2.3 官方工坊 300 帧准入场景（`mkfx verify --workshop`）
 
-`--workshop` 直接复用 App 内正式工坊验证场景（**640×360 @ 30fps，12 秒，360 帧普通 + 360 帧透明**）：
-- 3 行中文歌词：`模板预览`（`0..4000ms`，含 Ruby `mó`）、`喜欢喜欢`（`6000..9000ms`，含 `2000ms` 前奏 LeadIn）、`光在远方`（`9000..11000ms`），附带真实 `AudioFeatureAnalyzer` 分析的 12s 音频与棋盘格背景。
-- 编写效果时务必确保 `0ms` 起点、空档 `4000..6000ms`、前奏提前揭示和 `ExitReplica` 均零异常、零 Error 诊断。
+`--workshop` 直接复用 App 内正式工坊验证场景（**1920×1080 @ 30fps，5 秒，150 帧普通 + 150 帧透明**）：
+- 2 行日文歌词（含注音）：`桜舞う夜空`（`1200..2700ms`，含 `800ms` 前奏 LeadIn）与 `光る未来`（`2700..4200ms`），附带真实 `AudioFeatureAnalyzer` 分析音频与棋盘格背景。
+- 编写效果时务必确保 `0ms` 起点、前奏提前揭示、`1200..4200ms` 演唱交错与 `4200..5000ms` 退场缓冲均零异常、零 Error 诊断。
 
 ---
 
@@ -113,7 +113,7 @@
 | `fixture.background` / `variants[].background` / `preview.background` | 内置背景预设名（见下方第 3.1 节：`checkerboard`、`dark-stage`、`neon-stage`/`material-stage`、`sunset-stage`、`aurora-stage`、`sakura-stage`、`prism-studio`、`daylight-paper`、`solid`）或相对 `verify.json` 的本地图片路径 |
 | `fixture.font` | `"embedded"`（默认内置完整 Noto Serif CJK）、本地 `.ttf/.otf/.ttc` 路径、或系统字体族名 |
 | `fixture.audioAnalysis` / `variants[].audioAnalysis` | `"none"`（无音频分析，测 `fallbackBpm`）或 `"synthetic-120bpm"`（120 BPM 合成低频/脉冲音频分析） |
-| `fixture.customLines` | 可选数组；省略时使用 `preset` 内置歌词；提供后按字均分单字时间 |
+| `fixture.customLines` / `variants[].customLines` | 可选歌词数组（每项 `{text, startMs, endMs}`，按字均分单字时间）。**优先级**：变体显式 `customLines`（含显式 `null` 清空） > 变体显式 `preset`（自动忽略根 `fixture.customLines`，避免与 `ja-ruby` 等内置预设串行） > 根 `fixture.customLines` > 内置 `preset` |
 | `variants[].mount` | `"instance"`（`controller` / `graph` 默认）或 `"material"`（`material` 默认） |
 | `variants[].binding` | `"project"`（默认）、`"branch"`、`"lines"`、`"tokens"` |
 | `variants[].materialSlots` | 仅 `mount: "material"` 生效，如 `["fill", "stroke"]` 或 `["unsungFill", "sungFill", "stroke"]` |
@@ -149,7 +149,7 @@ mkfx check MyFx --compile --strict --json                 # 准入编译 + 零 M
 mkfx verify MyFx --focus-sheet --json                     # 多变体 Vulkan 渲染 + 生成 *-contact-sheet.png 与深底特写 *-focus-sheet.png
 mkfx verify MyFx --background neon-stage --focus-sheet --only-contact-sheet
 mkfx verify MyFx --variant default,with-ruby --only-contact-sheet
-mkfx verify MyFx --workshop --strict --json               # 官方工坊 720 帧（360 普通 + 360 透明）严苛验证
+mkfx verify MyFx --workshop --strict --json               # 官方工坊 300 帧（150 普通 + 150 透明）严苛验证
 mkfx preview MyFx --background sunset-stage --format webm --size 640x360 --fps 30   # 指定场景背景生成 preview.webm + cover.webp
 mkfx preview MyFx --format webp --cover-time 3.25s        # 无 FFmpeg 时导出静态 cover.webp
 mkfx pack MyFx --refresh --strict -o dist --json          # 确定性打包 .mkfx + 往返一致性校验
@@ -158,4 +158,4 @@ mkfx inspect dist/MyFx.mkfx --json                        # 导出归档结构�
 
 > **沙盒 / CI 缓存隔离**：所有子命令均支持全局参数 `--cache-dir <目录>` 或环境变量 `MKFX_CACHE_DIR=<目录>`，将内嵌 SDK 参考集与编译缓存固定在指定目录（如工作目录内的 `.mkfx-cache/`），避免写入 `~/.cache/mkfx-cli`。
 >
-> **场景背景与光效检视建议**：彩色 `checkerboard` 与零色偏 `prism-studio` 适合验证折射、色散、毛玻璃与半透明边缘；金属箔与 `media.features` 环境采样效果优先用 `neon-stage` / `prism-studio`；检视浅色辉光、水波、粒子与 Ruby 细节时，可配合 `--focus-sheet` 或按题材选用 `aurora-stage`、`sunset-stage`、`sakura-stage`、`dark-stage`；水墨/深色描边效果请务必额外用 `daylight-paper` 确认亮底表现。无需手写外部裁图或背景生成脚本。
+> **检视建议**：选景详见第 3.1 节；检验半透明与细节时配合 `--focus-sheet`，水墨/深色描边效果请额外覆盖 `daylight-paper` 亮底变体，无需手写外部裁图或背景脚本。

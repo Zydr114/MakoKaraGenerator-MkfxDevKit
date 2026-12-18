@@ -31,7 +31,7 @@ internal static class VerifyCommand
             new Dictionary<string, string> { ["h"] = "help", ["q"] = "quiet", ["o"] = "output" });
         if (parsed.HasFlag("help"))
         {
-            Console.WriteLine("""
+            Console.WriteLine($"""
                 用法：mkfx verify <效果包目录> [选项]
 
                 对效果包执行全链路准入验证：目录闭包 -> .mkfx 往返 -> Roslyn/资源编译 -> GPU/CPU 渲染与像素变化核验。
@@ -45,7 +45,7 @@ internal static class VerifyCommand
                   --focus-sheet             额外生成深底自动裁切放大特写拼图（*-focus-sheet.png，便于检视辉光/波纹/Ruby 细节）
                   --only-contact-sheet      只保留拼图（含 --focus-sheet），不写单帧 PNG
                   --no-images               不输出任何图片文件
-                  --workshop                额外运行官方工坊 720 帧（360 普通 + 360 透明）严苛验证
+                  --workshop                额外运行官方工坊 {ScriptSampleValidator.TotalFrames} 帧（{ScriptSampleValidator.FramesPerOutput} 普通 + {ScriptSampleValidator.FramesPerOutput} 透明）严苛验证
                   --all-exports             与 --workshop 联用，对包内全部导出执行工坊验证（默认仅验证主导出）
                   --allow-zero-diff         允许与基准逐像素相同（默认零变化判为失败）
                   --strict                  将编译器 Warning 视为失败
@@ -274,11 +274,11 @@ internal static class VerifyCommand
             });
         }
 
-        // 4. 可选：官方工坊 720 帧（360 normal + 360 transparent）严苛验证
+        // 4. 可选：官方工坊双输出（normal + transparent）严苛验证
         List<object> workshopReports = [];
         if (runWorkshop)
         {
-            output.Info($"[3/3 工坊 720 帧验证] backend={backend}");
+            output.Info($"[3/3 工坊 {ScriptSampleValidator.TotalFrames} 帧验证] backend={backend}");
             var targetExports = allExports
                 ? definition.Exports.ToArray()
                 : definition.Exports.Take(1).ToArray();
@@ -297,7 +297,7 @@ internal static class VerifyCommand
                         ?? targets.FirstOrDefault(t => t.Key == "line")
                         ?? targets.First();
 
-                    output.Info($"== 工坊验证 {export.Id} (target={sampleTarget.Key}, 720 frames)...");
+                    output.Info($"== 工坊验证 {export.Id} (target={sampleTarget.Key}, {ScriptSampleValidator.TotalFrames} frames)...");
                     var res = await ValidateWorkshopSampleAsync(
                         compiler,
                         videos,
@@ -368,7 +368,7 @@ internal static class VerifyCommand
             var baseSnapshot = ScriptSampleBuilder.Build(request, resources);
             var mediaPlan = ProjectMediaDependencyResolver.Resolve(
                 baseSnapshot.Effects,
-                baseSnapshot.LyricStyle,
+                baseSnapshot.StyleOverride,
                 baseSnapshot.Lyrics,
                 baseSnapshot.LyricPresentation,
                 baseSnapshot.PresetApplications,

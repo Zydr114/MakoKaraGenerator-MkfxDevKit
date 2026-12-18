@@ -121,7 +121,7 @@ internal static class PreviewCommand
 
         var snapshot = ProjectSnapshot.FromProject(project);
         var mediaPlan = ProjectMediaDependencyResolver.Resolve(
-            snapshot.Effects, snapshot.LyricStyle, snapshot.Lyrics,
+            snapshot.Effects, snapshot.StyleOverride, snapshot.Lyrics,
             snapshot.LyricPresentation, snapshot.PresetApplications);
         await using var media = mediaPlan.Dependencies.IsEmpty
             ? null
