@@ -1,0 +1,70 @@
+{
+  "graphVersion": 1,
+  "id": "ripple",
+  "inputs": [
+    {
+      "id": "original",
+      "source": "TargetColor",
+      "type": "color",
+      "availability": "required",
+      "backgroundRequirement": "none",
+      "space": "canvas",
+      "capture": {
+        "includeRuby": true,
+        "includeStroke": true,
+        "includeShadow": true,
+        "includeGlow": true,
+        "includeDescendantGroups": false,
+        "includeOwnedOverlay": false,
+        "region": "fillAndStroke"
+      }
+    },
+    {
+      "id": "spectrum",
+      "source": "AudioSpectrum",
+      "type": "scalar",
+      "availability": "required",
+      "backgroundRequirement": "none",
+      "space": "canvas"
+    },
+    {
+      "id": "history",
+      "source": "AudioSpectrogram",
+      "type": "scalar",
+      "availability": "required",
+      "backgroundRequirement": "none",
+      "space": "canvas"
+    }
+  ],
+  "parameters": [],
+  "nodes": [
+    {
+      "id": "ripple",
+      "op": "RuntimeShader",
+      "program": "shaders/ripple.program.json",
+      "children": {
+        "original": "input:original",
+        "spectrum": "input:spectrum",
+        "history": "input:history"
+      },
+      "uniforms": {},
+      "outputType": "color",
+      "bounds": {
+        "expandPx": 0,
+        "maxExpandPx": 0,
+        "maxSampleOffsetPx": 0
+      },
+      "edge": "transparent"
+    }
+  ],
+  "output": "node:ripple",
+  "anchorMode": "ColorOnly",
+  "bounds": {
+    "space": "canvas",
+    "source": "targetRegion",
+    "maxExpandPx": 0
+  },
+  "composite": {
+    "mode": "sourceOver"
+  }
+}

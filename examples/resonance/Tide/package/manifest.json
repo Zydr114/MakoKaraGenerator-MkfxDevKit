@@ -1,0 +1,113 @@
+{
+  "packageVersion": 3,
+  "packageId": "lab.resonance.tide",
+  "name": "潮汐",
+  "version": "1.0.0",
+  "sdkVersion": "2.7.0",
+  "shaderProfile": "skia-ganesh-3.119.4-v2",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "asset",
+      "sha256": "108a620ab276e581871e0cd8cc1794671481757cca5ad56e267d5405771fe45f"
+    },
+    {
+      "path": "src/Tide.cs",
+      "role": "csharp",
+      "sha256": "96404f85833bb5e1ea89df5d91301824769c31b3d825b5d0d4ab0f66bf345330"
+    },
+    {
+      "path": "graphs/ripple.graph.json",
+      "role": "graph",
+      "sha256": "05e03e57030d4950e7d623a3efbf2f00ce1ce1befd73ec777f2d5cb9fc580ee3"
+    },
+    {
+      "path": "shaders/ripple.program.json",
+      "role": "shaderProgram",
+      "sha256": "59e2f47947912f72b5cb13a4c28c10c173a6fd319675a190c2b54ace97d6d532"
+    },
+    {
+      "path": "shaders/ripple.sksl",
+      "role": "shader",
+      "sha256": "99c23ec0f1fcf2978c2de52d4ea673225f7b908809e38d35278bb45a5ec4ac55"
+    }
+  ],
+  "parameters": [],
+  "exports": [
+    {
+      "id": "tide",
+      "kind": "controller",
+      "name": "潮汐",
+      "entryType": "Tide",
+      "parameters": [],
+      "bindingKinds": [
+        "project",
+        "branch",
+        "lines",
+        "tokens",
+        "clips",
+        "node"
+      ],
+      "outputs": [
+        {
+          "id": "ink",
+          "kind": "StyleModulation",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        },
+        {
+          "id": "trace",
+          "kind": "ImageGraph",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        },
+        {
+          "id": "wave",
+          "kind": "VisualTransform",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        }
+      ]
+    },
+    {
+      "id": "ripple",
+      "kind": "graph",
+      "name": "潮汐色散",
+      "graph": "graphs/ripple.graph.json",
+      "parameters": [],
+      "bindingKinds": [
+        "project",
+        "branch",
+        "lines",
+        "tokens",
+        "clips",
+        "node"
+      ],
+      "outputs": [
+        {
+          "id": "line-color",
+          "kind": "ImageGraph",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        }
+      ]
+    }
+  ],
+  "requires": [
+    "audio.spectrum",
+    "audio.rhythm",
+    "audio.gpuTexture",
+    "graph.surface.float",
+    "image.graph",
+    "token.affine",
+    "style.fill"
+  ],
+  "emitters": [],
+  "lineExit": {
+    "durationUs": 0
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "programVersion": 1,
+  "source": "shaders/ripple.sksl",
+  "profile": "skia-raster-3.119.4-v1",
+  "uniforms": [],
+  "children": [
+    {
+      "name": "original",
+      "type": "color"
+    },
+    {
+      "name": "spectrum",
+      "type": "scalar"
+    },
+    {
+      "name": "history",
+      "type": "scalar"
+    }
+  ]
+}

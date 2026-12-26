@@ -1,0 +1,12 @@
+uniform shader original;
+uniform shader spectrum;
+uniform shader history;
+
+half4 main(float2 p) {
+    half4 c = original.eval(p);
+    half low = saturate(spectrum.eval(float2(4.5, 0.5)).r);
+    float age = mod(floor(p.y * 0.18), 24.0);
+    half echo = saturate(history.eval(float2(4.5, age + 0.5)).r);
+    half3 tint = mix(half3(0.26, 0.82, 1.0), half3(1.0, 0.44, 0.19), echo);
+    return half4(mix(c.rgb, c.a * tint, 0.36 * low) * (1.0 + 0.4 * echo), c.a);
+}
