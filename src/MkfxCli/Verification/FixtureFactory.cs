@@ -3,6 +3,7 @@ using System.Text;
 using MakoKaraGenerator.Core.Effects;
 using MakoKaraGenerator.Core.Lyrics;
 using MakoKaraGenerator.Core.Projects;
+using MakoKaraGenerator.Core.Media;
 using MakoKaraGenerator.Core.Time;
 using MakoKaraGenerator.Media;
 using MakoKaraGenerator.MkfxCli.Runtime;
@@ -177,7 +178,8 @@ internal static class FixtureFactory
         bool graphPixelChecks = true,
         CancellationToken cancellationToken = default)
     {
-        var snapshot = ProjectSnapshot.FromProject(project);
+        using var spectrum = CreateSyntheticSpectrum(project);
+        var snapshot = ProjectSnapshot.FromProject(project) with { AudioSpectrum = spectrum };
         var mediaPlan = ProjectMediaDependencyResolver.Resolve(
             snapshot.Effects, snapshot.StyleOverride, snapshot.Lyrics,
             snapshot.LyricPresentation, snapshot.PresetApplications);
@@ -260,6 +262,36 @@ internal static class FixtureFactory
         var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
         System.Runtime.InteropServices.Marshal.Copy(pixels, 0, bitmap.GetPixels(), pixels.Length);
         return bitmap;
+    }
+
+    // 合成基准与旧标量共享 120 BPM、20 ms 网格，预览和验证消费同一种只读轨。
+    // 固定三个频点与带符号 PCM 统计用于检验采样、相位和时间跳转，无外部文件依赖。
+    internal static AudioSpectrumTrack? CreateSyntheticSpectrum(Project project)
+    {
+        if (project.AudioPath != "synthetic-audio.wav" || project.AudioAnalysis?.Data is not { } data
+            || !project.Effects.Packages.Any(package => package.Requires.Any(IsAudio)
+                || package.OptionalRequires.Any(optional => IsAudio(optional.Capability)))) return null;
+        var stream = new MemoryStream();
+        try
+        {
+            using var writer = new AudioSpectrumTrackWriter(stream, data.SourceHash);
+            var row = new float[AudioSpectrumTrack.RowValues];
+            for (int hop = 0; hop < data.Points.Length; hop++)
+            {
+                float pulse = (float)data.Points[hop].Pulse;
+                row[4] = (float)data.Points[hop].BassLevel;
+                row[32] = pulse * .2f;
+                row[128] = pulse * pulse * .15f;
+                row[^2] = row[4] + row[32] + row[128];
+                row[^3] = MathF.Sqrt((row[4] * row[4] + row[32] * row[32] + row[128] * row[128]) / 2);
+                row[^1] = row[4] * MathF.Cos((float)(Math.Tau * (hop % 8) * 15 / 8));
+                writer.Append(row);
+            }
+            return AudioSpectrumTrack.Open(stream, data.SourceHash, writer.Complete(data.PcmHash, data.SampleCount));
+        }
+        catch { stream.Dispose(); throw; }
+
+        static bool IsAudio(string capability) => capability is "audio.spectrum" or "audio.rhythm" or "audio.gpuTexture";
     }
 
     internal static ProjectAudioAnalysis CreateSyntheticAudioAnalysis(long durationUs)

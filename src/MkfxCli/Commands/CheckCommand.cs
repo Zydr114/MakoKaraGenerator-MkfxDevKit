@@ -208,7 +208,7 @@ internal static class CheckCommand
             (string kind, string[] targets)? expected = cap switch
             {
                 "geometry.deformer" => ("VisualTransform", ["tokenFamily", "baseToken", "cluster", "textMark"]),
-                "visuals.dynamicPath" or "visuals.mesh2d" or "visuals.ribbon" or "visuals.polyline" or "visuals.instances" or "visuals.layers.extended"
+                "particles.sources.v2" or "particles.attachment" or "visuals.dynamicPath" or "visuals.mesh2d" or "visuals.ribbon" or "visuals.polyline" or "visuals.instances" or "visuals.layers.extended"
                     => ("Overlay", ["canvas"]),
                 "material.layer.transient" => ("StyleModulation", ["tokenFamily", "baseToken", "textMark"]),
                 "cluster.affine" or "cluster.warp" => ("VisualTransform", ["cluster"]),

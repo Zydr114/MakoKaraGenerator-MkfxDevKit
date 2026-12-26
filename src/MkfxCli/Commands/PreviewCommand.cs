@@ -119,7 +119,8 @@ internal static class PreviewCommand
         var compiler = new ScriptCompiler(refsDir, cacheDir);
         using var videos = new FfmpegVideoFrameProvider();
 
-        var snapshot = ProjectSnapshot.FromProject(project);
+        using var spectrum = FixtureFactory.CreateSyntheticSpectrum(project);
+        var snapshot = ProjectSnapshot.FromProject(project) with { AudioSpectrum = spectrum };
         var mediaPlan = ProjectMediaDependencyResolver.Resolve(
             snapshot.Effects, snapshot.StyleOverride, snapshot.Lyrics,
             snapshot.LyricPresentation, snapshot.PresetApplications);
