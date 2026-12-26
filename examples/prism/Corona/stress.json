@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "fixture": {
+    "preset": "zh-workshop",
+    "background": "prism-studio",
+    "font": "embedded",
+    "audioAnalysis": "none",
+    "ruby": false,
+    "customLines": [
+      {
+        "text": "口田一川回星",
+        "startMs": 2000,
+        "endMs": 5000
+      },
+      {
+        "text": "无边山海",
+        "startMs": 5000,
+        "endMs": 7000
+      }
+    ]
+  },
+  "variants": [
+    {
+      "name": "extreme",
+      "exportId": "corona",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {
+        "edgeWidth": 8,
+        "polish": 2,
+        "speed": 3,
+        "halo": 1.4
+      },
+      "timesMs": [
+        2250,
+        2740,
+        3240,
+        3700,
+        4260,
+        5230
+      ],
+      "preview": {
+        "startMs": 2000,
+        "durationMs": 6000,
+        "coverMs": 3230,
+        "background": "prism-studio"
+      },
+      "background": "dark-stage"
+    },
+    {
+      "name": "static",
+      "exportId": "corona",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {
+        "edgeWidth": 1,
+        "speed": 0,
+        "polish": 0,
+        "halo": 0,
+        "warmth": 0
+      },
+      "timesMs": [
+        2250,
+        2740,
+        3240,
+        3700,
+        4260,
+        5230
+      ],
+      "preview": {
+        "startMs": 2000,
+        "durationMs": 6000,
+        "coverMs": 3230,
+        "background": "prism-studio"
+      },
+      "background": "daylight-paper"
+    }
+  ]
+}
