@@ -176,7 +176,7 @@ PY
 | --- | --- |
 | `packageVersion` | `3` |
 | `packageId`、`name`、`version` | 包 ID、显示名、包自身版本 |
-| `sdkVersion` | 规范三段版本号。按使用的功能选择 `2.0.0`、`2.1.0`、`2.2.0`、`2.3.0`、`2.4.0`、`2.5.0`、`2.6.0` 或 `2.7.0` |
+| `sdkVersion` | 规范三段版本号。按使用的功能选择 `2.0.0`、`2.1.0`、`2.2.0`、`2.3.0`、`2.4.0`、`2.5.0`、`2.6.0`、`2.7.0` 或 `2.8.0` |
 | `shaderProfile` | `skia-ganesh-3.119.4-v2` |
 | `files` | 文件条目：`path`、`role`、`sha256`；摘要为 64 位小写十六进制 |
 | `parameters` | 全包参数定义 |
@@ -226,6 +226,7 @@ PY
 | --- | --- |
 | [SDK 2.6 新增](sdk-v2-p5-manual.md) | `graph.nodes.v2`、`graph.surface.float`、`material.glyphSdf`、`material.layer.transient` |
 | [SDK 2.7 新增](sdk-v2-p6-manual.md) | `audio.gpuTexture`、`audio.rhythm`、`audio.spectrum`、`particles.attachment`、`particles.sources.v2` |
+| [SDK 2.8 新增](sdk-v2-p7-manual.md) | `geometry.history`、`transform.25d`、`visuals.afterimages`、`visuals.textSurface` |
 | [SDK 2.5 新增](sdk-v2-p4-manual.md) | `geometry.deformer`、`visuals.dynamicPath`、`visuals.instances`、`visuals.layers.extended`、`visuals.mesh2d`、`visuals.polyline`、`visuals.ribbon` |
 | [SDK 2.4 新增](sdk-v2-p3-manual.md) | `graph.params.dynamic`、`graph.space.local`、`material.localUV`、`shader.stdlib.v1` |
 | [SDK 2.3 新增](sdk-v2-p2-manual.md) | `geometry.outline`、`sweep.ink` |

@@ -144,6 +144,12 @@ output.SetWarp(target, warp);
 
 `MapPoint` / `MapVectorAt` 读取完整结果。`MapRectangle(rectangle, budget = null)` 返回经网格分段后的边界顶点；`ProjectRectangle(rectangle, budget = null, cancellationToken = default)` 返回源顶点、目标顶点和三角索引组成的 `TextGeometryProjectionMesh`。结果的 `VertexCount` / `TriangleCount` 可用于自行绘制映射后的内容。`MaximumScale()` 查询映射中的最大缩放估计。
 
+### 8.5 平面投影、倒影与历史轨迹
+
+声明 `transform.25d`，在 Evaluate 对真实装载调用 `AppendTransform3D`、对组调用 `SetCamera`。相机域内按代表深度稳定排序，处于同一深度的平面保留原顺序。用最终几何的朝向与裁剪状态决定是否绘制装饰。
+
+声明 `visuals.textSurface` 和 Overlay 输出。在 EvaluateVisuals 通过 `frame.TextSurfaces.Get(target)` 读取当前着色表面，使用 `DrawTextSurface` 生成倒影。另声明 `geometry.history` 和 `visuals.afterimages` 后，可在 Declare 调用 `DeclareHistory(5, 36_000)`，再用 `DrawAfterimages` 将当前表面投到过去的几何。显式切镜用 `DeclareCut(timeUs)`，边界时刻属于新镜头。详见[回澜手测](sdk-v2-p7-manual.md)。
+
 ## 9. 填充、描边、阴影、辉光与扫字
 
 ### 9.1 两态写入
