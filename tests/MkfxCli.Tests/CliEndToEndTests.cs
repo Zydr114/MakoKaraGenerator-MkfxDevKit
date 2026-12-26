@@ -439,21 +439,28 @@ public sealed class CliEndToEndTests : IDisposable
         Assert.True(variant.GetProperty("transparentChangedPixels").GetInt64() > 0);
     }
 
-    [Fact]
-    public async Task CheckRequiresGraphOrMaterialOutputForDynamicSlots()
+    [Theory]
+    [InlineData("2.4.0", "graph.params.dynamic")]
+    [InlineData("2.5.0", "visuals.dynamicPath")]
+    [InlineData("2.5.0", "visuals.mesh2d")]
+    [InlineData("2.5.0", "visuals.polyline")]
+    [InlineData("2.5.0", "visuals.ribbon")]
+    [InlineData("2.5.0", "visuals.instances")]
+    [InlineData("2.5.0", "visuals.layers.extended")]
+    public async Task CheckRejectsMissingEffectOutput(string version, string capability)
     {
         string target = Path.Combine(_tempRoot, "Dynamic");
         Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller", "--flat")).ExitCode);
         string path = Path.Combine(target, "manifest.json");
         var manifest = JsonNode.Parse(await File.ReadAllTextAsync(path))!.AsObject();
-        manifest["sdkVersion"] = "2.4.0";
-        manifest["requires"] = new JsonArray("token.affine", "graph.params.dynamic");
+        manifest["sdkVersion"] = version;
+        manifest["requires"] = new JsonArray("token.affine", capability);
         var outputs = manifest["exports"]![0]!["outputs"]!.AsArray();
         outputs.RemoveAt(1);
         await File.WriteAllTextAsync(path, manifest.ToJsonString());
         var missing = await RunCliAsync("check", target, "--json");
         Assert.Equal(1, missing.ExitCode);
-        Assert.Contains("graph.params.dynamic", missing.Stdout);
+        Assert.Contains(capability, missing.Stdout);
     }
 
     [Fact]

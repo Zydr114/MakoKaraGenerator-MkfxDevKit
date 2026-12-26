@@ -114,7 +114,7 @@ output.MultiplyOpacity(target, 0.8);
 
 ### 8.3 Warp
 
-`SetWarp(TextTarget target, GridWarp? value)` 设置目标的局部网格；`null` 表示关闭该目标的网格。不写该属性时沿用已有结果。同一层先网格、后仿射。
+`SetWarp(TextTarget target, GridWarp? value)` 设置目标的局部网格；`null` 表示关闭该目标的网格。不写该属性时沿用已有结果。同一层先网格、再执行按序追加的 [SDK 2.5 变形链](sdk-v2-p4-manual.md)、最后应用仿射。
 
 ```csharp
 var warp = new GridWarp(
