@@ -237,6 +237,8 @@ new GeometrySamplingPolicy(
 
 ## 14. 晚期绘制
 
+SDK 2.5 在旧批次之外增加动态路径、网格、实例、折线和丝带。参阅 [8 个插入点与 DrawProbe](sdk-v2-p4-manual.md)。
+
 ### 14.1 入口与帧
 
 `IPureVisualEffect<TPrepared>` 的 `EvaluateVisuals` 使用文字阶段之后的最终几何和本实例粒子。

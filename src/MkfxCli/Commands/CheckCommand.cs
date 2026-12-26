@@ -210,6 +210,7 @@ internal static class CheckCommand
                 "geometry.deformer" => ("VisualTransform", ["tokenFamily", "baseToken", "cluster", "textMark"]),
                 "visuals.dynamicPath" or "visuals.mesh2d" or "visuals.ribbon" or "visuals.polyline" or "visuals.instances" or "visuals.layers.extended"
                     => ("Overlay", ["canvas"]),
+                "material.layer.transient" => ("StyleModulation", ["tokenFamily", "baseToken", "textMark"]),
                 "cluster.affine" or "cluster.warp" => ("VisualTransform", ["cluster"]),
                 "line.affine" => ("VisualTransform", ["line"]),
                 "group.affine" => ("VisualTransform", ["group"]),

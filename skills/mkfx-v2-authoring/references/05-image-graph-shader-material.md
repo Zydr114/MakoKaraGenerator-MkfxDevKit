@@ -96,6 +96,8 @@ half4 main(float2 p) {
 
 ### 16.2 图字段与节点
 
+[SDK 2.6 的 20 个内置图节点](sdk-v2-p5-manual.md)给出参数、输入类型、最大偏移和分辨率限制。材质导出也可用于实例私有的临时层，按两态分别混色。
+
 把上一节图用于独立的整行图效果时，可在 `exports` 加入以下对象，并在包级 `requires` 加入 `image.graph`：
 
 ```json
@@ -121,7 +123,7 @@ half4 main(float2 p) {
 
 | 节点 `op` | 专用字段 |
 | --- | --- |
-| `RuntimeShader` | `program`、`children`、`uniforms`、`outputType`（`color` / `coverage`） |
+| `RuntimeShader` | `program`、`children`、`uniforms`、`outputType`（`color` / `coverage`）。2.6 还支持 `format`、`resolutionScale` 与 `distance`、`scalar`、`vector2`、`normal` 输出 |
 | `Blur` | `input`、`sigmaPx`（非负数值或 `parameter:<numberId>`） |
 | `Mask` | `color`、`coverage` |
 | `Transform` | `input`、`matrix: [a,b,c,d,tx,ty]`、`outputBounds: [left,top,right,bottom]` |
@@ -178,6 +180,8 @@ half4 main(float2 p) {
 
 ### 16.4 程序、uniform 与 child
 
+[SDK 2.4 的模块、自动输入与类型化槽](sdk-v2-p3-manual.md)按实际目标绑定，自动输入无需手写 uniform。[SDK 2.6 字形距离场](sdk-v2-p5-manual.md)以唯一的 GlyphCoverage 为源。
+
 程序 JSON 有 `programVersion: 1`、`source`、`profile`、`uniforms`、`children` 五个根字段。uniform 名和 child 名共用唯一名字集合，使用 ASCII 标识符。每个 uniform 写 `name`、`type`，定长数组另写正整数 `arrayLength`。
 
 | uniform 类型 | 图中可用绑定 |
@@ -190,7 +194,7 @@ half4 main(float2 p) {
 | `matrix3x3` | 按行排列的九数数组 |
 | 定长数组 | 完整的字面量值；向量和矩阵数组按标量展开，颜色数组使用颜色对象 |
 
-程序和 SkSL 按名称、类型、数组形状及长度对应。颜色写作 `layout(color) uniform float4 name;` 或相应 `half4`。child 在程序中声明 `{"name":"image","type":"color"}` 或 `coverage`，在图节点的 `children` 中绑定对应表面引用，SkSL 使用 `uniform shader image;` 读取。
+程序和 SkSL 按名称、类型、数组形状及长度对应。颜色写作 `layout(color) uniform float4 name;` 或相应 `half4`。child 在程序中声明 `{"name":"image","type":"color"}` 或 `coverage`，2.6 起可声明匹配的原始数据类型。在图节点的 `children` 中绑定对应表面引用，SkSL 使用 `uniform shader image;` 读取。
 
 ### 16.5 合成、旁路与 fallback
 

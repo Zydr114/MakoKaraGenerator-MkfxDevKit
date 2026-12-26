@@ -447,6 +447,7 @@ public sealed class CliEndToEndTests : IDisposable
     [InlineData("2.5.0", "visuals.ribbon")]
     [InlineData("2.5.0", "visuals.instances")]
     [InlineData("2.5.0", "visuals.layers.extended")]
+    [InlineData("2.6.0", "material.layer.transient")]
     public async Task CheckRejectsMissingEffectOutput(string version, string capability)
     {
         string target = Path.Combine(_tempRoot, "Dynamic");

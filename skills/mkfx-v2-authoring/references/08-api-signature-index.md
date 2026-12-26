@@ -21,6 +21,7 @@
 - **20.14 SDK 2.3 新类型**：`Contour`、`FrameShapes`、`GlyphOutline`、`GlyphOutlineStatus`、`InkSpan`、`Path2`、`Path2Builder`、`PathFillRule`、`PathSample`、`PathSegment`、`SweepField`、`SweepIndex`、`SweepSegment`
 - **20.15 SDK 2.4 新类型**：`ColorSlot`、`Float2Slot`、`Float3Slot`、`Float4Slot`、`FloatSlot`、`GraphResource`、`MaterialResource`、`ShaderBindingHandle`、`ShaderResource`、`ShaderSlot`、`TextureSlot`
 - **20.16 SDK 2.5 新类型**：`TextGeometryMapping.Deformer`、`CurlField`、`Deform`、`Mesh`、`Mesh2D`、`PathDeformationMode`、`Slice`、`TextWrite.Deform`、`Vertex2`、`VisualLayer`
+- **20.17 SDK 2.6 新类型**：`BlendMode`、`MaterialLayerHandle`、`MaterialPart`、`TextWrite.MaterialLayer`
 
 ---
 
@@ -54,6 +55,10 @@ sealed class BaseTokenTransform
 
 ```text
 static class CapabilityNames
+  field const string GraphNodesV2 = "graph.nodes.v2"
+  field const string GraphSurfaceFloat = "graph.surface.float"
+  field const string MaterialGlyphSdf = "material.glyphSdf"
+  field const string MaterialLayerTransient = "material.layer.transient"
   field const string GeometryDeformer = "geometry.deformer"
   field const string VisualsDynamicPath = "visuals.dynamicPath"
   field const string VisualsInstances = "visuals.instances"
@@ -214,6 +219,11 @@ struct TextFrame
 
 ```text
 sealed class TextOutput
+  method MaterialLayerHandle AddMaterialLayer(TextTarget target, TextState state, MaterialPart part, MaterialValue material, BlendMode blendMode = 0, double opacity = 1)
+  method MaterialLayerHandle AddMaterialLayer(TextTarget target, TextState state, MaterialPart part, MaterialResource material, BlendMode blendMode = 0, double opacity = 1)
+  method void SetLayerBlendMode(MaterialLayerHandle layer, BlendMode blendMode)
+  method void SetLayerOpacity(MaterialLayerHandle layer, double opacity)
+  method void SetLayerUniform(MaterialLayerHandle layer, string nodeId, string name, UniformValue value)
   method void AppendDeformer(TextTarget target, TextGeometryMapping.Deformer value)
   method ShaderBindingHandle AppendGraph(TextTarget target, GraphResource graph, double weight = 1)
   method ShaderBindingHandle BindMaterial(TextTarget target, MaterialSlot slot, MaterialResource material)
@@ -3756,6 +3766,56 @@ enum VisualLayer
   value BehindText = 2
   value BetweenStrokeAndFill = 3
   value Foreground = 7
+```
+
+### 20.17 SDK 2.6 新类型
+
+#### BlendMode
+
+```text
+enum BlendMode
+  value Add = 1
+  value Multiply = 3
+  value Normal = 0
+  value Overlay = 4
+  value Screen = 2
+  value SoftLight = 5
+```
+
+#### MaterialLayerHandle
+
+```text
+sealed class MaterialLayerHandle
+  method void Set(ColorSlot slot, ColorRgba value)
+  method void Set(Float2Slot slot, Vector2 value)
+  method void Set(Float2Slot slot, double x, double y)
+  method void Set(Float3Slot slot, double x, double y, double z)
+  method void Set(Float4Slot slot, double x, double y, double z, double w)
+  method void Set(FloatSlot slot, double value)
+  method void Set(TextureSlot slot, ImageHandle image)
+```
+
+#### MaterialPart
+
+```text
+enum MaterialPart
+  value Fill = 0
+  value Stroke = 1
+  value Stroke2 = 2
+  value Stroke3 = 3
+  value Stroke4 = 4
+```
+
+#### TextWrite.MaterialLayer
+
+```text
+sealed class TextWrite.MaterialLayer
+  property MaterialValue Material { get; }
+  property BlendMode BlendMode { get; }
+  property MaterialPart Part { get; }
+  property TextState State { get; }
+  property double Opacity { get; }
+  property int Id { get; }
 ```
 
 ## 21. 示例与源码索引
