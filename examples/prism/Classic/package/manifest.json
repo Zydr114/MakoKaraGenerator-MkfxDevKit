@@ -1,0 +1,114 @@
+{
+  "packageVersion": 3,
+  "packageId": "lab.prism.classic",
+  "name": "对照 · 逐字浮光",
+  "version": "1.0.0",
+  "sdkVersion": "2.0.0",
+  "shaderProfile": "skia-ganesh-3.119.4-v2",
+  "files": [
+    {
+      "path": "src/Classic.cs",
+      "role": "csharp",
+      "sha256": "e4cf6226c5f1313b3c66048ae4463219ae408d73d72f701f88fbff23b224f3ea"
+    },
+    {
+      "path": "README.md",
+      "role": "asset",
+      "sha256": "d28ddeb82d8193b74d40363292dc5e72cf8b6084139e11821292d184261f1261"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "peakScale",
+      "type": "number",
+      "label": "峰值缩放",
+      "default": 1.24,
+      "min": 1.0,
+      "max": 2.2
+    },
+    {
+      "id": "liftPx",
+      "type": "number",
+      "label": "上浮像素",
+      "default": 10.0,
+      "min": -60.0,
+      "max": 80.0,
+      "unit": "px"
+    },
+    {
+      "id": "glowBlurPx",
+      "type": "number",
+      "label": "辉光半径",
+      "default": 14.0,
+      "min": 0.0,
+      "max": 48.0,
+      "unit": "px"
+    },
+    {
+      "id": "glowOpacity",
+      "type": "number",
+      "label": "辉光不透明度",
+      "default": 0.85,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "glowColor",
+      "type": "color",
+      "label": "辉光颜色",
+      "default": {
+        "r": 1.0,
+        "g": 0.52,
+        "b": 0.78,
+        "a": 1.0
+      }
+    }
+  ],
+  "exports": [
+    {
+      "id": "classic",
+      "kind": "controller",
+      "name": "对照 · 逐字浮光",
+      "entryType": "Classic",
+      "parameters": [
+        "peakScale",
+        "liftPx",
+        "glowBlurPx",
+        "glowOpacity",
+        "glowColor"
+      ],
+      "bindingKinds": [
+        "project",
+        "branch",
+        "lines",
+        "tokens",
+        "clips",
+        "node"
+      ],
+      "outputs": [
+        {
+          "id": "transform",
+          "kind": "VisualTransform",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        },
+        {
+          "id": "glow",
+          "kind": "StyleModulation",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        }
+      ]
+    }
+  ],
+  "requires": [
+    "token.affine",
+    "style.glow"
+  ],
+  "lineExit": {
+    "durationUs": 0
+  },
+  "emitters": []
+}
