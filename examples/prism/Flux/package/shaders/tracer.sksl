@@ -1,0 +1,37 @@
+uniform shader original;
+uniform float2 topHit;
+uniform float2 bottomHit;
+uniform float4 strike;
+
+// Four-point diffraction plus a curved, thinning filament pointing back along the sweep.
+float3 star(float2 q, float clock, float tail, float side, float3 tint) {
+    float2 v = abs(q);
+    float d = length(v);
+    float rays = max(exp(-v.x*.98 - v.y*.083), exp(-v.y*1.2 - v.x*.056));
+    float white = exp(-d*d*.07) + 1.65*rays;
+    float glow = exp(-d*.095);
+    float u = clamp(-q.x/tail,0.,1.);
+    float fall = (1.-u)*(1.-u)*smoothstep(-1.,2.,-q.x);
+    float h = q.y - side*16.*u*sin(u*4.8 + clock*4.);
+    float trail = fall*(exp(-abs(h)*.63) + .12*exp(-abs(h)*.12));
+    float sparks = 0.;
+    for (int i=0; i<7; i++) {
+        float fi = float(i);
+        float life = fract(clock*1.36 + fi*.618);
+        float y = sin(12.37*fi + 1.)*38.*life - 12.*life*life;
+        float2 r = q - float2(-tail*life*.8, y);
+        sparks += (1.-life)*exp(-dot(r,r)*.27);
+    }
+    return (tint*(.62*glow+1.8*trail+2.*sparks)+float3(1.,.94,.82)*white)
+        * (1.-smoothstep(48.,70.,d));
+}
+half4 main(float2 p) {
+    float4 base = original.eval(p);
+    float2 mirror = float2(strike.z,1.);
+    float3 light = star((p-topHit)*mirror,mako.time,strike.y,1.,float3(.04,.88,1.));
+    if (strike.w > .5) light += star((p-bottomHit)*mirror,mako.time+.41,strike.y,-1.,float3(.78,.12,1.));
+    float d = abs(mako.sweepDistance);
+    light = (light + float3(.12,.82,1.)*base.a*exp(-d*.18)) * strike.x;
+    float a = clamp(max(max(light.r,light.g),light.b),0.,1.);
+    return half4(base.rgb + light, clamp(base.a + a*(1.-base.a),0.,1.));
+}

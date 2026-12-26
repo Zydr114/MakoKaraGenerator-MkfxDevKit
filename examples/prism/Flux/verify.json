@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "fixture": {
+    "preset": "zh-workshop",
+    "background": "prism-studio",
+    "font": "embedded",
+    "audioAnalysis": "none",
+    "ruby": false,
+    "customLines": [
+      {
+        "text": "星光落入深海",
+        "startMs": 2000,
+        "endMs": 5000
+      },
+      {
+        "text": "听见潮汐回响",
+        "startMs": 5000,
+        "endMs": 8000
+      }
+    ]
+  },
+  "variants": [
+    {
+      "name": "default",
+      "exportId": "flux",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {},
+      "timesMs": [
+        2260,
+        3230,
+        4240,
+        5720
+      ],
+      "preview": {
+        "startMs": 2000,
+        "durationMs": 6000,
+        "coverMs": 3230,
+        "background": "prism-studio"
+      }
+    },
+    {
+      "name": "ruby",
+      "exportId": "flux",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {},
+      "timesMs": [
+        2200,
+        3380,
+        4850
+      ],
+      "preview": {
+        "startMs": 2000,
+        "durationMs": 6000,
+        "coverMs": 3230,
+        "background": "prism-studio"
+      },
+      "preset": "ja-ruby",
+      "ruby": true,
+      "background": "aurora-stage"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "graphVersion": 1,
+  "id": "tracer",
+  "inputs": [
+    {
+      "id": "original",
+      "source": "TargetColor",
+      "type": "color",
+      "availability": "required",
+      "backgroundRequirement": "none",
+      "space": "token",
+      "capture": {
+        "includeRuby": true,
+        "includeStroke": true,
+        "includeShadow": true,
+        "includeGlow": true,
+        "includeDescendantGroups": false,
+        "includeOwnedOverlay": false,
+        "region": "fillAndStroke"
+      }
+    }
+  ],
+  "parameters": [],
+  "nodes": [
+    {
+      "id": "burst",
+      "op": "RuntimeShader",
+      "program": "shaders/tracer.program.json",
+      "children": {
+        "original": "input:original"
+      },
+      "uniforms": {
+        "topHit": [
+          0,
+          0
+        ],
+        "bottomHit": [
+          0,
+          0
+        ],
+        "strike": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "outputType": "color",
+      "bounds": {
+        "expandPx": 74,
+        "maxExpandPx": 74,
+        "maxSampleOffsetPx": 0
+      },
+      "edge": "transparent"
+    }
+  ],
+  "output": "node:burst",
+  "anchorMode": "ColorOnly",
+  "bounds": {
+    "space": "token",
+    "source": "targetRegion",
+    "maxExpandPx": 74
+  },
+  "composite": {
+    "mode": "sourceOver"
+  }
+}

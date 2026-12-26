@@ -1,0 +1,162 @@
+{
+  "packageVersion": 3,
+  "packageId": "lab.prism.flux",
+  "name": "星轨拾光",
+  "version": "1.0.0",
+  "sdkVersion": "2.6.0",
+  "shaderProfile": "skia-ganesh-3.119.4-v2",
+  "files": [
+    {
+      "path": "src/Flux.cs",
+      "role": "csharp",
+      "sha256": "cea70007d43b43133b75aaf2ef3114dc35607984b84b2984ddb9f84580eee01b"
+    },
+    {
+      "path": "graphs/tracer.graph.json",
+      "role": "graph",
+      "sha256": "9c46d61d24db0676793ad9682bca0b9aa2ddb4f1286ef3370e8dce72231cb664"
+    },
+    {
+      "path": "shaders/tracer.program.json",
+      "role": "shaderProgram",
+      "sha256": "1baf9a373f41675d76096a5a2390a7f17be0338c6412c333e4476b8ef5a63bd9"
+    },
+    {
+      "path": "shaders/tracer.sksl",
+      "role": "shader",
+      "sha256": "9fe5a35b2f54061eebadff2ae1bd3ea0556c56e042802088fbe7403b83bcb8b4"
+    },
+    {
+      "path": "README.md",
+      "role": "asset",
+      "sha256": "a883f080a7d24ad0c3416f134de2d889cca7ed20dc3cb5d0df95c25be6dc5572"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "amplitude",
+      "type": "number",
+      "label": "笔画波幅（像素）",
+      "default": 8,
+      "min": 0,
+      "max": 16
+    },
+    {
+      "id": "shear",
+      "type": "number",
+      "label": "回弹倾斜",
+      "default": 0.15,
+      "min": 0,
+      "max": 0.28
+    },
+    {
+      "id": "radiance",
+      "type": "number",
+      "label": "星芒亮度",
+      "default": 1,
+      "min": 0,
+      "max": 1.6
+    },
+    {
+      "id": "tail",
+      "type": "number",
+      "label": "彗尾长度（像素）",
+      "default": 52,
+      "min": 4,
+      "max": 68
+    },
+    {
+      "id": "dye",
+      "type": "number",
+      "label": "双色染墨",
+      "default": 0.92,
+      "min": 0,
+      "max": 1
+    }
+  ],
+  "exports": [
+    {
+      "id": "flux",
+      "kind": "controller",
+      "name": "星轨拾光",
+      "entryType": "Flux",
+      "parameters": [
+        "amplitude",
+        "shear",
+        "radiance",
+        "tail",
+        "dye"
+      ],
+      "bindingKinds": [
+        "project",
+        "branch",
+        "lines",
+        "tokens",
+        "clips",
+        "node"
+      ],
+      "outputs": [
+        {
+          "id": "wave",
+          "kind": "VisualTransform",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        },
+        {
+          "id": "color",
+          "kind": "StyleModulation",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        },
+        {
+          "id": "tracer",
+          "kind": "ImageGraph",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        }
+      ]
+    },
+    {
+      "id": "tracer",
+      "kind": "graph",
+      "name": "笔画光场（由控制器驱动）",
+      "graph": "graphs/tracer.graph.json",
+      "parameters": [],
+      "bindingKinds": [
+        "project",
+        "branch",
+        "lines",
+        "tokens",
+        "clips",
+        "node"
+      ],
+      "outputs": [
+        {
+          "id": "tracer",
+          "kind": "ImageGraph",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        }
+      ]
+    }
+  ],
+  "requires": [
+    "image.graph",
+    "image.graph.weight",
+    "graph.params.dynamic",
+    "geometry.outline",
+    "sweep.ink",
+    "geometry.deformer",
+    "material.layer.transient",
+    "shader.stdlib.v1",
+    "graph.space.local"
+  ],
+  "lineExit": {
+    "durationUs": 0
+  },
+  "emitters": []
+}
