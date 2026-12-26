@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30
+  },
+  "fixture": {
+    "preset": "zh-workshop",
+    "background": "daylight-paper",
+    "font": "embedded",
+    "audioAnalysis": "none",
+    "ruby": false,
+    "customLines": [
+      {
+        "text": "夜风拨动星弦",
+        "startMs": 2000,
+        "endMs": 5600
+      },
+      {
+        "text": "银河落在指尖",
+        "startMs": 6600,
+        "endMs": 10200
+      }
+    ],
+    "fontSizePx": 150
+  },
+  "variants": [
+    {
+      "name": "default",
+      "exportId": "fan",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {},
+      "timesMs": [
+        2100,
+        2230,
+        2370,
+        2540,
+        3490,
+        4720
+      ],
+      "preview": {
+        "startMs": 1900,
+        "durationMs": 4500,
+        "coverMs": 2420,
+        "background": "daylight-paper"
+      }
+    },
+    {
+      "name": "ruby",
+      "exportId": "fan",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {
+        "openMs": 1050,
+        "arch": 1
+      },
+      "timesMs": [
+        2120,
+        2380,
+        2620,
+        3250,
+        3900,
+        4820
+      ],
+      "preview": {
+        "startMs": 1900,
+        "durationMs": 4500,
+        "coverMs": 2420,
+        "background": "daylight-paper"
+      },
+      "background": "daylight-paper",
+      "preset": "ja-ruby",
+      "ruby": true
+    }
+  ]
+}

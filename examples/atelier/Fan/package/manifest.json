@@ -1,0 +1,125 @@
+{
+  "packageVersion": 3,
+  "packageId": "lab.atelier.fan",
+  "name": "朱砂折扇",
+  "version": "1.0.0",
+  "sdkVersion": "2.8.0",
+  "shaderProfile": "skia-ganesh-3.119.4-v2",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "asset",
+      "sha256": "b53ab2e79069c9b57a08eabee4d2dd275de7707ca9075cb85bf7b52ab9a2fcbc"
+    },
+    {
+      "path": "src/Fan.cs",
+      "role": "csharp",
+      "sha256": "a9a7aef89d07daad5e4b53808fa139b6d4e0fbc5f1d67b820d683c2e6e6fe65c"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "openMs",
+      "type": "number",
+      "label": "开扇时长 (ms)",
+      "default": 680,
+      "min": 200,
+      "max": 1450
+    },
+    {
+      "id": "arch",
+      "type": "number",
+      "label": "弧度",
+      "default": 0.72,
+      "min": 0,
+      "max": 1
+    },
+    {
+      "id": "lift",
+      "type": "number",
+      "label": "唱字抬升（字高倍数）",
+      "default": 0.2,
+      "min": 0,
+      "max": 0.5
+    },
+    {
+      "id": "ornament",
+      "type": "number",
+      "label": "金饰浓度",
+      "default": 0.9,
+      "min": 0,
+      "max": 1
+    }
+  ],
+  "exports": [
+    {
+      "id": "fan",
+      "kind": "controller",
+      "name": "朱砂折扇",
+      "entryType": "Fan",
+      "parameters": [
+        "openMs",
+        "arch",
+        "lift",
+        "ornament"
+      ],
+      "bindingKinds": [
+        "project",
+        "branch",
+        "lines"
+      ],
+      "outputs": [
+        {
+          "id": "camera",
+          "kind": "VisualTransform",
+          "target": "group",
+          "requires": [],
+          "dependsOn": []
+        },
+        {
+          "id": "fold",
+          "kind": "VisualTransform",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        },
+        {
+          "id": "tint",
+          "kind": "StyleModulation",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        },
+        {
+          "id": "ribs",
+          "kind": "Overlay",
+          "target": "canvas",
+          "requires": [
+            "visuals.segments"
+          ],
+          "dependsOn": []
+        },
+        {
+          "id": "beads",
+          "kind": "Overlay",
+          "target": "canvas",
+          "requires": [
+            "visuals.dots"
+          ],
+          "dependsOn": []
+        }
+      ]
+    }
+  ],
+  "requires": [
+    "transform.25d",
+    "style.fill",
+    "token.opacity",
+    "visuals.segments",
+    "visuals.dots"
+  ],
+  "emitters": [],
+  "lineExit": {
+    "durationUs": 0
+  }
+}
