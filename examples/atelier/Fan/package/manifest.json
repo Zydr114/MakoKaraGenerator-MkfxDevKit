@@ -2,19 +2,19 @@
   "packageVersion": 3,
   "packageId": "lab.atelier.fan",
   "name": "朱砂折扇",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "sdkVersion": "2.8.0",
   "shaderProfile": "skia-ganesh-3.119.4-v2",
   "files": [
     {
       "path": "README.md",
       "role": "asset",
-      "sha256": "b53ab2e79069c9b57a08eabee4d2dd275de7707ca9075cb85bf7b52ab9a2fcbc"
+      "sha256": "34b5a74ca886cd5d0904c4cc02a563f4559cd9bf49fd1ceb083f6f5c31bc5f5e"
     },
     {
       "path": "src/Fan.cs",
       "role": "csharp",
-      "sha256": "a9a7aef89d07daad5e4b53808fa139b6d4e0fbc5f1d67b820d683c2e6e6fe65c"
+      "sha256": "b591bdb47d26b74605a9a90198f92ac7f4591dbf18268791a125bba52ec4deb5"
     }
   ],
   "parameters": [
@@ -49,6 +49,12 @@
       "default": 0.9,
       "min": 0,
       "max": 1
+    },
+    {
+      "id": "clean",
+      "label": "素纸模式（移除描边与阴影）",
+      "type": "boolean",
+      "default": true
     }
   ],
   "exports": [
@@ -61,7 +67,8 @@
         "openMs",
         "arch",
         "lift",
-        "ornament"
+        "ornament",
+        "clean"
       ],
       "bindingKinds": [
         "project",
@@ -116,7 +123,9 @@
     "style.fill",
     "token.opacity",
     "visuals.segments",
-    "visuals.dots"
+    "visuals.dots",
+    "style.stroke",
+    "style.shadow"
   ],
   "emitters": [],
   "lineExit": {

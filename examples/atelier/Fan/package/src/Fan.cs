@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 using MakoKaraGenerator.Scripting;
 using MakoKaraGenerator.Scripting.V2;
 
-public sealed record FanPlan(double OpenUs, double Arch, double Lift, double Ornament) : PreparedEffect;
+public sealed record FanPlan(double OpenUs, double Arch, double Lift, double Ornament, bool Clean) : PreparedEffect;
 
 public sealed class Fan : IPureVisualEffect<FanPlan>
 {
@@ -11,7 +11,7 @@ public sealed class Fan : IPureVisualEffect<FanPlan>
     {
         var p = source.Parameters;
         return new FanPlan(1000 * p.GetNumber("openMs"), p.GetNumber("arch"),
-            p.GetNumber("lift"), p.GetNumber("ornament"))
+            p.GetNumber("lift"), p.GetNumber("ornament"), p.GetBoolean("clean"))
         {
             VisualOutputs = [new(new("ribs"), VisualPrimitiveKind.Segments, OverlayLayer.BehindText),
                 new(new("beads"), VisualPrimitiveKind.Dots, OverlayLayer.BehindText)]
@@ -59,6 +59,11 @@ public sealed class Fan : IPureVisualEffect<FanPlan>
                     h * (-.36 * fold + .16 * pop));
                 output.AppendTransform3D(target, slide.Compose(pose));
                 output.MultiplyOpacity(target, Math.Min(1, progress * 3));
+                if (plan.Clean)
+                {
+                    output.SetStrokes(target, TextState.Both, Array.Empty<StrokeValue>());
+                    output.SetShadow(target, TextState.Both, null);
+                }
                 output.SetFill(target, TextState.Unsung, MaterialValue.Solid(new ColorRgba(.075, .20, .25, 1)));
                 output.SetFill(target, TextState.Sung, MaterialValue.Solid(new ColorRgba(.84, .17, .095, 1)));
             }

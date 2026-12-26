@@ -43,7 +43,7 @@
       "preview": {
         "startMs": 1900,
         "durationMs": 4500,
-        "coverMs": 2420,
+        "coverMs": 3500,
         "background": "daylight-paper"
       }
     },
@@ -73,6 +73,25 @@
       "background": "daylight-paper",
       "preset": "ja-ruby",
       "ruby": true
+    },
+    {
+      "name": "with-strokes",
+      "exportId": "fan",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {
+        "clean": false
+      },
+      "timesMs": [
+        2230,
+        3150
+      ],
+      "preview": {
+        "startMs": 1900,
+        "durationMs": 4500,
+        "coverMs": 3500,
+        "background": "daylight-paper"
+      }
     }
   ]
 }
