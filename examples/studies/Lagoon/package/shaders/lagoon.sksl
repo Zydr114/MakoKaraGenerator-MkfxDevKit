@@ -1,0 +1,33 @@
+#include <mako/noise>
+uniform shader original;
+uniform shader sung;
+uniform shader ink;
+uniform float level;
+uniform float rise;
+uniform float speed;
+uniform float foam;
+
+half4 main(float2 p) {
+    float4 src=original.eval(p);
+    float a=ink.eval(p).a;
+    if (a<.001 || src.a<.001) return half4(src);
+    float voice=clamp(sung.eval(p).a/max(a,.001),0.,1.);
+    float t=mako.time*speed;
+    float2 uv=clamp(mako.glyphUV,0.,1.);
+    float x=mako.lineUV.x*34.;
+    float y=uv.y;
+    float lift=voice*(.48+.52*smoothstep(-.06,.28,mako.sweepAge));
+    float chop=noise(float2(x*1.25-t,y*3.+t))-.5;
+    float h=y-1.+level+rise*lift+.048*sin(x+2.4*t)+.032*sin(x*2.4-2.8*t)+.065*chop;
+    float3 dusk=mix(float3(.57,.35,.99),float3(1.,.44,.60),smoothstep(-.12,.38,y));
+    dusk=mix(dusk,float3(1.,.91,.48),smoothstep(.33,.65,y));
+    float3 sea=mix(float3(.10,1.,.88),float3(.03,.38,.96),smoothstep(0.,.64,h));
+    float band=sin(h*43.+x*.9+chop*4.-t*3.);
+    sea+=float3(.15,.2,.19)*smoothstep(.74,1.,band);
+    float2 cell=fract(float2(x*1.05,y*5.+t*1.3+sin(x)*.44))-.5;
+    float bubble=1.-smoothstep(.016,.066,abs(length(cell)-.119));
+    sea+=foam*bubble*float3(.85,.9,1.)*smoothstep(.04,.14,h);
+    float3 col=mix(dusk,sea,smoothstep(-.014,.014,h));
+    col=mix(col,float3(.94,1.,1.),clamp(foam*(1.-smoothstep(.008,.043,abs(h))),0.,1.));
+    return half4(mix(src.rgb,min(col,float3(1))*src.a,a),src.a);
+}

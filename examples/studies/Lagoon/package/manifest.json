@@ -1,0 +1,104 @@
+{
+  "packageVersion": 3,
+  "packageId": "lab.studies.lagoon",
+  "name": "海湾来信",
+  "version": "1.0.0",
+  "sdkVersion": "2.4.0",
+  "shaderProfile": "skia-ganesh-3.119.4-v2",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "asset",
+      "sha256": "12d520f258f739f5aaebeb35a7197a475212aebae22f5868a1a89882333510db"
+    },
+    {
+      "path": "graphs/lagoon.graph.json",
+      "role": "graph",
+      "sha256": "ac8c32f677bf0e17f0f138388fb464e1d1841a376ec79f694a30e9e725e42f7b"
+    },
+    {
+      "path": "shaders/lagoon.program.json",
+      "role": "shaderProgram",
+      "sha256": "3388a035ac9eaabbb70e239b0d665ef591078462c58a13d740ac25fbc08a6604"
+    },
+    {
+      "path": "shaders/lagoon.sksl",
+      "role": "shader",
+      "sha256": "5bcb7a3e8cd69ce69d21589e7ca04d9f1cc0b236e63c22fa158707388614d181"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "level",
+      "type": "number",
+      "label": "初始水位",
+      "default": 0.26,
+      "min": 0.1,
+      "max": 0.62
+    },
+    {
+      "id": "rise",
+      "type": "number",
+      "label": "唱后涨幅",
+      "default": 0.49,
+      "min": 0,
+      "max": 0.68
+    },
+    {
+      "id": "speed",
+      "type": "number",
+      "label": "水流速度",
+      "default": 1,
+      "min": 0,
+      "max": 3
+    },
+    {
+      "id": "foam",
+      "type": "number",
+      "label": "浪花与气泡",
+      "default": 0.9,
+      "min": 0,
+      "max": 1.5
+    }
+  ],
+  "exports": [
+    {
+      "id": "lagoon",
+      "kind": "graph",
+      "name": "海湾来信",
+      "graph": "graphs/lagoon.graph.json",
+      "parameters": [
+        "level",
+        "rise",
+        "speed",
+        "foam"
+      ],
+      "bindingKinds": [
+        "project",
+        "branch",
+        "lines",
+        "clips",
+        "node"
+      ],
+      "outputs": [
+        {
+          "id": "line-color",
+          "kind": "ImageGraph",
+          "target": "line",
+          "requires": [],
+          "dependsOn": []
+        }
+      ]
+    }
+  ],
+  "requires": [
+    "image.graph",
+    "graph.space.local",
+    "shader.stdlib.v1",
+    "sweep.ink"
+  ],
+  "lineExit": {
+    "durationUs": 0
+  },
+  "emitters": []
+}

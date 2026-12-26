@@ -1,0 +1,37 @@
+{
+  "programVersion": 1,
+  "source": "shaders/lagoon.sksl",
+  "profile": "skia-raster-3.119.4-v1",
+  "uniforms": [
+    {
+      "name": "level",
+      "type": "float"
+    },
+    {
+      "name": "rise",
+      "type": "float"
+    },
+    {
+      "name": "speed",
+      "type": "float"
+    },
+    {
+      "name": "foam",
+      "type": "float"
+    }
+  ],
+  "children": [
+    {
+      "name": "original",
+      "type": "color"
+    },
+    {
+      "name": "sung",
+      "type": "coverage"
+    },
+    {
+      "name": "ink",
+      "type": "coverage"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "fixture": {
+    "preset": "zh-workshop",
+    "background": "prism-studio",
+    "font": "embedded",
+    "audioAnalysis": "none",
+    "ruby": false,
+    "customLines": [
+      {
+        "text": "星辰浮上海面",
+        "startMs": 2000,
+        "endMs": 5600
+      },
+      {
+        "text": "微风翻过山岭",
+        "startMs": 6600,
+        "endMs": 10200
+      }
+    ],
+    "fontSizePx": 112
+  },
+  "variants": [
+    {
+      "name": "default",
+      "exportId": "lagoon",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {},
+      "timesMs": [
+        2140,
+        2820,
+        3600,
+        4380,
+        4870,
+        5500
+      ],
+      "preview": {
+        "startMs": 2000,
+        "durationMs": 3600,
+        "coverMs": 3600,
+        "background": "dark-stage"
+      }
+    },
+    {
+      "name": "ruby",
+      "exportId": "lagoon",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {},
+      "timesMs": [
+        2150,
+        3230,
+        4280
+      ],
+      "preview": {
+        "startMs": 2000,
+        "durationMs": 3600,
+        "coverMs": 3600,
+        "background": "dark-stage"
+      },
+      "preset": "ja-ruby",
+      "ruby": true,
+      "background": "aurora-stage"
+    }
+  ]
+}
