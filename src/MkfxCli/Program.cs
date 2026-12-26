@@ -1,4 +1,5 @@
 using System.Reflection;
+using MakoKaraGenerator.Core.Effects;
 using MakoKaraGenerator.Core.Projects;
 using MakoKaraGenerator.MkfxCli.Cli;
 using MakoKaraGenerator.MkfxCli.Commands;
@@ -24,7 +25,7 @@ try
     if (effectiveArgs[0] is "-v" or "--version" or "version")
     {
         string cliVer = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.1.0";
-        Console.WriteLine($"mkfx {cliVer} (MakoKaraGenerator Engine {ProductVersion.Current}, SDK 2.0.x)");
+        Console.WriteLine($"mkfx {cliVer} (MakoKaraGenerator Engine {ProductVersion.Current}, SDK {EffectPackageProfiles.V2.SdkVersion})");
         return ExitCodes.Success;
     }
 
@@ -113,7 +114,8 @@ static void PrintRootHelp()
 {
     Console.WriteLine($"""
         mkfx — MakoKaraGenerator SDK v2 (.mkfx) 独立无头开发、验收、预览与打包工具链
-        引擎版本：{ProductVersion.Current} | 合同：packageVersion=3 / sdkVersion=2.0.x
+        引擎版本：{ProductVersion.Current} | 合同：packageVersion={EffectPackageProfiles.V2.PackageVersion} / sdkVersion={EffectPackageProfiles.V2.SdkVersion}
+        兼容 SDK {string.Join("、", EffectPackageProfiles.SupportedV2Profiles.Select(p => Version.Parse(p.SdkVersion).ToString(2) + ".x"))}
 
         用法：
           mkfx <command> [options]
