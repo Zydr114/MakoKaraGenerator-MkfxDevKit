@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30
+  },
+  "fixture": {
+    "preset": "zh-workshop",
+    "background": "prism-studio",
+    "font": "embedded",
+    "audioAnalysis": "none",
+    "ruby": false,
+    "customLines": [
+      {
+        "text": "星辰浮上海面",
+        "startMs": 2000,
+        "endMs": 5600
+      },
+      {
+        "text": "微风翻过山岭",
+        "startMs": 6600,
+        "endMs": 10200
+      }
+    ],
+    "fontSizePx": 128
+  },
+  "variants": [
+    {
+      "name": "default",
+      "exportId": "echo",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {},
+      "timesMs": [
+        2150,
+        2750,
+        2980,
+        3000,
+        3080,
+        3270
+      ],
+      "preview": {
+        "startMs": 2000,
+        "durationMs": 4550,
+        "coverMs": 3600,
+        "background": "dark-stage"
+      }
+    },
+    {
+      "name": "ruby",
+      "exportId": "echo",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {},
+      "timesMs": [
+        2150,
+        2750,
+        2980,
+        3000,
+        3080,
+        3270
+      ],
+      "preview": {
+        "startMs": 2000,
+        "durationMs": 4550,
+        "coverMs": 3600,
+        "background": "dark-stage"
+      },
+      "preset": "ja-ruby",
+      "ruby": true,
+      "background": "aurora-stage"
+    }
+  ]
+}

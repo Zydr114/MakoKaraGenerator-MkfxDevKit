@@ -1,0 +1,80 @@
+{
+  "packageVersion": 3,
+  "packageId": "lab.resonance.echo",
+  "name": "回澜",
+  "version": "1.0.0",
+  "sdkVersion": "2.8.0",
+  "shaderProfile": "skia-ganesh-3.119.4-v2",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "asset",
+      "sha256": "6f32c51568fd01b367388dfe3564127e03749d45855c6446ac225e13bc4e88b2"
+    },
+    {
+      "path": "src/Echo.cs",
+      "role": "csharp",
+      "sha256": "a705d3c35cb4ed490da46a0fc741528501788527c35bb559f6763255b204b2f9"
+    }
+  ],
+  "parameters": [],
+  "exports": [
+    {
+      "id": "echo",
+      "kind": "controller",
+      "name": "回澜",
+      "entryType": "Echo",
+      "parameters": [],
+      "bindingKinds": [
+        "project",
+        "branch",
+        "lines"
+      ],
+      "outputs": [
+        {
+          "id": "camera",
+          "kind": "VisualTransform",
+          "target": "group",
+          "requires": [],
+          "dependsOn": []
+        },
+        {
+          "id": "plane",
+          "kind": "VisualTransform",
+          "target": "line",
+          "requires": [],
+          "dependsOn": []
+        },
+        {
+          "id": "echo",
+          "kind": "Overlay",
+          "target": "canvas",
+          "requires": [
+            "visuals.textSurface",
+            "visuals.afterimages"
+          ],
+          "dependsOn": []
+        },
+        {
+          "id": "mirror",
+          "kind": "Overlay",
+          "target": "canvas",
+          "requires": [
+            "visuals.textSurface"
+          ],
+          "dependsOn": []
+        }
+      ]
+    }
+  ],
+  "requires": [
+    "transform.25d",
+    "visuals.textSurface",
+    "geometry.history",
+    "visuals.afterimages"
+  ],
+  "emitters": [],
+  "lineExit": {
+    "durationUs": 0
+  }
+}
