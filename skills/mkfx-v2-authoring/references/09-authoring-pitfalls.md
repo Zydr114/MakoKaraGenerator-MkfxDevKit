@@ -8,7 +8,8 @@
 
 `mkfx check --compile --strict` 会把 `MKV2008` / `MKV2009` 分配提示也视为失败，确保正式效果包在 60fps 导出时零 GC 抖动：
 
-1. **禁止 `out`/`ref` 与元组解构（`MKV2003` Error）**
+1. **限制非局部写入（`MKV2003`）**
+   - SDK 2.3 的字形与扫字查询可用 `out var` 或 `out _`。可变的 `Path2Builder` 只在局部使用，准备结果保存构建好的 `Path2`。
    - `dict.TryGetValue(k, out var v)` 会直接报 `MKV2003` → 改写为 `dict.ContainsKey(k) ? dict[k] : fallback`。
    - `var (a, b) = Helper(...)` 同样会触发 `MKV2003` → 定义轻量 `readonly record struct` 承接多返回值。
 2. **热路径资源全部前移至 `Declare` 预建（消除 `MKV2008` / `MKV2009`）**
