@@ -1,0 +1,146 @@
+{
+  "packageVersion": 3,
+  "packageId": "lab.studies.mint",
+  "name": "薄荷留痕",
+  "version": "1.0.0",
+  "sdkVersion": "2.3.0",
+  "shaderProfile": "skia-ganesh-3.119.4-v2",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "asset",
+      "sha256": "81ce632e7e59efee64006d0aa4e058571ff19400b11895c9355f9241c5cd8abe"
+    },
+    {
+      "path": "src/Mint.cs",
+      "role": "csharp",
+      "sha256": "8ecc07ed99ffd61e0cc32da8480948165541d1c47918937b150b0fe59394c04e"
+    },
+    {
+      "path": "graphs/trace.graph.json",
+      "role": "graph",
+      "sha256": "407e2ac8c1210308eb5e088320b2033e190766ae10b3b1ae67bf2fd8e66f0dd3"
+    },
+    {
+      "path": "shaders/trace.program.json",
+      "role": "shaderProgram",
+      "sha256": "d3bc1cc7d3b5fd3bd2d591abdc1a4a6e8f34bc9970e24596feb715056c698b59"
+    },
+    {
+      "path": "shaders/trace.sksl",
+      "role": "shader",
+      "sha256": "87665e9acb3f77fbdd5d6e35308e29df329ea6a3ab19aa0085c59fabdbfc80e6"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "drawMs",
+      "type": "number",
+      "label": "入场走线时长 (ms)",
+      "default": 260,
+      "min": 80,
+      "max": 650
+    },
+    {
+      "id": "delayMs",
+      "type": "number",
+      "label": "唱后停留 (ms)",
+      "default": 160,
+      "min": 0,
+      "max": 800
+    },
+    {
+      "id": "eraseMs",
+      "type": "number",
+      "label": "收线时长 (ms)",
+      "default": 530,
+      "min": 150,
+      "max": 950
+    },
+    {
+      "id": "widthPx",
+      "type": "number",
+      "label": "轮廓半宽 (px)",
+      "default": 1.45,
+      "min": 0.8,
+      "max": 3.2
+    }
+  ],
+  "exports": [
+    {
+      "id": "mint",
+      "kind": "controller",
+      "name": "薄荷留痕",
+      "entryType": "Mint",
+      "parameters": [
+        "drawMs",
+        "delayMs",
+        "eraseMs",
+        "widthPx"
+      ],
+      "bindingKinds": [
+        "project",
+        "branch",
+        "lines",
+        "tokens",
+        "clips",
+        "node"
+      ],
+      "outputs": [
+        {
+          "id": "ink",
+          "kind": "StyleModulation",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        },
+        {
+          "id": "trace",
+          "kind": "ImageGraph",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        }
+      ]
+    },
+    {
+      "id": "trace",
+      "kind": "graph",
+      "name": "薄荷留痕（控制器内部图）",
+      "graph": "graphs/trace.graph.json",
+      "parameters": [],
+      "bindingKinds": [
+        "project",
+        "branch",
+        "lines",
+        "tokens",
+        "clips",
+        "node"
+      ],
+      "outputs": [
+        {
+          "id": "line-color",
+          "kind": "ImageGraph",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        }
+      ]
+    }
+  ],
+  "requires": [
+    "geometry.outline",
+    "line.exit",
+    "sweep.ink",
+    "style.fill",
+    "style.stroke",
+    "style.glow",
+    "style.shadow",
+    "token.opacity",
+    "image.graph"
+  ],
+  "lineExit": {
+    "durationUs": 700000
+  },
+  "emitters": []
+}

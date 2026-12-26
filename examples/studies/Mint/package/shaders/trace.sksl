@@ -1,0 +1,30 @@
+uniform shader original;
+uniform float4 pen[30];
+uniform float4 state;
+uniform float4 tip;
+half4 main(float2 p) {
+    float4 src=original.eval(p);
+    float2 x=float2(state.w,0), y=x.yx;
+    float4 q=float4(original.eval(p+x).a,original.eval(p-x).a,original.eval(p+y).a,original.eval(p-y).a);
+    float hi=max(src.a,max(max(q.x,q.y),max(q.z,q.w)));
+    float lo=min(src.a,min(min(q.x,q.y),min(q.z,q.w)));
+    float edge=hi-lo;
+    if(hi<.0005) return half4(0);
+    float t=0, best=1e8;
+    for(int i=0;i<30;i++) {
+        float4 r=pen[i]-p.xyxy;
+        float da=dot(r.xy,r.xy), db=dot(r.zw,r.zw);
+        if(min(da,db)<best) {
+            best=min(da,db);
+            float j=float(i)<tip.z?float(i):float(i)-tip.z;
+            float count=float(i)<tip.z?tip.z:30.-tip.z;
+            t=(j+(da<db?.25:.75))/count;
+        }
+    }
+    float line=smoothstep(-.045,.045,(state.x-t)*state.y);
+    float3 tone=mix(float3(.55,.69,1),float3(.054,1,.73),tip.w);
+    float head=exp(-.11*dot(p-tip.xy,p-tip.xy))*sin(state.x*3.14159);
+    float a=edge*line*(1.-state.z);
+    float alpha=src.a*state.z+a;
+    return half4(src.rgb*state.z+(tone+float3(.8)*head)*a,alpha);
+}

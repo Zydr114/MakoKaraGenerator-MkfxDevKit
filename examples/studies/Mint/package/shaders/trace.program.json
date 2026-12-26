@@ -1,0 +1,26 @@
+{
+  "programVersion": 1,
+  "source": "shaders/trace.sksl",
+  "profile": "skia-raster-3.119.4-v1",
+  "uniforms": [
+    {
+      "name": "pen",
+      "type": "float4",
+      "arrayLength": 30
+    },
+    {
+      "name": "state",
+      "type": "float4"
+    },
+    {
+      "name": "tip",
+      "type": "float4"
+    }
+  ],
+  "children": [
+    {
+      "name": "original",
+      "type": "color"
+    }
+  ]
+}
