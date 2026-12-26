@@ -84,7 +84,7 @@ def main() -> int:
             sections[current_num].append(line)
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    for manual in sorted(SOURCE.parent.glob("sdk-v2-p*-manual.md")):
+    for manual in sorted([*SOURCE.parent.glob("sdk-v2-p*-manual.md"), *SOURCE.parent.glob("sdk-v2-p*-api.md")]):
         guide = manual.read_text(encoding="utf-8").replace("](script-sdk-v2.md)", "](08-api-signature-index.md)")
         (OUT_DIR / manual.name).write_text(guide, encoding="utf-8")
     for filename, title, nums in GROUPS:

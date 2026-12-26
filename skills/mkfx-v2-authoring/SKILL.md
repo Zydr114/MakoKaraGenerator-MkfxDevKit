@@ -8,7 +8,7 @@ description: >-
 
 # MKFX SDK v2 效果包开发与验收工作流（`mkfx` DevKit）
 
-面向开发者与“许愿式 Agent”的 MakoKaraGenerator SDK v2（`packageVersion: 3`、`sdkVersion: "2.0.0"` 至 `"2.6.0"`、`shaderProfile: "skia-ganesh-3.119.4-v2"`）完整闭环指南。所有操作统一通过单文件 CLI `mkfx` 完成。
+面向开发者与“许愿式 Agent”的 MakoKaraGenerator SDK v2（`packageVersion: 3`、`sdkVersion: "2.0.0"` 至 `"2.7.0"`、`shaderProfile: "skia-ganesh-3.119.4-v2"`）完整闭环指南。所有操作统一通过单文件 CLI `mkfx` 完成。
 
 用 `mkfx --version` 确认本地 SDK。初始化模板保留 2.0 兼容性。临时光、临时阴影、图权重和 `optionalRequires` 需要 2.1 或更高版本。按用到的最高能力选择清单次版本。
 
@@ -16,6 +16,7 @@ description: >-
 - [P3 手测 · SDK 2.4.0 局部纹理与连续参数](references/sdk-v2-p3-manual.md)。图与材质可在 Declare 中取得类型化槽。帧内绑定句柄不能保存在准备记录中。
 - [P4 手测 · SDK 2.5.0 变形链与自由绘制](references/sdk-v2-p4-manual.md)。固定网格与路径放进 Declare。使用 DrawProbe 检查分层，使用 WaveProbe 检查变形链。
 - [P5 手测 · SDK 2.6.0 临时材质层、浮点表面与字形光照](references/sdk-v2-p5-manual.md)。LayerProbe 从原样式叠色，LightProbe 演示有符号距离与法线。
+- [P6 手测 · SDK 2.7.0 音画联动与粒子](references/sdk-v2-p6-manual.md) · [新增 API](references/sdk-v2-p6-api.md)
 
 SDK 2.2 起可使用下列查询和作者库。
 
