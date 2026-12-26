@@ -97,7 +97,8 @@ internal static class FixtureFactory
 
         var project = Project.Create(
             "MKFX DevKit verification",
-            Composition.Create(width, height, frameRate, backgroundColor: new(20, 26, 44), outputDurationUs: totalDurationUs),
+            Composition.Create(width, height, frameRate, backgroundColor: new(20, 26, 44), outputDurationUs: totalDurationUs)
+                with { MotionBlur = config.Canvas.MotionBlur },
             LyricsDocument.Create(lines),
             styleOverride: LyricStyleOverride.FromStyle(LyricStyle.Default with
             {

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using MakoKaraGenerator.Core.Effects;
+using MakoKaraGenerator.Core.Projects;
 using MakoKaraGenerator.MkfxCli.Cli;
 
 namespace MakoKaraGenerator.MkfxCli.Verification;
@@ -12,7 +13,10 @@ internal sealed record VerifyConfig(
     IReadOnlyList<VariantConfig> Variants,
     string? BaseDirectory);
 
-internal sealed record CanvasConfig(int Width, int Height, int Fps);
+internal sealed record CanvasConfig(int Width, int Height, int Fps)
+{
+    public MotionBlurSettings MotionBlur { get; init; } = new();
+}
 
 internal sealed record FixtureConfig(
     string Preset,
@@ -59,6 +63,31 @@ internal static class VerifyConfigLoader
     private static readonly long[] ExitTimesUs = [2_250_000, 3_250_000, 4_900_000, 5_250_000, 6_400_000];
     private static readonly long[] RubyTimesUs = [2_180_000, 2_400_000, 3_120_000, 3_320_000, 4_900_000];
 
+    private static MotionBlurSettings ParseMotionBlur(JsonObject? canvas)
+    {
+        if (canvas is null || !canvas.TryGetPropertyValue("motionBlur", out var value)) return new();
+        const string message = "canvas.motionBlur 需要 enabled 布尔值、0 至 360 度 shutterAngle、1 至 16 的整数 sampleCount 和 Uniform 采样。";
+        if (value is not JsonObject obj || obj.Any(pair => pair.Value is null
+            || pair.Key is not ("enabled" or "shutterAngle" or "sampleCount" or "samplePattern")))
+            throw new CliUsageException(message);
+        try
+        {
+            MotionBlurSettings settings = new()
+            {
+                Enabled = obj["enabled"]?.GetValue<bool>() ?? false,
+                ShutterAngle = obj["shutterAngle"]?.GetValue<double>() ?? 180,
+                SampleCount = obj["sampleCount"]?.GetValue<int>() ?? 8,
+            };
+            if (!settings.IsValid || obj["samplePattern"] is { } pattern && pattern.GetValue<string>() != "Uniform")
+                throw new CliUsageException(message);
+            return settings;
+        }
+        catch (Exception error) when (error is InvalidOperationException or FormatException or OverflowException)
+        {
+            throw new CliUsageException(message);
+        }
+    }
+
     internal static VerifyConfig LoadFromFile(string path, EffectPackageDefinition definition)
     {
         string raw = File.ReadAllText(path);
@@ -82,7 +111,8 @@ internal static class VerifyConfigLoader
         var canvas = new CanvasConfig(
             Width: canvasObj?["width"]?.GetValue<int>() ?? 1280,
             Height: canvasObj?["height"]?.GetValue<int>() ?? 720,
-            Fps: canvasObj?["fps"]?.GetValue<int>() ?? 30);
+            Fps: canvasObj?["fps"]?.GetValue<int>() ?? 30)
+        { MotionBlur = ParseMotionBlur(canvasObj) };
         if (canvas.Width <= 0 || canvas.Height <= 0 || canvas.Fps <= 0)
             throw new CliUsageException("verify.json 中 canvas.width / height / fps 必须为正整数。");
 

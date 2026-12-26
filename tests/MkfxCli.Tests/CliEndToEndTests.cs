@@ -491,6 +491,22 @@ public sealed class CliEndToEndTests : IDisposable
     }
 
     [Fact]
+    public async Task VerifyRejectsInvalidShutterBeforeRendering()
+    {
+        string target = Path.Combine(_tempRoot, "Shutter");
+        Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller")).ExitCode);
+        foreach (string invalid in new[] { """{"sampleCount":17}""", """{"samplePattern":"Random"}""",
+            """{"shutterAngle":-1}""", """{"enabled":"false"}""", """{"samples":4}""" })
+        {
+            await File.WriteAllTextAsync(Path.Combine(target, "verify.json"),
+                "{\"canvas\":{\"motionBlur\":" + invalid + "}}");
+            var result = await RunCliAsync("verify", target, "--no-images", "--json");
+            Assert.NotEqual(0, result.ExitCode);
+            Assert.Contains("canvas.motionBlur", result.Stdout + result.Stderr);
+        }
+    }
+
+    [Fact]
     public async Task VerifyVariantPresetOverrideIgnoresFixtureCustomLines()
     {
         var doctor = await RunCliAsync("doctor", "--json");
@@ -506,7 +522,7 @@ public sealed class CliEndToEndTests : IDisposable
         await File.WriteAllTextAsync(verifyPath, """
             {
               "schemaVersion": 1,
-              "canvas": { "width": 640, "height": 360, "fps": 30 },
+              "canvas": { "width": 640, "height": 360, "fps": 30, "motionBlur": { "enabled": true, "sampleCount": 4 } },
               "fixture": {
                 "preset": "ja-standard",
                 "background": "dark-stage",
