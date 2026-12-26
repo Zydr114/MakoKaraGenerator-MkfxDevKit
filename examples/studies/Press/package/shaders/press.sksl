@@ -1,0 +1,46 @@
+uniform shader original;
+uniform shader ink;
+uniform shader sung;
+uniform shader rim;
+uniform float shift;
+uniform float dotSize;
+uniform float emboss;
+uniform float rate;
+
+float4 over(float4 front, float4 back) { return front+back*(1.-front.a); }
+float4 paint(float3 c, float a) { return float4(c*a,a); }
+float visible(float2 p) { return min(original.eval(p).a,ink.eval(p).a); }
+
+half4 main(float2 p) {
+    float4 src=original.eval(p);
+    float a=ink.eval(p).a;
+    float cue=clamp(sung.eval(p).a/max(.001,a),0.,1.);
+    float t=mako.time*rate;
+    float x=mako.lineUV.x*9.;
+    float2 delta=shift*float2(.87+.13*sin(t*4.-x),.62+.25*cos(t*3.+x));
+    float blue=visible(p+delta);
+    float rose=visible(p-delta);
+    float4 plates=over(paint(float3(.99,.04,.3),rose),paint(float3(.01,.84,.89),blue));
+
+    // The dilation is geometry only. Limit it to nearby, still visible ink.
+    float2 r=float2(2,0);
+    float gate=max(visible(p),max(max(visible(p+r),visible(p-r)),max(visible(p+r.yx),visible(p-r.yx))));
+    float paper=rim.eval(p).a*gate*(1.-smoothstep(.42,1.65,mako.glyphDistance));
+    float4 trim=over(paint(float3(1.,.97,.83),paper),plates);
+
+    float2 q=mako.lineLocal/dotSize;
+    float2 cell=fract(float2(.8*q.x-.6*q.y,.6*q.x+.8*q.y))-.5;
+    float shade=smoothstep(.15,.98,mako.glyphUV.y);
+    float radius=.09+.21*shade;
+    float dotMask=1.-smoothstep(radius-.065,radius+.065,length(cell));
+    float3 dye=mix(float3(.4,.98,1.),float3(1.,.8,.09),cue);
+    float3 pigment=mix(float3(.05,.14,.42),float3(.96,.09,.08),cue);
+    dye=mix(dye,pigment,.29*shade+.63*dotMask);
+    float3 n=mako.glyphNormal;
+    float light=dot(n,float3(-.58,-.81,0.));
+    float pressure=emboss*(1.-smoothstep(.3,2.5,abs(mako.glyphDistance)));
+    dye=mix(dye,float3(.11,.025,.21),clamp(-light*pressure,0.,1.));
+    dye+=float3(1.,.96,.72)*max(0.,light)*pressure;
+    float4 face=float4(mix(src.rgb*.43,dye*src.a,a),src.a);
+    return half4(over(face,trim));
+}

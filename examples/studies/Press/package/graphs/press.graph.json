@@ -1,0 +1,112 @@
+{
+  "graphVersion": 1,
+  "id": "press",
+  "inputs": [
+    {
+      "id": "original",
+      "source": "TargetColor",
+      "type": "color",
+      "availability": "required",
+      "backgroundRequirement": "none",
+      "space": "line",
+      "capture": {
+        "includeRuby": true,
+        "includeStroke": true,
+        "includeShadow": true,
+        "includeGlow": true,
+        "includeDescendantGroups": false,
+        "includeOwnedOverlay": false,
+        "region": "fillAndStroke"
+      }
+    },
+    {
+      "id": "sung",
+      "source": "SungCoverage",
+      "type": "coverage",
+      "availability": "required",
+      "backgroundRequirement": "none",
+      "space": "line",
+      "capture": {
+        "includeRuby": true,
+        "includeStroke": false,
+        "includeShadow": false,
+        "includeGlow": false,
+        "includeDescendantGroups": false,
+        "includeOwnedOverlay": false,
+        "region": "fill"
+      }
+    },
+    {
+      "id": "ink",
+      "source": "GlyphCoverage",
+      "type": "coverage",
+      "availability": "required",
+      "backgroundRequirement": "none",
+      "space": "line",
+      "capture": {
+        "includeRuby": true,
+        "includeStroke": false,
+        "includeShadow": false,
+        "includeGlow": false,
+        "includeDescendantGroups": false,
+        "includeOwnedOverlay": false,
+        "region": "fill"
+      }
+    }
+  ],
+  "parameters": [
+    "shift",
+    "dotSize",
+    "emboss",
+    "rate"
+  ],
+  "nodes": [
+    {
+      "id": "rim",
+      "op": "Dilate",
+      "input": "input:ink",
+      "radiusPx": 2,
+      "bounds": {
+        "expandPx": 3,
+        "maxExpandPx": 3,
+        "maxSampleOffsetPx": 2
+      },
+      "edge": "transparent"
+    },
+    {
+      "id": "press",
+      "op": "RuntimeShader",
+      "program": "shaders/press.program.json",
+      "children": {
+        "original": "input:original",
+        "sung": "input:sung",
+        "ink": "input:ink",
+        "rim": "node:rim"
+      },
+      "uniforms": {
+        "shift": "parameter:shift",
+        "dotSize": "parameter:dotSize",
+        "emboss": "parameter:emboss",
+        "rate": "parameter:rate"
+      },
+      "outputType": "color",
+      "bounds": {
+        "expandPx": 14,
+        "maxExpandPx": 14,
+        "maxSampleOffsetPx": 13
+      },
+      "edge": "transparent",
+      "format": "RGBA16F"
+    }
+  ],
+  "output": "node:press",
+  "anchorMode": "ColorOnly",
+  "bounds": {
+    "space": "line",
+    "source": "targetRegion",
+    "maxExpandPx": 18
+  },
+  "composite": {
+    "mode": "sourceOver"
+  }
+}

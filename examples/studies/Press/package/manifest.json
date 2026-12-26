@@ -1,0 +1,106 @@
+{
+  "packageVersion": 3,
+  "packageId": "lab.studies.press",
+  "name": "汽水套印",
+  "version": "1.0.0",
+  "sdkVersion": "2.6.0",
+  "shaderProfile": "skia-ganesh-3.119.4-v2",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "asset",
+      "sha256": "d1e5cf6c988e68f77b0de5c2917841890ce079f6c99a1bd3f9ea06aead156835"
+    },
+    {
+      "path": "graphs/press.graph.json",
+      "role": "graph",
+      "sha256": "674ab02cb32db56fc4fd5953a0227bd4a2ef13a28d8b832fc87f4e1600c91f7e"
+    },
+    {
+      "path": "shaders/press.program.json",
+      "role": "shaderProgram",
+      "sha256": "56287c11e5ffd6506671032892db330a52f26ac91f88c12522c13d0c5d307dcd"
+    },
+    {
+      "path": "shaders/press.sksl",
+      "role": "shader",
+      "sha256": "cbc497b0920f157e231683f23f5647334542e3eb444b9a55b0b57a6cad0a0b17"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "shift",
+      "type": "number",
+      "label": "套印偏移 (px)",
+      "default": 6,
+      "min": 0,
+      "max": 9
+    },
+    {
+      "id": "dotSize",
+      "type": "number",
+      "label": "网点间距 (px)",
+      "default": 6,
+      "min": 3,
+      "max": 14
+    },
+    {
+      "id": "emboss",
+      "type": "number",
+      "label": "压纹强度",
+      "default": 0.72,
+      "min": 0,
+      "max": 1.3
+    },
+    {
+      "id": "rate",
+      "type": "number",
+      "label": "油墨摆动速度",
+      "default": 1,
+      "min": 0,
+      "max": 3
+    }
+  ],
+  "exports": [
+    {
+      "id": "press",
+      "kind": "graph",
+      "name": "汽水套印",
+      "graph": "graphs/press.graph.json",
+      "parameters": [
+        "shift",
+        "dotSize",
+        "emboss",
+        "rate"
+      ],
+      "bindingKinds": [
+        "project",
+        "branch",
+        "lines",
+        "clips",
+        "node"
+      ],
+      "outputs": [
+        {
+          "id": "line-color",
+          "kind": "ImageGraph",
+          "target": "line",
+          "requires": [],
+          "dependsOn": []
+        }
+      ]
+    }
+  ],
+  "requires": [
+    "image.graph",
+    "graph.space.local",
+    "shader.stdlib.v1",
+    "graph.surface.float",
+    "material.glyphSdf",
+    "graph.nodes.v2"
+  ],
+  "lineExit": {
+    "durationUs": 0
+  },
+  "emitters": []
+}
