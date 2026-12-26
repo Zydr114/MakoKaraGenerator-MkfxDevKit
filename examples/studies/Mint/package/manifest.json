@@ -9,7 +9,7 @@
     {
       "path": "README.md",
       "role": "asset",
-      "sha256": "81ce632e7e59efee64006d0aa4e058571ff19400b11895c9355f9241c5cd8abe"
+      "sha256": "62b7bc52b064f1d9fe7d6c68ad8b6abcb0ffd0ada9ca4503d4034f03e5ea2309"
     },
     {
       "path": "src/Mint.cs",
@@ -29,7 +29,7 @@
     {
       "path": "shaders/trace.sksl",
       "role": "shader",
-      "sha256": "87665e9acb3f77fbdd5d6e35308e29df329ea6a3ab19aa0085c59fabdbfc80e6"
+      "sha256": "c2cd97f6a28a956cc978ae9dee54656e72b7ee706b98085cf8bb26c0cec951cb"
     }
   ],
   "parameters": [

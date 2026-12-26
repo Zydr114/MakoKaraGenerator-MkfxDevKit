@@ -21,7 +21,9 @@ half4 main(float2 p) {
             t=(j+(da<db?.25:.75))/count;
         }
     }
-    float line=smoothstep(-.045,.045,(state.x-t)*state.y);
+    // Travel beyond both ends so the feather also clears the final sample.
+    float frontier=mix(-.045,1.045,state.x);
+    float line=smoothstep(-.045,.045,(frontier-t)*state.y);
     float3 tone=mix(float3(.55,.69,1),float3(.054,1,.73),tip.w);
     float head=exp(-.11*dot(p-tip.xy,p-tip.xy))*sin(state.x*3.14159);
     float a=edge*line*(1.-state.z);

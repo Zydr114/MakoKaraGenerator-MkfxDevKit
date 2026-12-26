@@ -42,7 +42,7 @@
       ],
       "preview": {
         "startMs": 2000,
-        "durationMs": 4300,
+        "durationMs": 4550,
         "coverMs": 3600,
         "background": "dark-stage"
       }
@@ -60,7 +60,7 @@
       ],
       "preview": {
         "startMs": 2000,
-        "durationMs": 4300,
+        "durationMs": 4550,
         "coverMs": 3600,
         "background": "dark-stage"
       },
