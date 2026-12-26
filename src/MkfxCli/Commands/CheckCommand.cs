@@ -201,6 +201,8 @@ internal static class CheckCommand
 
         foreach (string cap in definition.Contents.Requires)
         {
+            if (cap == "visuals.replacement" && !definition.Contents.Requires.Contains("visuals.textSurface"))
+                errors.Add("visuals.replacement 必须同时声明 visuals.textSurface。");
             if (cap == "graph.params.dynamic" && !declaredOutputs.Any(o =>
                 o.Kind == "ImageGraph" && o.Target is "tokenFamily" or "line" or "textMark" or "group"
                 || o.Kind == "StyleModulation" && o.Target is "tokenFamily" or "baseToken" or "textMark"))
@@ -208,6 +210,8 @@ internal static class CheckCommand
             (string kind, string[] targets)? expected = cap switch
             {
                 "transform.25d" => ("VisualTransform", ["tokenFamily", "baseToken", "line", "group", "cluster", "textMark"]),
+                "visuals.replacement" => ("VisualTransform", ["tokenFamily", "baseToken", "line", "cluster"]),
+                "visuals.textSurface" when definition.Contents.Requires.Contains("visuals.replacement") => null,
                 "visuals.textSurface" or "visuals.afterimages" => ("Overlay", ["canvas"]),
                 "geometry.deformer" => ("VisualTransform", ["tokenFamily", "baseToken", "cluster", "textMark"]),
                 "particles.sources.v2" or "particles.attachment" or "visuals.dynamicPath" or "visuals.mesh2d" or "visuals.ribbon" or "visuals.polyline" or "visuals.instances" or "visuals.layers.extended"
