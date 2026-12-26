@@ -3,7 +3,13 @@
   "canvas": {
     "width": 1920,
     "height": 1080,
-    "fps": 30
+    "fps": 30,
+    "motionBlur": {
+      "enabled": true,
+      "shutterAngle": 180,
+      "sampleCount": 8,
+      "samplePattern": "Uniform"
+    }
   },
   "fixture": {
     "preset": "zh-workshop",
