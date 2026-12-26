@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30
+  },
+  "fixture": {
+    "preset": "zh-workshop",
+    "background": "aurora-stage",
+    "font": "embedded",
+    "audioAnalysis": "none",
+    "ruby": false,
+    "customLines": [
+      {
+        "text": "夜风拨动星弦",
+        "startMs": 2000,
+        "endMs": 5600
+      },
+      {
+        "text": "银河落在指尖",
+        "startMs": 6600,
+        "endMs": 10200
+      }
+    ],
+    "fontSizePx": 150
+  },
+  "variants": [
+    {
+      "name": "default",
+      "exportId": "firefly",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {},
+      "timesMs": [
+        2240,
+        2640,
+        3100,
+        3620,
+        4230,
+        5420
+      ],
+      "preview": {
+        "startMs": 1900,
+        "durationMs": 4500,
+        "coverMs": 3800,
+        "background": "aurora-stage"
+      }
+    },
+    {
+      "name": "ruby",
+      "exportId": "firefly",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {
+        "wind": -0.07,
+        "size": 17
+      },
+      "timesMs": [
+        2120,
+        2380,
+        2620,
+        3250,
+        3900,
+        4820
+      ],
+      "preview": {
+        "startMs": 1900,
+        "durationMs": 4500,
+        "coverMs": 3800,
+        "background": "aurora-stage"
+      },
+      "background": "dark-stage",
+      "preset": "ja-ruby",
+      "ruby": true
+    }
+  ]
+}

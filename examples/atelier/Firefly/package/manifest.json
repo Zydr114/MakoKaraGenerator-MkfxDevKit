@@ -1,0 +1,154 @@
+{
+  "packageVersion": 3,
+  "packageId": "lab.atelier.firefly",
+  "name": "萤火拾字",
+  "version": "1.0.0",
+  "sdkVersion": "2.7.0",
+  "shaderProfile": "skia-ganesh-3.119.4-v2",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "asset",
+      "sha256": "8d0677f52140c709b488a9c63cac168568df434c721c9e9f74b9a02106cbf038"
+    },
+    {
+      "path": "src/Firefly.cs",
+      "role": "csharp",
+      "sha256": "817d65f2ffb8fa76ee3e13100d3635165c932608b397a9b28603cf0958b97865"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "rate",
+      "type": "number",
+      "label": "每秒星屑",
+      "default": 42,
+      "min": 10,
+      "max": 75
+    },
+    {
+      "id": "wind",
+      "type": "number",
+      "label": "右向微风（相对画高）",
+      "default": 0.048,
+      "min": -0.13,
+      "max": 0.13
+    },
+    {
+      "id": "rise",
+      "type": "number",
+      "label": "升空高度（相对画高）",
+      "default": 0.17,
+      "min": 0.04,
+      "max": 0.32
+    },
+    {
+      "id": "size",
+      "type": "number",
+      "label": "星芒尺寸（1080p px）",
+      "default": 12,
+      "min": 5,
+      "max": 24
+    }
+  ],
+  "exports": [
+    {
+      "id": "firefly",
+      "kind": "controller",
+      "name": "萤火拾字",
+      "entryType": "Firefly",
+      "parameters": [
+        "rate",
+        "wind",
+        "rise",
+        "size"
+      ],
+      "bindingKinds": [
+        "project",
+        "branch",
+        "lines"
+      ],
+      "outputs": [
+        {
+          "id": "ink",
+          "kind": "StyleModulation",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        },
+        {
+          "id": "float",
+          "kind": "VisualTransform",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        },
+        {
+          "id": "ember",
+          "kind": "Overlay",
+          "target": "canvas",
+          "requires": [
+            "particles.continuous",
+            "particles.sources.v2",
+            "particles.attachment"
+          ],
+          "dependsOn": []
+        },
+        {
+          "id": "spark",
+          "kind": "Overlay",
+          "target": "canvas",
+          "requires": [
+            "particles.continuous",
+            "particles.sources.v2"
+          ],
+          "dependsOn": []
+        },
+        {
+          "id": "dust",
+          "kind": "Overlay",
+          "target": "canvas",
+          "requires": [
+            "visuals.dots"
+          ],
+          "dependsOn": []
+        },
+        {
+          "id": "shine",
+          "kind": "Overlay",
+          "target": "canvas",
+          "requires": [
+            "visuals.segments"
+          ],
+          "dependsOn": []
+        }
+      ]
+    }
+  ],
+  "requires": [
+    "particles.continuous",
+    "particles.sources.v2",
+    "particles.attachment",
+    "geometry.outline",
+    "sweep.ink",
+    "style.fill",
+    "token.affine",
+    "visuals.segments",
+    "visuals.dots"
+  ],
+  "emitters": [
+    {
+      "id": "ember",
+      "kind": "cursor",
+      "maxLifetimeUs": 870000
+    },
+    {
+      "id": "spark",
+      "kind": "cursor",
+      "maxLifetimeUs": 1040000
+    }
+  ],
+  "lineExit": {
+    "durationUs": 0
+  }
+}
