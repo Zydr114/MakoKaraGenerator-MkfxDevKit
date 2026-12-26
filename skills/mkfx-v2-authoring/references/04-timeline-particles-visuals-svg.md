@@ -316,6 +316,14 @@ public sealed class CursorDecoration : IPureVisualEffect<CursorDecorationData>
 
 `BehindText` 位于背景之后、文字之前；`AboveText` 位于文字、注音和提示之后。
 
+### 14.4 申请接管文字本体（SDK 2.9）
+
+清单同时声明 `visuals.replacement` 和 `visuals.textSurface`，用匹配申请目标的 `VisualTransform` 输出。在 Evaluate 中调用 `output.RequestReplacement(target)`。目标可为整行、字族、底字或独立字簇。宿主按装载与真实绘制单元仲裁，后写覆盖并报告 `ReplacementConflict`。相同实例不能重复申请同一个单元。最多 256 次申请和 65,536 个展开单元。
+
+在 EvaluateVisuals 中遍历 `frame.Replacements.GrantedTargets`。使用 `frame.TextSurfaces.Get(target, TextSurfaceParts.All)` 读取该目标的上游颜色。调用 `output.ReplaceWithMesh(target, mesh, surface)`，获权后必须完整提交。单纯接管本体不需要 Overlay 输出。只获部分单元时，`IsGranted` 对整行返回 false，可提交宿主给出的子目标。未接管的邻字及未选中的部件继续由原计划绘制。无法独立拆出的连字会明确报错。
+
+`Mesh.Fragments` 按行优先切成独立的四顶点片段，保留原表面 UV。每片一个画布坐标仿射矩阵，另可传逐片透明度。单行或单列可制作竖切与横切。完整恒等网格会沿用原字绘制，避免切片接缝。快门配置由工程控制，脚本只读取当前歌曲时间。详见[碎光与贯穿镜头](sdk-v2-p8-manual.md)。
+
 ## 15. 图片与 SVG 资源
 
 ### 15.1 资源目录

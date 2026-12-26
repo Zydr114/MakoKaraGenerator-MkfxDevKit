@@ -5,7 +5,7 @@ MakoKaraGenerator SDK v2（`.mkfx` / `packageVersion: 3`）独立开发者工具
 - 支持 **Linux x64** 与 **Windows x64**，免装 .NET SDK，内置完整 **Noto Serif CJK** 字库与 `.NET 10` 脚本编译参考集。
 - 后端编译器与渲染引擎通过 Git Submodule 直接复用 [`MakoKaraGenerator-App`](https://github.com/Zydr114/MakoKaraGenerator-App)。
 
-此分支内置 SDK 2.8.0，兼容 `2.0.x` 至 `2.8.x` 清单。执行 `mkfx --version` 可查看实际 SDK。基础模板仍声明 2.0.0。使用新功能时，按[作者指南](skills/mkfx-v2-authoring/SKILL.md)中的各批次手测说明选择版本、能力和输出。
+此分支内置 SDK 2.9.0，兼容 `2.0.x` 至 `2.9.x` 清单。执行 `mkfx --version` 可查看实际 SDK。基础模板仍声明 2.0.0。使用新功能时，按[作者指南](skills/mkfx-v2-authoring/SKILL.md)中的各批次手测说明选择版本、能力和输出。
 
 ## AI Agent 一键配置（推荐）
 
@@ -48,6 +48,8 @@ mkfx inspect dist/MyFx.mkfx --json                        # 导出归档结构�
 ```
 
 > 所有子命令支持 `--json` 输出；沙盒或 CI 环境可通过 `--cache-dir <目录>` 或 `MKFX_CACHE_DIR` 指定缓存目录。
+在 `verify.json` 的 `canvas` 中设置 `"motionBlur": {"enabled": true}`，即可让 verify 和 preview 采用居中 180°、8 个均匀子样本的工程快门。省略时默认关闭。完整范围与示例见[配置参考](skills/mkfx-v2-authoring/references/10-cli-and-verify-schema.md)。
+
 > `verify` 与 `preview` 内置多套程序化高清背景预设：`dark-stage`、`neon-stage`（别名 `material-stage`）、`sunset-stage`、`aurora-stage`、`sakura-stage`、`prism-studio`、`daylight-paper`、`checkerboard` 与 `solid`，可通过 `--background` 或 `verify.json` 按场景自由选用。
 
 ## 从源码构建（需 .NET 10 SDK）

@@ -24,6 +24,7 @@
 - **20.17 SDK 2.6 新类型**：`BlendMode`、`MaterialLayerHandle`、`MaterialPart`、`TextWrite.MaterialLayer`
 - **20.18 SDK 2.7 新类型及扩展成员**：`AudioFeatures`、`ParticleSource.Canvas`、`ParticleSource.Shape`、`Trail`、`Attachment`、`AudioMix`、`AudioRhythm`、`AudioRhythmEvent`、`AudioSpectrumSample`、`CapabilityNames`、`CursorEmissionPlan`、`EmitterSource`、`EmitterSourceKind`、`FrequencyScale`、`Motion`、`ParticleHead.Fixed`、`ParticleSchedule`、`ParticleSpace`、`RhythmEmissionPlan`、`Signal<T>`、`SpriteSheet`
 - **20.19 SDK 2.8 新类型及扩展成员**：`GeometrySample`、`Camera25D`、`CapabilityNames`、`DeclareContext`、`GeometryHistory`、`ProjectedPoint25D`、`TextOutput`、`TextSurface`、`TextSurfaceParts`、`TextSurfaces`、`TextWrite.Camera`、`TextWrite.Transform3D`、`Transform3D`、`VisualFrame`、`VisualOutput`、`VisualPrimitiveKind`
+- **20.20 SDK 2.9 新类型及扩展成员**：`CapabilityNames`、`Mesh`、`Replacements`、`TextOutput`、`TextWrite.Replacement`、`VisualFrame`、`VisualOutput`
 
 ---
 
@@ -4169,6 +4170,49 @@ sealed class TextWrite.MaterialLayer
 
 ```text
   value TextSurface = 10
+```
+
+### 20.20 SDK 2.9 新类型及扩展成员
+
+#### CapabilityNames
+
+```text
+  field const string VisualsReplacement = visuals.replacement
+```
+
+#### Mesh
+
+```text
+  method static Mesh2D Fragments(Rect2 bounds, int columns, int rows, ImmutableArray<Affine2> transforms, ImmutableArray<double> opacities = default)
+```
+
+#### Replacements
+
+```text
+  method bool IsGranted(TextTarget target)
+  property ImmutableArray<TextTarget> GrantedTargets { get; }
+```
+
+#### TextOutput
+
+```text
+  method void RequestReplacement(TextTarget target)
+```
+
+#### TextWrite.Replacement
+
+`RequestReplacement` 产生的写入记录，沿用 `TextWrite.Target`。构造由宿主控制。
+
+#### VisualFrame
+
+```text
+  property Replacements Replacements { get; }
+```
+
+#### VisualOutput
+
+```text
+  method void ReplaceWithMesh(TextTarget target, Mesh2D mesh, TextSurface surface)
 ```
 
 ## 21. 示例与源码索引

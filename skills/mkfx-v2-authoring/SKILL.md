@@ -8,7 +8,7 @@ description: >-
 
 # MKFX SDK v2 效果包开发与验收工作流（`mkfx` DevKit）
 
-面向开发者与“许愿式 Agent”的 MakoKaraGenerator SDK v2（`packageVersion: 3`、`sdkVersion: "2.0.0"` 至 `"2.8.0"`、`shaderProfile: "skia-ganesh-3.119.4-v2"`）完整闭环指南。所有操作统一通过单文件 CLI `mkfx` 完成。
+面向开发者与“许愿式 Agent”的 MakoKaraGenerator SDK v2（`packageVersion: 3`、`sdkVersion: "2.0.0"` 至 `"2.9.0"`、`shaderProfile: "skia-ganesh-3.119.4-v2"`）完整闭环指南。所有操作统一通过单文件 CLI `mkfx` 完成。
 
 用 `mkfx --version` 确认本地 SDK。初始化模板保留 2.0 兼容性。临时光、临时阴影、图权重和 `optionalRequires` 需要 2.1 或更高版本。按用到的最高能力选择清单次版本。
 
@@ -18,6 +18,9 @@ description: >-
 - [P5 手测 · SDK 2.6.0 临时材质层、浮点表面与字形光照](references/sdk-v2-p5-manual.md)。LayerProbe 从原样式叠色，LightProbe 演示有符号距离与法线。
 - [P6 手测 · SDK 2.7.0 音画联动与粒子](references/sdk-v2-p6-manual.md) · [新增 API](references/sdk-v2-p6-api.md)
 - [P7 手测 · SDK 2.8.0 投影、文字表面与残影](references/sdk-v2-p7-manual.md) · [新增 API](references/sdk-v2-p7-api.md)
+- [P8 手测 · SDK 2.9.0 本体替换、碎散与快门](references/sdk-v2-p8-manual.md) · [新增 API](references/sdk-v2-p8-api.md)
+
+音画联动可先选 `synthetic-120bpm` 夹具，再用主音轨复核。投影或残影要测切点两侧和重新装载。本体接管需要同时声明 `visuals.textSurface`、`visuals.replacement` 与目标的 `VisualTransform`，逐项提交获权结果。用 `canvas.motionBlur.enabled` 分别测试单时刻与多样本，比较透明输出和非顺序跳转，注意八次采样共享一帧的图元与历史预算。
 
 SDK 2.2 起可使用下列查询和作者库。
 

@@ -71,6 +71,7 @@
 {
   "schemaVersion": 1,
   "canvas": {
+    "motionBlur": { "enabled": false, "shutterAngle": 180, "sampleCount": 8, "samplePattern": "Uniform" },
     "width": 1280,
     "height": 720,
     "fps": 30
@@ -118,6 +119,7 @@
 | `fixture.preset` / `variants[].preset` | `"ja-standard"`（默认）、`"ja-ruby"`、`"zh-workshop"`、`"repeated-chorus"` |
 | `fixture.background` / `variants[].background` / `preview.background` | 内置背景预设名（见下方第 3.1 节：`checkerboard`、`dark-stage`、`neon-stage`/`material-stage`、`sunset-stage`、`aurora-stage`、`sakura-stage`、`prism-studio`、`daylight-paper`、`solid`）或相对 `verify.json` 的本地图片路径 |
 | `fixture.font` | `"embedded"`（默认内置完整 Noto Serif CJK）、本地 `.ttf/.otf/.ttc` 路径、或系统字体族名 |
+| `canvas.motionBlur` | 可选。verify 与 preview 均继承。默认关闭，角度 180°（0 到 360），8 个均匀样本（1 到 16），只支持 `Uniform`。若设置，使用上方 JSON 中的字段名。 |
 | `fixture.audioAnalysis` / `variants[].audioAnalysis` | `"none"`（无音频分析，测 `fallbackBpm`）或 `"synthetic-120bpm"`（120 BPM 合成低频/脉冲音频分析） |
 | `fixture.customLines` / `variants[].customLines` | 可选歌词数组（每项 `{text, startMs, endMs}`，按字均分单字时间）。**优先级**：变体显式 `customLines`（含显式 `null` 清空） > 变体显式 `preset`（自动忽略根 `fixture.customLines`，避免与 `ja-ruby` 等内置预设串行） > 根 `fixture.customLines` > 内置 `preset` |
 | `variants[].mount` | `"instance"`（`controller` / `graph` 默认）或 `"material"`（`material` 默认） |
