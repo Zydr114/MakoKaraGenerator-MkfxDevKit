@@ -1,0 +1,115 @@
+{
+  "packageVersion": 3,
+  "packageId": "lab.prism.corona",
+  "name": "熔金潮汐",
+  "version": "1.0.0",
+  "sdkVersion": "2.6.0",
+  "shaderProfile": "skia-ganesh-3.119.4-v2",
+  "files": [
+    {
+      "path": "graphs/corona.graph.json",
+      "role": "graph",
+      "sha256": "32d72acf30c45a6ab7d8fb9a5cf3ce9c7add2e0f7d6a8e15b43924bc7cb3fddf"
+    },
+    {
+      "path": "shaders/corona.program.json",
+      "role": "shaderProgram",
+      "sha256": "e3eaba37b58151b7a8b774a8fc00161e6a6f8532cbe0065a10827e91dee96f79"
+    },
+    {
+      "path": "shaders/corona.sksl",
+      "role": "shader",
+      "sha256": "33bfa77dc0020e0d3fd658a96a29576ddcf75833730da8cf086b9e5f142dd047"
+    },
+    {
+      "path": "README.md",
+      "role": "asset",
+      "sha256": "9b4f8f12b984b2c817ce8e20a44439eb06546f720232166637498942d20132fb"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "edgeWidth",
+      "type": "number",
+      "label": "倒角宽度（像素）",
+      "default": 3.2,
+      "min": 1,
+      "max": 8
+    },
+    {
+      "id": "polish",
+      "type": "number",
+      "label": "流光强度",
+      "default": 1.0,
+      "min": 0,
+      "max": 2
+    },
+    {
+      "id": "speed",
+      "type": "number",
+      "label": "流光速度",
+      "default": 1,
+      "min": 0,
+      "max": 3
+    },
+    {
+      "id": "halo",
+      "type": "number",
+      "label": "外辉强度",
+      "default": 0.65,
+      "min": 0,
+      "max": 1.4
+    },
+    {
+      "id": "warmth",
+      "type": "number",
+      "label": "已唱鎏金比例",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    }
+  ],
+  "exports": [
+    {
+      "id": "corona",
+      "kind": "graph",
+      "name": "熔金潮汐",
+      "graph": "graphs/corona.graph.json",
+      "parameters": [
+        "edgeWidth",
+        "polish",
+        "speed",
+        "halo",
+        "warmth"
+      ],
+      "bindingKinds": [
+        "project",
+        "branch",
+        "lines",
+        "clips",
+        "node"
+      ],
+      "outputs": [
+        {
+          "id": "line-color",
+          "kind": "ImageGraph",
+          "target": "line",
+          "requires": [],
+          "dependsOn": []
+        }
+      ]
+    }
+  ],
+  "requires": [
+    "image.graph",
+    "graph.space.local",
+    "shader.stdlib.v1",
+    "graph.surface.float",
+    "material.glyphSdf",
+    "graph.nodes.v2"
+  ],
+  "lineExit": {
+    "durationUs": 0
+  },
+  "emitters": []
+}

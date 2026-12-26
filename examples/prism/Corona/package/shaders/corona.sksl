@@ -1,0 +1,44 @@
+uniform shader aura;
+uniform shader original;
+uniform shader ink;
+uniform shader sung;
+uniform float edgeWidth;
+uniform float polish;
+uniform float speed;
+uniform float halo;
+uniform float warmth;
+
+// A studio reflection with a sharp horizon and two moving strip lights.
+float beam(float x, float k) { return exp(-x*x*k); }
+half4 main(float2 p) {
+    float a = ink.eval(p).a;
+    float performed = clamp(sung.eval(p).a / max(0.002,a), 0., 1.) * warmth;
+    float4 src = original.eval(p);
+    float dist = mako.glyphDistance;
+    float3 normal = mako.glyphNormal;
+    float2 uv = clamp(mako.glyphUV, -0.2, 1.2);
+    float2 line = mako.lineUV;
+    float t = mako.time * speed;
+    float rim = 1.0 - smoothstep(0., edgeWidth, abs(dist));
+    float slope = dot(normal.xy, float2(-0.58,-0.81));
+    float horizon = uv.y + 0.08*sin(line.x*10. - t*1.7) - 0.11*uv.x + slope*rim*.19;
+    float band = 0.5+0.5*cos(6.28318*(line.x*1.12 + .06*uv.y - t*.43));
+    float spec = pow(band, 24.) + .45*pow(band, 130.);
+    float sky = .18 + .5 * (1. - smoothstep(.42,.46,horizon))
+        + .85*beam(horizon-.39,160.) + .52*beam(horizon-.81,58.);
+    float3 low = mix(float3(.038,.035,.185),float3(.29,.041,.005),performed);
+    float3 mid = mix(float3(.24,.66,1.1),float3(1.23,.51,.044),performed);
+    float3 hi = mix(float3(.76,1.,1.),float3(1.,.96,.61),performed);
+    float3 metal = mix(low,mid,clamp(sky,0.,1.));
+    metal += hi*(max(0.,sky-.73)*1.45 + polish*spec*.8);
+    metal *= 1. - rim*.68*clamp(-slope*1.8,0.,1.);
+    metal += rim*(.13+max(0.,slope)*2.)*hi;
+    float outside = max(0.,dist);
+    float lineGlow = (1. - smoothstep(0.6,1.55,outside))*.86;
+    float bloom = halo * exp(-outside*.19) * (.52 + polish*spec*.36) * (1. - smoothstep(14.,23.,outside));
+    float3 accent = mix(float3(.24,.32,1.),float3(1.,.32,.036),smoothstep(.003,.12,aura.eval(p).a)*warmth);
+    float baseA = max(src.a, max(lineGlow, clamp(bloom,0.,1.)));
+    float3 underneath = src.rgb*.12 + accent*bloom*.54 + hi*lineGlow*.22;
+    float alpha = a + baseA*(1.-a);
+    return half4(max(float3(0.),metal*a + underneath*(1.-a)), clamp(alpha,0.,1.));
+}

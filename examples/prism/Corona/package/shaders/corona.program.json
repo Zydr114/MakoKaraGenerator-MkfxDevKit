@@ -1,0 +1,45 @@
+{
+  "programVersion": 1,
+  "source": "shaders/corona.sksl",
+  "profile": "skia-raster-3.119.4-v1",
+  "uniforms": [
+    {
+      "name": "edgeWidth",
+      "type": "float"
+    },
+    {
+      "name": "polish",
+      "type": "float"
+    },
+    {
+      "name": "speed",
+      "type": "float"
+    },
+    {
+      "name": "halo",
+      "type": "float"
+    },
+    {
+      "name": "warmth",
+      "type": "float"
+    }
+  ],
+  "children": [
+    {
+      "name": "original",
+      "type": "color"
+    },
+    {
+      "name": "sung",
+      "type": "coverage"
+    },
+    {
+      "name": "ink",
+      "type": "coverage"
+    },
+    {
+      "name": "aura",
+      "type": "color"
+    }
+  ]
+}
