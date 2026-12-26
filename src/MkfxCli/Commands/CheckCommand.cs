@@ -201,6 +201,10 @@ internal static class CheckCommand
 
         foreach (string cap in definition.Contents.Requires)
         {
+            if (cap == "graph.params.dynamic" && !declaredOutputs.Any(o =>
+                o.Kind == "ImageGraph" && o.Target is "tokenFamily" or "line" or "textMark" or "group"
+                || o.Kind == "StyleModulation" && o.Target is "tokenFamily" or "baseToken" or "textMark"))
+                errors.Add("graph.params.dynamic 需要 ImageGraph 图输出或 StyleModulation 材质输出。");
             (string kind, string[] targets)? expected = cap switch
             {
                 "cluster.affine" or "cluster.warp" => ("VisualTransform", ["cluster"]),

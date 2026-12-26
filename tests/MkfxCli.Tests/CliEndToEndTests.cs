@@ -440,6 +440,23 @@ public sealed class CliEndToEndTests : IDisposable
     }
 
     [Fact]
+    public async Task CheckRequiresGraphOrMaterialOutputForDynamicSlots()
+    {
+        string target = Path.Combine(_tempRoot, "Dynamic");
+        Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller", "--flat")).ExitCode);
+        string path = Path.Combine(target, "manifest.json");
+        var manifest = JsonNode.Parse(await File.ReadAllTextAsync(path))!.AsObject();
+        manifest["sdkVersion"] = "2.4.0";
+        manifest["requires"] = new JsonArray("token.affine", "graph.params.dynamic");
+        var outputs = manifest["exports"]![0]!["outputs"]!.AsArray();
+        outputs.RemoveAt(1);
+        await File.WriteAllTextAsync(path, manifest.ToJsonString());
+        var missing = await RunCliAsync("check", target, "--json");
+        Assert.Equal(1, missing.ExitCode);
+        Assert.Contains("graph.params.dynamic", missing.Stdout);
+    }
+
+    [Fact]
     public async Task CheckRejectsSdk21TransientAndWeightedWritesWithoutOutputs()
     {
         string target = Path.Combine(_tempRoot, "MissingOutputs");

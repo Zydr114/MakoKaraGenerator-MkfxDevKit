@@ -8,10 +8,11 @@ description: >-
 
 # MKFX SDK v2 效果包开发与验收工作流（`mkfx` DevKit）
 
-面向开发者与“许愿式 Agent”的 MakoKaraGenerator SDK v2（`packageVersion: 3`、`sdkVersion: "2.0.0"` 至 `"2.3.0"`、`shaderProfile: "skia-ganesh-3.119.4-v2"`）完整闭环指南。所有操作统一通过单文件 CLI `mkfx` 完成。
+面向开发者与“许愿式 Agent”的 MakoKaraGenerator SDK v2（`packageVersion: 3`、`sdkVersion: "2.0.0"` 至 `"2.4.0"`、`shaderProfile: "skia-ganesh-3.119.4-v2"`）完整闭环指南。所有操作统一通过单文件 CLI `mkfx` 完成。
 
 用 `mkfx --version` 确认本地 SDK。初始化模板保留 2.0 兼容性。临时光、临时阴影、图权重和 `optionalRequires` 需要 2.1 或更高版本。使用下列接口需要 SDK 2.2.0 或更高版本。
 
+- [P3 手测 · SDK 2.4.0 局部纹理与连续参数](references/sdk-v2-p3-manual.md)
 - SDK 2.3 提供 [字形轮廓、Path2 与扫字交点探针](references/sdk-v2-p2-manual.md)。`frame.Shapes` 需要 `geometry.outline`，`frame.Sweep` 需要 `sweep.ink`。只读查询无需额外写入目标。SDK 自带的 `TryGetOutline`、`TryArrivalTime`、`TryAge` 可使用 `out var`。
 - 逐簇动画先按 `load.Line.BindingId` 定位，再用 `frame.Text.Select().InLoad(load.Line.BindingId).BaseOnly().WithInk().IndependentOnly().InVisualOrder()` 筛选。时间起点用 `load.RevealTimeUs`。保留原有 `frame.Geometry` 数组，索引入口为 `frame.GeometryIndex`。
 - `Animation`、`Window`、`Stagger`、`Ease`、`MathEx`、`Noise` 均按显式输入求值。窗口压缩用 `Window.Fit`，写透明度前对过冲曲线限幅。详见[作者库](references/01-manifest-and-basics.md)。

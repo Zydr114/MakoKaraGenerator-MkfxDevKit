@@ -19,6 +19,7 @@
 - **20.12 文字、光效与图绑定**：`GlowScope`、`GlowSlot`、`GraphBindingHandle`、`TextGeometryIndex`、`TextSelector`、`TextSingingPhase`、`TextWrite.TransientGlow`、`TextWrite.TransientShadow`
 - **20.13 时间线事件**：`FrameEvent`、`FrameEventFilter`、`FrameEventKind`、`FrameEvents`
 - **20.14 SDK 2.3 新类型**：`Contour`、`FrameShapes`、`GlyphOutline`、`GlyphOutlineStatus`、`InkSpan`、`Path2`、`Path2Builder`、`PathFillRule`、`PathSample`、`PathSegment`、`SweepField`、`SweepIndex`、`SweepSegment`
+- **20.15 SDK 2.4 新类型**：`ColorSlot`、`Float2Slot`、`Float3Slot`、`Float4Slot`、`FloatSlot`、`GraphResource`、`MaterialResource`、`ShaderBindingHandle`、`ShaderResource`、`ShaderSlot`、`TextureSlot`
 
 ---
 
@@ -52,6 +53,10 @@ sealed class BaseTokenTransform
 
 ```text
 static class CapabilityNames
+  field const string GraphParamsDynamic = "graph.params.dynamic"
+  field const string GraphSpaceLocal = "graph.space.local"
+  field const string MaterialLocalUV = "material.localUV"
+  field const string ShaderStdlibV1 = "shader.stdlib.v1"
   field const string GeometryOutline = "geometry.outline"
   field const string SweepInk = "sweep.ink"
   field const string ClusterAffine = "cluster.affine"
@@ -201,6 +206,9 @@ struct TextFrame
 
 ```text
 sealed class TextOutput
+  method ShaderBindingHandle AppendGraph(TextTarget target, GraphResource graph, double weight = 1)
+  method ShaderBindingHandle BindMaterial(TextTarget target, MaterialSlot slot, MaterialResource material)
+  method void SetGraphWeight(ShaderBindingHandle binding, double weight)
   method GraphBindingHandle AppendGraph(TextTarget target, GraphBindingValue graph, double weight = 1)
   method GraphBindingHandle AppendGraph(TextTarget target, GraphHandle graph, double weight = 1)
   method void AddGlow(TextTarget target, TextState state, GlowValue glow, double weight = 1)
@@ -2861,6 +2869,8 @@ enum OverlayLayer
 
 ```text
 sealed class ResourceCatalog
+  method GraphResource Graph(string exportId, ParameterValues? parameters = null)
+  method MaterialResource Material(string exportId, ParameterValues? parameters = null)
   ctor (string packageId, string revision, ImmutableArray<string> materials, ImmutableArray<string> graphs, ImmutableArray<string> images)
   ctor (string packageId, string revision, ImmutableArray<string> materials, ImmutableArray<string> graphs, ImmutableArray<string> images, ImmutableArray<string> vectors, ImmutableDictionary<string, ImmutableArray<string>> sprites)
   method GraphHandle GetGraph(string exportId)
@@ -2943,6 +2953,7 @@ struct TrailPoint
 
 ```text
 sealed class UniformValue
+  property ImageHandle? Image { get; }
   method static UniformValue Array(IEnumerable<UniformValue> values)
   method static UniformValue Color(ColorRgba value)
   method static UniformValue Float(double value)
@@ -2961,6 +2972,7 @@ sealed class UniformValue
 
 ```text
 enum UniformValueKind
+  value Texture = 7
   value Color = 5
   value Float = 0
   value Float2 = 1
@@ -3522,6 +3534,93 @@ struct SweepSegment
   property TimeRange TimeRange { get; init; }
   property double EndProgress { get; init; }
   property double StartProgress { get; init; }
+```
+
+### 20.15 SDK 2.4 新类型
+
+#### ColorSlot
+
+```text
+sealed class ColorSlot
+```
+
+#### Float2Slot
+
+```text
+sealed class Float2Slot
+```
+
+#### Float3Slot
+
+```text
+sealed class Float3Slot
+```
+
+#### Float4Slot
+
+```text
+sealed class Float4Slot
+```
+
+#### FloatSlot
+
+```text
+sealed class FloatSlot
+```
+
+#### GraphResource
+
+```text
+sealed class GraphResource
+  property GraphHandle Handle { get; }
+```
+
+#### MaterialResource
+
+```text
+sealed class MaterialResource
+  property MaterialHandle Handle { get; }
+  property MaterialValue Value { get; }
+```
+
+#### ShaderBindingHandle
+
+```text
+sealed class ShaderBindingHandle
+  method void Set(ColorSlot slot, ColorRgba value)
+  method void Set(Float2Slot slot, Vector2 value)
+  method void Set(Float2Slot slot, double x, double y)
+  method void Set(Float3Slot slot, double x, double y, double z)
+  method void Set(Float4Slot slot, double x, double y, double z, double w)
+  method void Set(FloatSlot slot, double value)
+  method void Set(TextureSlot slot, ImageHandle image)
+```
+
+#### ShaderResource
+
+```text
+abstract class ShaderResource
+  method ColorSlot Color(string nodeId, string name)
+  method Float2Slot Float2(string nodeId, string name)
+  method Float3Slot Float3(string nodeId, string name)
+  method Float4Slot Float4(string nodeId, string name)
+  method FloatSlot Float(string nodeId, string name)
+  method TextureSlot Texture(string nodeId, string name)
+  property ParameterValues Parameters { get; }
+```
+
+#### ShaderSlot
+
+```text
+abstract class ShaderSlot
+  property string Name { get; }
+  property string NodeId { get; }
+```
+
+#### TextureSlot
+
+```text
+sealed class TextureSlot
 ```
 
 ## 21. 示例与源码索引
