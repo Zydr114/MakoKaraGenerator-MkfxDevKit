@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "motionBlur": {
+      "enabled": true,
+      "shutterAngle": 180,
+      "sampleCount": 8,
+      "samplePattern": "Uniform"
+    }
+  },
+  "fixture": {
+    "preset": "zh-workshop",
+    "background": "sunset-stage",
+    "font": "embedded",
+    "audioAnalysis": "none",
+    "ruby": false,
+    "customLines": [
+      {
+        "text": "夜风拨动星弦",
+        "startMs": 2000,
+        "endMs": 5600
+      },
+      {
+        "text": "银河落在指尖",
+        "startMs": 6600,
+        "endMs": 10200
+      }
+    ],
+    "fontSizePx": 150
+  },
+  "variants": [
+    {
+      "name": "default",
+      "exportId": "loom",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {},
+      "timesMs": [
+        2210,
+        2390,
+        2540,
+        2780,
+        5600,
+        5770,
+        5900,
+        6040
+      ],
+      "preview": {
+        "startMs": 1900,
+        "durationMs": 4500,
+        "coverMs": 2440,
+        "background": "sunset-stage"
+      }
+    },
+    {
+      "name": "ruby",
+      "exportId": "loom",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {
+        "strips": 24,
+        "reach": 0.16
+      },
+      "timesMs": [
+        2290,
+        2560,
+        3120,
+        5070,
+        5220,
+        5380
+      ],
+      "preview": {
+        "startMs": 1900,
+        "durationMs": 4500,
+        "coverMs": 2440,
+        "background": "sunset-stage"
+      },
+      "background": "sakura-stage",
+      "preset": "ja-ruby",
+      "ruby": true
+    }
+  ]
+}

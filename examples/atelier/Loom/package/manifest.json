@@ -1,0 +1,91 @@
+{
+  "packageVersion": 3,
+  "packageId": "lab.atelier.loom",
+  "name": "云锦穿梭",
+  "version": "1.0.0",
+  "sdkVersion": "2.9.0",
+  "shaderProfile": "skia-ganesh-3.119.4-v2",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "asset",
+      "sha256": "992eb64164a245aa250402667e656ef69c3a3e692b2a3c1ac718791afa5e2608"
+    },
+    {
+      "path": "src/Loom.cs",
+      "role": "csharp",
+      "sha256": "5a9d897ecf6e5de04d3bfa990e3aa8f4dd62795ddc3dd22746bbb5a6a82c5421"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "weave",
+      "type": "number",
+      "label": "织入时长 (ms)",
+      "default": 840,
+      "min": 200,
+      "max": 1600
+    },
+    {
+      "id": "strips",
+      "type": "number",
+      "label": "经线条数（取整）",
+      "default": 40,
+      "min": 12,
+      "max": 72
+    },
+    {
+      "id": "reach",
+      "type": "number",
+      "label": "上下行程（相对画高）",
+      "default": 0.24,
+      "min": 0.05,
+      "max": 0.4
+    },
+    {
+      "id": "curl",
+      "type": "number",
+      "label": "抽丝波幅（相对画高）",
+      "default": 0.09,
+      "min": 0,
+      "max": 0.18
+    }
+  ],
+  "exports": [
+    {
+      "id": "loom",
+      "kind": "controller",
+      "name": "云锦穿梭",
+      "entryType": "Loom",
+      "parameters": [
+        "weave",
+        "strips",
+        "reach",
+        "curl"
+      ],
+      "bindingKinds": [
+        "project",
+        "branch",
+        "lines"
+      ],
+      "outputs": [
+        {
+          "id": "weave",
+          "kind": "VisualTransform",
+          "target": "line",
+          "requires": [],
+          "dependsOn": []
+        }
+      ]
+    }
+  ],
+  "requires": [
+    "visuals.textSurface",
+    "visuals.replacement",
+    "line.exit"
+  ],
+  "emitters": [],
+  "lineExit": {
+    "durationUs": 520000
+  }
+}
