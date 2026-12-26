@@ -450,6 +450,9 @@ public sealed class CliEndToEndTests : IDisposable
     [InlineData("2.6.0", "material.layer.transient")]
     [InlineData("2.7.0", "particles.sources.v2")]
     [InlineData("2.7.0", "particles.attachment")]
+    [InlineData("2.8.0", "visuals.textSurface")]
+    [InlineData("2.8.0", "visuals.afterimages")]
+    [InlineData("2.8.0", "transform.25d")]
     public async Task CheckRejectsMissingEffectOutput(string version, string capability)
     {
         string target = Path.Combine(_tempRoot, "Dynamic");
@@ -459,7 +462,7 @@ public sealed class CliEndToEndTests : IDisposable
         manifest["sdkVersion"] = version;
         manifest["requires"] = new JsonArray("token.affine", capability);
         var outputs = manifest["exports"]![0]!["outputs"]!.AsArray();
-        outputs.RemoveAt(1);
+        outputs.RemoveAt(capability == "transform.25d" ? 0 : 1);
         await File.WriteAllTextAsync(path, manifest.ToJsonString());
         var missing = await RunCliAsync("check", target, "--json");
         Assert.Equal(1, missing.ExitCode);

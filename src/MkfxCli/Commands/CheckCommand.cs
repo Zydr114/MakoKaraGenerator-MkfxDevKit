@@ -207,6 +207,8 @@ internal static class CheckCommand
                 errors.Add("graph.params.dynamic 需要 ImageGraph 图输出或 StyleModulation 材质输出。");
             (string kind, string[] targets)? expected = cap switch
             {
+                "transform.25d" => ("VisualTransform", ["tokenFamily", "baseToken", "line", "group", "cluster", "textMark"]),
+                "visuals.textSurface" or "visuals.afterimages" => ("Overlay", ["canvas"]),
                 "geometry.deformer" => ("VisualTransform", ["tokenFamily", "baseToken", "cluster", "textMark"]),
                 "particles.sources.v2" or "particles.attachment" or "visuals.dynamicPath" or "visuals.mesh2d" or "visuals.ribbon" or "visuals.polyline" or "visuals.instances" or "visuals.layers.extended"
                     => ("Overlay", ["canvas"]),
