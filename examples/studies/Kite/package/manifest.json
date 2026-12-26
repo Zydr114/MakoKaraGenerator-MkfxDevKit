@@ -1,0 +1,129 @@
+{
+  "packageVersion": 3,
+  "packageId": "lab.studies.kite",
+  "name": "风起纸鸢",
+  "version": "1.0.0",
+  "sdkVersion": "2.5.0",
+  "shaderProfile": "skia-ganesh-3.119.4-v2",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "asset",
+      "sha256": "3c34b841bfbe8672b8c2d2634e787239e959b93f1fef3f6cd36861e0f96e0d44"
+    },
+    {
+      "path": "src/Kite.cs",
+      "role": "csharp",
+      "sha256": "2612dc984e9837d2eb8f658efd69285952e9ba959b9170ef74a09c0697dbeaf5"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "size",
+      "type": "number",
+      "label": "纸鸢半径 (px)",
+      "default": 25,
+      "min": 9,
+      "max": 65
+    },
+    {
+      "id": "jump",
+      "type": "number",
+      "label": "跃升高度 (px)",
+      "default": 32,
+      "min": 0,
+      "max": 96
+    },
+    {
+      "id": "tail",
+      "type": "number",
+      "label": "尾带长度 (px)",
+      "default": 115,
+      "min": 30,
+      "max": 260
+    },
+    {
+      "id": "spring",
+      "type": "number",
+      "label": "字形弹性",
+      "default": 0.38,
+      "min": 0,
+      "max": 0.62
+    }
+  ],
+  "exports": [
+    {
+      "id": "kite",
+      "kind": "controller",
+      "name": "风起纸鸢",
+      "entryType": "Kite",
+      "parameters": [
+        "size",
+        "jump",
+        "tail",
+        "spring"
+      ],
+      "bindingKinds": [
+        "project",
+        "branch",
+        "lines",
+        "tokens",
+        "clips",
+        "node"
+      ],
+      "outputs": [
+        {
+          "id": "fold",
+          "kind": "VisualTransform",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        },
+        {
+          "id": "tint",
+          "kind": "StyleModulation",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        },
+        {
+          "id": "tail",
+          "kind": "Overlay",
+          "target": "canvas",
+          "requires": [
+            "visuals.ribbon"
+          ],
+          "dependsOn": []
+        },
+        {
+          "id": "bows",
+          "kind": "Overlay",
+          "target": "canvas",
+          "requires": [
+            "visuals.instances"
+          ],
+          "dependsOn": []
+        },
+        {
+          "id": "kite",
+          "kind": "Overlay",
+          "target": "canvas",
+          "requires": [
+            "visuals.instances"
+          ],
+          "dependsOn": []
+        }
+      ]
+    }
+  ],
+  "requires": [
+    "geometry.deformer",
+    "style.fill",
+    "visuals.instances",
+    "visuals.ribbon"
+  ],
+  "lineExit": {
+    "durationUs": 0
+  },
+  "emitters": []
+}
