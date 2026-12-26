@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30
+  },
+  "fixture": {
+    "preset": "zh-workshop",
+    "background": "dark-stage",
+    "font": "embedded",
+    "audioAnalysis": "synthetic-120bpm",
+    "ruby": false,
+    "customLines": [
+      {
+        "text": "夜风拨动星弦",
+        "startMs": 2000,
+        "endMs": 5600
+      },
+      {
+        "text": "银河落在指尖",
+        "startMs": 6600,
+        "endMs": 10200
+      }
+    ],
+    "fontSizePx": 150
+  },
+  "variants": [
+    {
+      "name": "default",
+      "exportId": "radio",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {},
+      "timesMs": [
+        2020,
+        2180,
+        2510,
+        3360,
+        4020,
+        5230
+      ],
+      "preview": {
+        "startMs": 1900,
+        "durationMs": 4500,
+        "coverMs": 3020,
+        "background": "dark-stage"
+      }
+    },
+    {
+      "name": "ruby",
+      "exportId": "radio",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {
+        "gain": 4.2
+      },
+      "timesMs": [
+        2120,
+        2380,
+        2620,
+        3250,
+        3900,
+        4820
+      ],
+      "preview": {
+        "startMs": 1900,
+        "durationMs": 4500,
+        "coverMs": 3020,
+        "background": "dark-stage"
+      },
+      "background": "prism-studio",
+      "preset": "ja-ruby",
+      "ruby": true
+    },
+    {
+      "name": "no-audio",
+      "exportId": "radio",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {},
+      "timesMs": [
+        2200,
+        3550,
+        4200
+      ],
+      "preview": {
+        "startMs": 1900,
+        "durationMs": 4500,
+        "coverMs": 3020,
+        "background": "dark-stage"
+      },
+      "audioAnalysis": "none"
+    }
+  ]
+}

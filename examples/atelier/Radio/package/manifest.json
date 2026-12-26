@@ -1,0 +1,100 @@
+{
+  "packageVersion": 3,
+  "packageId": "lab.atelier.radio",
+  "name": "夜航电台",
+  "version": "1.0.0",
+  "sdkVersion": "2.7.0",
+  "shaderProfile": "skia-ganesh-3.119.4-v2",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "asset",
+      "sha256": "0edd403772618eb453b0e06a6c21783d8c8c41b334b9f36ef35a798e82e539ab"
+    },
+    {
+      "path": "src/Radio.cs",
+      "role": "csharp",
+      "sha256": "9ded6516887ccc5d2201e3d402e150f5f30eb1eef0e53eed7afb8d05a6e700b5"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "gain",
+      "type": "number",
+      "label": "频谱增益",
+      "default": 2.4,
+      "min": 0.25,
+      "max": 9
+    },
+    {
+      "id": "height",
+      "type": "number",
+      "label": "灯带高度（字高倍数）",
+      "default": 0.52,
+      "min": 0.12,
+      "max": 0.95
+    },
+    {
+      "id": "release",
+      "type": "number",
+      "label": "低音回落 (ms)",
+      "default": 175,
+      "min": 30,
+      "max": 620
+    },
+    {
+      "id": "gap",
+      "type": "number",
+      "label": "字下间距（字高倍数）",
+      "default": 0.22,
+      "min": 0.05,
+      "max": 0.8
+    }
+  ],
+  "exports": [
+    {
+      "id": "radio",
+      "kind": "controller",
+      "name": "夜航电台",
+      "entryType": "Radio",
+      "parameters": [
+        "gain",
+        "height",
+        "release",
+        "gap"
+      ],
+      "bindingKinds": [
+        "project",
+        "branch",
+        "lines"
+      ],
+      "outputs": [
+        {
+          "id": "face",
+          "kind": "StyleModulation",
+          "target": "tokenFamily",
+          "requires": [],
+          "dependsOn": []
+        },
+        {
+          "id": "meter",
+          "kind": "Overlay",
+          "target": "canvas",
+          "requires": [
+            "visuals.segments"
+          ],
+          "dependsOn": []
+        }
+      ]
+    }
+  ],
+  "requires": [
+    "audio.spectrum",
+    "style.fill",
+    "visuals.segments"
+  ],
+  "emitters": [],
+  "lineExit": {
+    "durationUs": 0
+  }
+}
