@@ -329,6 +329,49 @@ public sealed class CliEndToEndTests : IDisposable
         Assert.True(okCheck.ExitCode == 0, $"check should pass after declaring VisualTransform/cluster:\n{okCheck.Stdout}\n{okCheck.Stderr}");
     }
 
+    [Theory]
+    [InlineData("line")]
+    [InlineData("cluster")]
+    public async Task CheckOpacityUsesOnlyActiveOutputsAndRequiresPermission(string target)
+    {
+        string package = Path.Combine(_tempRoot, "Optional");
+        Assert.Equal(0, (await RunCliAsync("init", package, "--template", "controller", "--flat")).ExitCode);
+        string file = Path.Combine(package, "manifest.json");
+        var manifest = JsonNode.Parse(await File.ReadAllTextAsync(file))!.AsObject();
+        var outputs = manifest["exports"]![0]!["outputs"]!.AsArray();
+        string capability = target + ".opacity";
+        var opacity = new JsonObject
+        {
+            ["id"] = "opacity", ["kind"] = "StyleModulation", ["target"] = target,
+            ["requires"] = new JsonArray(), ["dependsOn"] = new JsonArray(),
+        };
+        outputs.Add(opacity);
+        manifest["sdkVersion"] = "2.2.0";
+        await File.WriteAllTextAsync(file, manifest.ToJsonString());
+        var denied = await RunCliAsync("check", package, "--json");
+        Assert.Equal(1, denied.ExitCode);
+        Assert.Contains(capability, denied.Stdout);
+
+        manifest["optionalRequires"] = new JsonArray(new JsonObject
+        {
+            ["capability"] = capability,
+            ["fallback"] = new JsonObject { ["kind"] = "authorBranch", ["outputs"] = new JsonArray("transform", "glow") },
+        });
+        opacity["requires"] = new JsonArray(capability);
+        await File.WriteAllTextAsync(file, manifest.ToJsonString());
+        Assert.Equal(0, (await RunCliAsync("check", package)).ExitCode);
+
+        opacity["target"] = "tokenFamily";
+        await File.WriteAllTextAsync(file, manifest.ToJsonString());
+        var wrongTarget = await RunCliAsync("check", package, "--json");
+        Assert.Equal(1, wrongTarget.ExitCode);
+        Assert.Contains("StyleModulation/" + target, wrongTarget.Stdout);
+
+        manifest["sdkVersion"] = "2.1.0";
+        await File.WriteAllTextAsync(file, manifest.ToJsonString());
+        Assert.Equal(0, (await RunCliAsync("check", package)).ExitCode);
+    }
+
     [Fact]
     public async Task CheckAndVerifySdk22OpacityWithTimedRubyEvents()
     {

@@ -178,6 +178,21 @@ internal static class CheckCommand
         if (definition.Controllers.Length == 0)
             return;
 
+        // 遵循引擎为每个控制器解析出的有效分支，避免旧 SDK 的回退输出被当成缺少新能力。
+        foreach (var controller in definition.Controllers)
+        {
+            foreach (string target in new[] { "line", "cluster" })
+            {
+                string capability = target + ".opacity";
+                bool writes = controller.Outputs.Any(o => o.Kind == "StyleModulation" && o.Target == target);
+                if (writes && !controller.Capabilities.Contains(capability))
+                    errors.Add($"控制器 {controller.Id} 的 StyleModulation/{target} 输出缺少能力 '{capability}'。");
+                if (!writes && !definition.Requires.Contains(capability)
+                    && controller.Outputs.Any(o => o.Requires.Contains(capability)))
+                    errors.Add($"控制器 {controller.Id} 启用了可选能力 '{capability}'，但缺少 StyleModulation/{target} 输出。");
+            }
+        }
+
         // 汇总所有控制器导出声明的 (Kind, Target) 组合，避免等到工坊渲染才触发 UndeclaredPackageOutput
         var declaredOutputs = definition.Controllers
             .SelectMany(c => c.Outputs)
