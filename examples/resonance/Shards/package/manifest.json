@@ -1,0 +1,53 @@
+{
+  "packageVersion": 3,
+  "packageId": "lab.resonance.shards",
+  "name": "碎光",
+  "version": "1.0.0",
+  "sdkVersion": "2.9.0",
+  "shaderProfile": "skia-ganesh-3.119.4-v2",
+  "files": [
+    {
+      "path": "README.md",
+      "role": "asset",
+      "sha256": "6fef02f14295f0b94086aa31c1bba4a32324dd2b30072721bd305c9d5dd2b3ea"
+    },
+    {
+      "path": "src/Shards.cs",
+      "role": "csharp",
+      "sha256": "56313659b4e73b146055e2302855a018e416daa34329541de92cf938a43ef9cc"
+    }
+  ],
+  "parameters": [],
+  "exports": [
+    {
+      "id": "shards",
+      "kind": "controller",
+      "name": "碎光",
+      "entryType": "Shards",
+      "parameters": [],
+      "bindingKinds": [
+        "project",
+        "branch",
+        "lines"
+      ],
+      "outputs": [
+        {
+          "id": "pieces",
+          "kind": "VisualTransform",
+          "target": "line",
+          "requires": [],
+          "dependsOn": []
+        }
+      ]
+    }
+  ],
+  "requires": [
+    "line.exit",
+    "visuals.replacement",
+    "visuals.textSurface"
+  ],
+  "emitters": [],
+  "lineExit": {
+    "durationUs": 400000
+  }
+}

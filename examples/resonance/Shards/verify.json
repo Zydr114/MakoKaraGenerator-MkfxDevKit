@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30
+  },
+  "fixture": {
+    "preset": "zh-workshop",
+    "background": "prism-studio",
+    "font": "embedded",
+    "audioAnalysis": "none",
+    "ruby": false,
+    "customLines": [
+      {
+        "text": "星辰浮上海面",
+        "startMs": 8000,
+        "endMs": 10800
+      },
+      {
+        "text": "微风翻过山岭",
+        "startMs": 10800,
+        "endMs": 14400
+      }
+    ],
+    "fontSizePx": 128
+  },
+  "variants": [
+    {
+      "name": "default",
+      "exportId": "shards",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {},
+      "timesMs": [
+        10000,
+        10400,
+        10799,
+        10800,
+        10950,
+        11199,
+        11200
+      ],
+      "preview": {
+        "startMs": 9000,
+        "durationMs": 3400,
+        "coverMs": 10750,
+        "background": "dark-stage"
+      }
+    },
+    {
+      "name": "ruby",
+      "exportId": "shards",
+      "mount": "instance",
+      "binding": "project",
+      "overrides": {},
+      "timesMs": [
+        10000,
+        10400,
+        10799,
+        10800,
+        10950,
+        11199,
+        11200
+      ],
+      "preview": {
+        "startMs": 9000,
+        "durationMs": 3400,
+        "coverMs": 10750,
+        "background": "dark-stage"
+      },
+      "preset": "ja-ruby",
+      "ruby": true,
+      "background": "aurora-stage"
+    }
+  ]
+}
