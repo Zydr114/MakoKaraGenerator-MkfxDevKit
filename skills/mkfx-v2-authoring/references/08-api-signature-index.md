@@ -6,15 +6,18 @@
 
 ## 快速类型名索引（先查准确类名，再按 `#### <类名>` grep）
 
-- **20.1 入口与帧读写**：`BaseTokenStyle`、`BaseTokenTransform`、`CapabilityNames`、`DeclareContext`、`IPureKaraokeEffect`、`IPureKaraokeEffect<TPrepared>`、`IPureVisualEffect`、`IPureVisualEffect<TPrepared>`、`PreparedEffect`、`TextClusterTransform`、`TextFrame`、`TextOutput`、`TextOutputSnapshot`、`TextState`、`TextTarget`、`TextWrite`、`VisualFrame`、`VisualOutput`
-- **20.2 参数、曲线与随机**：`CurveValue`、`DeterministicRandom`、`EasingKind`、`ParameterValue`、`ParameterValues`
-- **20.3 源歌词、场景、绑定与身份**：`BindingId`、`BranchId`、`ClipId`、`ContentCatalog`、`CueId`、`CursorTrackId`、`DisplayPhase`、`DrawUnitId`、`EffectBinding`、`EffectInstanceId`、`EmitterId`、`EventId`、`FrameGroup`、`FrameLine`、`FrameMark`、`FramePresentations`、`FrameToken`、`LineId`、`NodeId`、`NodeLayoutKind`、`OccurrenceId`、`OutputId`、`PerformerId`、`ProgramId`、`RubyId`、`SceneCatalog`、`SceneNodeKind`、`SourceBranch`、`SourceClip`、`SourceCue`、`SourceLine`、`SourceNode`、`SourcePerformer`、`SourceProgram`、`SourceRuby`、`SourceRubySegment`、`SourceTimingStatus`、`SourceToken`、`TokenId`
-- **20.4 几何、映射与播放头**：`Affine2`、`BaseSceneGeometry`、`BaseTokenTarget`、`CursorAnchorMode`、`CursorGeometry`、`CursorIdentity`、`FinalSceneGeometry`、`GeometrySample`、`GridWarp`、`GroupGeometrySample`、`GroupTarget`、`LineGeometrySample`、`LineTarget`、`PerformanceSample`、`PlaybackCursor`、`PlaybackFrame`、`Point2`、`ProgressSource`、`Rect2`、`RubyGeometrySample`、`TextGeometryMapping`、`TextGeometryProjectionBudget`、`TextGeometryProjectionMesh`、`TextMarkGeometrySample`、`TextMarkTarget`、`TextProgressPath`、`TimeRange`、`TokenFamilyTarget`、`TokenGeometrySample`、`TextClusterGeometrySample`、`TextClusterTarget`、`Vector2`
+- **20.1 入口与帧读写**：`BaseTokenStyle`、`BaseTokenTransform`、`CapabilityNames`、`DeclareContext`、`IPureKaraokeEffect`、`IPureKaraokeEffect<TPrepared>`、`IPureVisualEffect`、`IPureVisualEffect<TPrepared>`、`PreparedEffect`、`TextClusterTransform`、`TextFrame`、`TextOutput`、`TextOutputSnapshot`、`TextState`、`TextTarget`、`TextTarget.Base`、`TextTarget.Cluster`、`TextTarget.Family`、`TextTarget.Group`、`TextTarget.Line`、`TextTarget.Mark`、`TextWrite`、`TextWrite.Fill`、`TextWrite.Glow`、`TextWrite.GraphBinding`、`TextWrite.MaterialUniform`、`TextWrite.Opacity`、`TextWrite.Shadow`、`TextWrite.Strokes`、`TextWrite.Transform`、`TextWrite.Warp`、`TextWrite.Wipe`、`VisualFrame`、`VisualOutput`
+- **20.2 参数、曲线与随机**：`CurveValue`、`CurveValue.ControlPoints`、`CurveValue.CubicBezier`、`CurveValue.Easing`、`DeterministicRandom`、`EasingKind`、`ParameterValue`、`ParameterValue.Asset`、`ParameterValue.Choice`、`ParameterValue.Color`、`ParameterValue.Curve`、`ParameterValue.Duration`、`ParameterValue.Number`、`ParameterValue.Text`、`ParameterValue.Toggle`、`ParameterValue.Whole`、`ParameterValues`
+- **20.3 源歌词、场景、绑定与身份**：`BindingId`、`BranchId`、`ClipId`、`ContentCatalog`、`CueId`、`CursorTrackId`、`DisplayPhase`、`DrawUnitId`、`EffectBinding`、`EffectBinding.Branch`、`EffectBinding.Clips`、`EffectBinding.Lines`、`EffectBinding.Node`、`EffectBinding.Project`、`EffectBinding.Tokens`、`EffectInstanceId`、`EmitterId`、`EventId`、`FrameGroup`、`FrameLine`、`FrameMark`、`FramePresentations`、`FrameToken`、`LineId`、`NodeId`、`NodeLayoutKind`、`OccurrenceId`、`OutputId`、`PerformerId`、`ProgramId`、`RubyId`、`SceneCatalog`、`SceneNodeKind`、`SourceBranch`、`SourceClip`、`SourceCue`、`SourceLine`、`SourceNode`、`SourcePerformer`、`SourceProgram`、`SourceRuby`、`SourceRubySegment`、`SourceTimingStatus`、`SourceToken`、`TokenId`
+- **20.4 几何、映射与播放头**：`Affine2`、`BaseSceneGeometry`、`BaseTokenTarget`、`CursorAnchorMode`、`CursorGeometry`、`CursorIdentity`、`FinalSceneGeometry`、`GeometrySample`、`GridWarp`、`GroupGeometrySample`、`GroupTarget`、`LineGeometrySample`、`LineTarget`、`PerformanceSample`、`PlaybackCursor`、`PlaybackFrame`、`Point2`、`ProgressSource`、`Rect2`、`RubyGeometrySample`、`TextGeometryMapping`、`TextGeometryMapping.Affine`、`TextGeometryMapping.Grid`、`TextGeometryMapping.Step`、`TextGeometryProjectionBudget`、`TextGeometryProjectionMesh`、`TextMarkGeometrySample`、`TextMarkTarget`、`TextProgressPath`、`TimeRange`、`TokenFamilyTarget`、`TokenGeometrySample`、`TextClusterGeometrySample`、`TextClusterTarget`、`Vector2`
 - **20.5 外观与渐变**：`AppearanceUpdate`、`AppearanceView`、`BaselineStyles`、`ColorRgba`、`GlowUpdate`、`GlowValue`、`GradientColorSpace`、`GradientCoordinateSpace`、`GradientHuePath`、`GradientKind`、`GradientStop`、`GradientValue`、`GroupStyleView`、`PerformerPalette`、`ShadowUpdate`、`ShadowValue`、`StrokeJoin`、`StrokeValue`、`StrokesUpdate`、`StyleUpdate`、`StyleView`、`TransitionMode`、`TextLineLoad`、`TextLinePhase`、`WipeHighlightBlend`、`WipeHighlightValue`、`WipeValue`
-- **20.6 时间线与源查询**：`CursorTransitionEvent`、`CursorTransitionReason`、`EventSourceOrder`、`ReplayReason`、`SourceFilter`、`TimelineEvent`、`TimelineEventKind`、`SourceCursorIndex`、`SourceCursorSegment`、`SourceIndexes`、`SourceLayoutIndex`、`SourcePresentationIndex`、`SourcePresentationLoad`、`SourcePresentationSample`、`TimelineIndex`、`TimelineIndexBudget`、`TimelineScope`、`TimelineSelector`
-- **20.7 粒子计划与粒子值**：`BurstAnchor`、`ParticleAgeCurve`、`ParticleDescription`、`ParticleMotion`、`ParticleRenderMode`、`ParticleSource`、`ParticleTrailSample`、`BirthWindow`、`BridgePolicy`、`BurstEventRow`、`CursorEmissionPlan`、`EventBurstPlan`、`GeometrySamplingMode`、`GeometrySamplingPolicy`、`ParticleBirth`、`ParticleBirthWindow`、`ParticleFrame`、`ParticleHead`、`ParticleIdentity`、`ParticleLimits`、`ParticleOrigin`、`ParticleSchedule`、`ParticleSpec`、`ParticleView`、`RateSegment`、`RateTrack`
+- **20.6 时间线与源查询**：`CursorTransitionEvent`、`CursorTransitionReason`、`EventSourceOrder`、`ReplayReason`、`SourceFilter`、`SourceFilter.Branch`、`SourceFilter.Lines`、`SourceFilter.Project`、`SourceFilter.Tokens`、`TimelineEvent`、`TimelineEventKind`、`SourceCursorIndex`、`SourceCursorSegment`、`SourceIndexes`、`SourceLayoutIndex`、`SourcePresentationIndex`、`SourcePresentationLoad`、`SourcePresentationSample`、`TimelineIndex`、`TimelineIndexBudget`、`TimelineScope`、`TimelineScope.Binding`、`TimelineScope.Branch`、`TimelineScope.Cue`、`TimelineScope.Line`、`TimelineScope.Node`、`TimelineScope.Occurrence`、`TimelineScope.Project`、`TimelineScope.Token`、`TimelineSelector`
+- **20.7 粒子计划与粒子值**：`BurstAnchor`、`BurstAnchor.BindingCursors`、`BurstAnchor.SourceLine`、`BurstAnchor.SourceToken`、`BurstAnchor.TextMark`、`ParticleAgeCurve`、`ParticleDescription`、`ParticleMotion`、`ParticleRenderMode`、`ParticleSource`、`ParticleSource.Bridge`、`ParticleSource.Cursor`、`ParticleSource.Line`、`ParticleSource.TextMark`、`ParticleSource.Token`、`ParticleTrailSample`、`BirthWindow`、`BridgePolicy`、`BurstEventRow`、`CursorEmissionPlan`、`EventBurstPlan`、`GeometrySamplingMode`、`GeometrySamplingPolicy`、`ParticleBirth`、`ParticleBirthWindow`、`ParticleFrame`、`ParticleHead`、`ParticleHead.Bridge`、`ParticleHead.Normal`、`ParticleIdentity`、`ParticleLimits`、`ParticleOrigin`、`ParticleOrigin.Burst`、`ParticleOrigin.Continuous`、`ParticleSchedule`、`ParticleSpec`、`ParticleView`、`RateSegment`、`RateTrack`
 - **20.8 音频与媒体特征**：`AudioAvailability`、`AudioFeaturePoint`、`AudioFeatureRange`、`AudioFeatureSample`、`AudioFeatureValues`、`AudioFeatures`、`CanvasMediaFeatureValues`、`LinearPremulMean`、`MediaCoordinateSpace`、`MediaFeatureInputInfo`、`MediaFeatureSample`、`MediaFeatures`、`MediaInputState`、`MediaQueryCatalog`、`MediaQueryId`、`MediaQueryProfile`、`SourceMediaFeatureValues`
-- **20.9 资源、图、uniform 与图元**：`AtlasSprite`、`Dot`、`GraphBindingValue`、`GraphHandle`、`GraphTransformValue`、`GraphTransformValues`、`GraphUniformValues`、`ImageHandle`、`MaterialEdit`、`MaterialHandle`、`MaterialSlot`、`MaterialValue`、`OutputMode`、`OverlayLayer`、`ResourceCatalog`、`ResourceIdentity`、`Segment`、`Sprite`、`SpriteHandle`、`Trail`、`TrailPoint`、`UniformValue`、`UniformValueKind`、`VisualOutputDeclaration`、`VisualPrimitiveKind`、`VisualResourceKind`、`VectorHandle`、`VectorVisual`
+- **20.9 资源、图、uniform 与图元**：`AtlasSprite`、`Dot`、`GraphBindingValue`、`GraphHandle`、`GraphTransformValue`、`GraphTransformValues`、`GraphUniformValues`、`ImageHandle`、`MaterialEdit`、`MaterialEdit.ReplaceMaterial`、`MaterialEdit.Uniform`、`MaterialHandle`、`MaterialSlot`、`MaterialValue`、`MaterialValue.GradientMaterial`、`MaterialValue.PackageMaterial`、`MaterialValue.SolidMaterial`、`OutputMode`、`OverlayLayer`、`ResourceCatalog`、`ResourceIdentity`、`Segment`、`Sprite`、`SpriteHandle`、`Trail`、`TrailPoint`、`UniformValue`、`UniformValueKind`、`VisualOutputDeclaration`、`VisualPrimitiveKind`、`VisualResourceKind`、`VectorHandle`、`VectorVisual`
+- **20.11 作者动画库**：`Animation`、`Ease`、`MathEx`、`Noise`、`Stagger`、`Window`、`WindowPhase`、`WindowSample`
+- **20.12 文字、光效与图绑定**：`GlowScope`、`GlowSlot`、`GraphBindingHandle`、`TextGeometryIndex`、`TextSelector`、`TextSingingPhase`、`TextWrite.TransientGlow`、`TextWrite.TransientShadow`
+- **20.13 时间线事件**：`FrameEvent`、`FrameEventFilter`、`FrameEventKind`、`FrameEvents`
 
 ---
 
@@ -49,13 +52,16 @@ sealed class BaseTokenTransform
 ```text
 static class CapabilityNames
   field const string ClusterAffine = "cluster.affine"
+  field const string ClusterOpacity = "cluster.opacity"
   field const string ClusterWarp = "cluster.warp"
   field const string GroupAffine = "group.affine"
   field const string GroupOpacity = "group.opacity"
   field const string ImageGraph = "image.graph"
   field const string ImageGraphGroup = "image.graph.group"
+  field const string ImageGraphWeight = "image.graph.weight"
   field const string LineAffine = "line.affine"
   field const string LineExit = "line.exit"
+  field const string LineOpacity = "line.opacity"
   field const string MarkAffine = "mark.affine"
   field const string MarkWarp = "mark.warp"
   field const string MaterialUniform = "material.uniform"
@@ -64,11 +70,14 @@ static class CapabilityNames
   field const string ParticlesContinuous = "particles.continuous"
   field const string StyleFill = "style.fill"
   field const string StyleGlow = "style.glow"
+  field const string StyleGlowTransient = "style.glow.transient"
   field const string StyleShadow = "style.shadow"
+  field const string StyleShadowTransient = "style.shadow.transient"
   field const string StyleStroke = "style.stroke"
   field const string StyleWipe = "style.wipe"
   field const string SvgAtlas = "resources.svg.atlas"
   field const string SvgVector = "resources.svg.vector"
+  field const string TimelineEventsV2 = "timeline.events.v2"
   field const string TimelineIndex = "timeline.index"
   field const string TokenAffine = "token.affine"
   field const string TokenOpacity = "token.opacity"
@@ -85,6 +94,9 @@ static class CapabilityNames
 
 ```text
 sealed class DeclareContext
+  method GlowSlot GlowSlot(string id, double maxBlurPx, double maxSpreadPx)
+  method GlowSlot GlowSlot(string id, double maxBlurPx, double maxSpreadPx, GlowScope scope)
+  method bool HasCapability(string capability)
   property AudioFeatures Audio { get; }
   property ContentCatalog Content { get; }
   property DeterministicRandom Random { get; }
@@ -163,8 +175,11 @@ struct TextFrame
   property ParameterValues Parameters { get; }
   property ResourceCatalog Resources { get; }
   property DeclareContext Source { get; }
+  property FrameEvents Events { get; }
   property MediaFeatures Media { get; }
   property SourceIndexes Indexes { get; }
+  property TextGeometryIndex GeometryIndex { get; }
+  property TextGeometryIndex Text { get; }
   property TimelineIndex Timeline { get; }
   property Vector2 CanvasSize { get; }
   property ImmutableArray<GroupGeometrySample> GroupGeometry { get; }
@@ -181,11 +196,19 @@ struct TextFrame
 
 ```text
 sealed class TextOutput
+  method GraphBindingHandle AppendGraph(TextTarget target, GraphBindingValue graph, double weight = 1)
+  method GraphBindingHandle AppendGraph(TextTarget target, GraphHandle graph, double weight = 1)
+  method void AddGlow(TextTarget target, TextState state, GlowValue glow, double weight = 1)
+  method void AddShadow(TextTarget target, TextState state, ShadowValue shadow, double weight = 1)
   method void AppendTransform(TextTarget target, Affine2 localMatrix)
   method void BindGraph(TextTarget target, GraphBindingValue binding)
+  method void CrossFadeGlow(TextTarget target, TextState state, GlowValue glow, double weight)
+  method void Glow(TextTarget target, TextState state, GlowSlot slot, GlowValue value, double weight = 1)
   method void MultiplyOpacity(TextTarget target, double factor)
   method void SetFill(TextTarget target, TextState state, MaterialValue material)
   method void SetGlow(TextTarget target, TextState state, GlowValue? value)
+  method void SetGraphWeight(GraphBindingHandle binding, double weight)
+  method void SetGraphWeight(TextTarget target, GraphHandle graph, double weight)
   method void SetMaterialUniform(TextTarget target, MaterialSlot slot, MaterialHandle material, string nodeId, string name, UniformValue value)
   method void SetShadow(TextTarget target, TextState state, ShadowValue? value)
   method void SetStrokes(TextTarget target, TextState state, params StrokeValue[] strokes)
@@ -368,6 +391,7 @@ struct VisualFrame
   property ParameterValues Parameters { get; }
   property ResourceCatalog Resources { get; }
   property DeclareContext Source { get; }
+  property FrameEvents Events { get; }
   property MediaFeatures Media { get; }
   property ParticleFrame Particles { get; }
   property SourceIndexes Indexes { get; }
@@ -1731,11 +1755,13 @@ enum TransitionMode
 ```text
 sealed class TextLineLoad
   ctor (FrameLine line, TextLinePhase phase = TextLinePhase.Active, long? hideTimeUs = null, long exitDurationUs = 0, double exitProgress = 0)
+  ctor (FrameLine line, TextLinePhase phase, long? hideTimeUs, long exitDurationUs, double exitProgress, long revealTimeUs)
   property FrameLine Line { get; }
   property LineTarget Target { get; }
   property TextLinePhase Phase { get; }
   property double ExitProgress { get; }
   property long ExitDurationUs { get; }
+  property long RevealTimeUs { get; }
   property long? HideTimeUs { get; }
 ```
 
@@ -2768,8 +2794,14 @@ sealed class MaterialHandle
 enum MaterialSlot
   value SungFill = 1
   value SungStroke = 3
+  value SungStroke2 = 5
+  value SungStroke3 = 7
+  value SungStroke4 = 9
   value UnsungFill = 0
   value UnsungStroke = 2
+  value UnsungStroke2 = 4
+  value UnsungStroke3 = 6
+  value UnsungStroke4 = 8
 ```
 
 #### MaterialValue
@@ -3076,6 +3108,253 @@ SourceSubscription.Project()
 SourceSubscription.Branch(BranchId id)
 ```
 
+### 20.11 作者动画库
+
+#### Animation
+
+```text
+static class Animation
+  method static double Enter(long timeUs, long revealTimeUs, double durationMs, double delayMs = 0)
+  method static double Exit(long timeUs, long hideTimeUs, double durationMs, double delayMs = 0)
+  method static double Progress(long timeUs, long startUs, long endUs)
+  method static long Since(long timeUs, long startUs)
+```
+
+#### Ease
+
+```text
+static class Ease
+  method static double Bounce(double progress)
+  method static double CubicBezier(double progress, Point2 first, Point2 second)
+  method static double Elastic(double progress)
+  method static double InOutExpo(double progress)
+  method static double InQuad(double progress)
+  method static double OutBack(double progress)
+  method static double OutCubic(double progress)
+  method static double Spring(double progress, double frequency = 2, double damping = 6)
+```
+
+#### MathEx
+
+```text
+static class MathEx
+  method static double InverseLerp(double start, double end, double value)
+  method static double Lerp(double start, double end, double amount)
+  method static double PingPong(double value, double length = 1)
+  method static double Pulse(double value, double period = 1, double dutyCycle = 0.5)
+  method static double Remap(double value, double fromStart, double fromEnd, double toStart, double toEnd)
+  method static double Repeat(double value, double period = 1)
+  method static double SmoothStep(double start, double end, double value)
+  method static double SmootherStep(double start, double end, double value)
+```
+
+#### Noise
+
+```text
+static class Noise
+  method static Vector2 Curl(double x, double y, uint seed = 0)
+  method static double Fbm(double x, double y, int octaves = 4, uint seed = 0)
+  method static double Loop(double phase, uint seed = 0)
+  method static double Perlin(double x, double y, uint seed = 0)
+  method static double Simplex(double x, double y, uint seed = 0)
+  method static double Value(double x, double y, uint seed = 0)
+  method static double Voronoi(double x, double y, uint seed = 0)
+```
+
+#### Stagger
+
+```text
+static class Stagger
+  field const int MaximumCount = 100000
+  method static ImmutableArray<int> ByPosition(ImmutableArray<double> positions)
+  method static ImmutableArray<int> CenterOut(int count)
+  method static ImmutableArray<int> EdgesIn(int count)
+  method static ImmutableArray<int> Forward(int count)
+  method static ImmutableArray<int> Random(int count, DeterministicRandom random, string streamKey)
+  method static ImmutableArray<int> Reverse(int count)
+```
+
+#### Window
+
+```text
+struct Window
+  ctor (long startUs, long durationUs)
+  method WindowSample Sample(long timeUs)
+  method ImmutableArray<Window> Fit(ImmutableArray<int> ranks, long durationUs, long intervalUs)
+  method double Normalize(long timeUs)
+  property long DurationUs { get; }
+  property long EndUs { get; }
+  property long StartUs { get; }
+```
+
+#### WindowPhase
+
+```text
+enum WindowPhase
+  value Active = 1
+  value Completed = 2
+  value Waiting = 0
+```
+
+#### WindowSample
+
+```text
+struct WindowSample
+  ctor (WindowPhase Phase, double Progress)
+  property WindowPhase Phase { get; init; }
+  property double Progress { get; init; }
+```
+
+### 20.12 文字、光效与图绑定
+
+#### GlowScope
+
+```text
+enum GlowScope
+  value PerCluster = 0
+  value PerFamily = 1
+  value Shared = 2
+```
+
+#### GlowSlot
+
+```text
+sealed class GlowSlot
+  property GlowScope Scope { get; }
+  property double MaxBlurPx { get; }
+  property double MaxSpreadPx { get; }
+  property string Id { get; }
+```
+
+#### GraphBindingHandle
+
+```text
+sealed class GraphBindingHandle
+```
+
+#### TextGeometryIndex
+
+```text
+sealed class TextGeometryIndex
+  method GeometrySample? Get(TextTarget target)
+  method Point2? GetBaseline(TextTarget target)
+  method Rect2? GetAdvanceBounds(TextTarget target)
+  method Rect2? GetInkBounds(TextTarget target)
+  method TextLineLoad? GetLineLoad(BindingId bindingId)
+  method TextSelector Select()
+  method TextTarget? GetParent(TextTarget target)
+  method ImmutableArray<RubyGeometrySample> GetRuby(TokenFamilyTarget family)
+  method ImmutableArray<TokenGeometrySample> GetFamilies(LineTarget line)
+  method ImmutableArray<TextClusterGeometrySample> ClustersInSourceOrder(LineTarget line)
+  method ImmutableArray<TextClusterGeometrySample> ClustersInVisualOrder(LineTarget line)
+  method ImmutableArray<TextTarget> GetChildren(TextTarget target)
+```
+
+#### TextSelector
+
+```text
+struct TextSelector
+  method TextSelector BaseOnly()
+  method TextSelector ChorusOnly()
+  method TextSelector InLoad(BindingId bindingId)
+  method TextSelector IndependentOnly()
+  method TextSelector RubyOnly()
+  method TextSelector WherePhase(TextSingingPhase phase)
+  method TextSelector WhereSinger(PerformerId singer)
+  method TextSelector WithInk()
+  method ImmutableArray<TextClusterGeometrySample> InSourceOrder()
+  method ImmutableArray<TextClusterGeometrySample> InVisualOrder()
+```
+
+#### TextSingingPhase
+
+```text
+enum TextSingingPhase
+  value Current = 2
+  value Missing = 0
+  value Pending = 1
+  value Sung = 3
+```
+
+#### TextWrite.TransientGlow
+
+```text
+sealed class TextWrite.TransientGlow : TextWrite
+  property GlowValue Value { get; }
+  property GlowScope Scope { get; }
+  property TextState State { get; }
+  property bool CrossFade { get; }
+  property double Weight { get; }
+  property string? SlotId { get; }
+```
+
+#### TextWrite.TransientShadow
+
+```text
+sealed class TextWrite.TransientShadow : TextWrite
+  property ShadowValue Value { get; }
+  property TextState State { get; }
+  property double Weight { get; }
+```
+
+### 20.13 时间线事件
+
+#### FrameEvent
+
+```text
+sealed class FrameEvent
+  property BindingId? BindingId { get; }
+  property BranchId BranchId { get; }
+  property EventId EventId { get; }
+  property LineId LineId { get; }
+  property RubyId? RubyId { get; }
+  property TimelineEvent? SourceEvent { get; }
+  property TokenId? TokenId { get; }
+  property FrameEventKind Kind { get; }
+  property ImmutableArray<PerformerId> PerformerIds { get; }
+  property long TimeUs { get; }
+  property string SourceText { get; }
+  property string? SegmentId { get; }
+```
+
+#### FrameEventFilter
+
+```text
+sealed class FrameEventFilter
+  ctor (FrameEventKind? kind = null, PerformerId? performerId = null, string? sourceText = null, int? repeat = null, EventId? sourceEventId = null)
+  property EventId? SourceEventId { get; }
+  property PerformerId? PerformerId { get; }
+  property FrameEventKind? Kind { get; }
+  property int? Repeat { get; }
+  property string? SourceText { get; }
+```
+
+#### FrameEventKind
+
+```text
+enum FrameEventKind
+  value LineHidden = 1
+  value LineRevealed = 0
+  value PlaybackHeadChanged = 6
+  value RubyCompleted = 5
+  value RubyStarted = 4
+  value TokenCompleted = 3
+  value TokenStarted = 2
+```
+
+#### FrameEvents
+
+```text
+readonly ref struct FrameEvents
+  method FrameEvent? Next(FrameEventFilter? filter = null, long? timeUs = null)
+  method FrameEvent? Nth(FrameEventFilter? filter, int zeroBasedIndex)
+  method FrameEvent? Previous(FrameEventFilter? filter = null, long? timeUs = null)
+  method ImmutableArray<FrameEvent> Query(long startUs, long endUs, FrameEventFilter? filter = null)
+  method int Count(FrameEventFilter? filter = null)
+  method int Count(FrameEventFilter? filter, TimeRange range)
+  method int? Ordinal(FrameEventFilter? filter, EventId eventId)
+```
+
 ## 21. 示例与源码索引
 
 ### 21.1 可直接参考的官方效果包与开发工具链
@@ -3104,12 +3383,12 @@ SourceSubscription.Branch(BranchId id)
 
 正文中的格式、签名和边界已包含在本文件。以下入口用于核查源码和集成应用：
 
-- [SDK 入口与准备数据](../../backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/PureEffect.cs)
-- [文字输出](../../backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/TextOutput.cs)、[几何值与样式类型](../../backend/src/MakoKaraGenerator.Scripting.Abstractions)
-- [固定源索引](../../backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/SourceIndexes.cs)、[时间线](../../backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/TimelineIndex.cs)
-- [粒子计划](../../backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/ParticleSchedule.cs)、[晚期绘制](../../backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/VisualOutput.cs)
-- [包与能力版本](../../backend/src/MakoKaraGenerator.Core/Effects/EffectPackageProfiles.cs)、[包参数格式](../../backend/src/MakoKaraGenerator.Core/Effects/EffectPackageParameterParser.cs)
-- [图文件格式](../../backend/src/MakoKaraGenerator.Core/Effects/EffectPackageImageGraphs.cs)、[程序格式](../../backend/src/MakoKaraGenerator.Core/Effects/EffectPackageShaderPrograms.cs)、[SVG 格式](../../backend/src/MakoKaraGenerator.Core/Effects/EffectPackageSvgResources.Parser.cs)
-- [媒体查询](../../backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/MediaFeatures.cs)、[音频特征](../../backend/src/MakoKaraGenerator.Scripting.Abstractions/AudioFeatures.cs)
-- [公开签名核对文件](../../backend/tests/MakoKaraGenerator.Scripting.Tests/Snapshots/sdk-v2-public-surface.txt)
-- [冻结 HTTP API 清单](../../backend/web/api-index.md)与[行为合同](../../backend/web/api-contract.md)
+- [SDK 入口与准备数据](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/PureEffect.cs)
+- [文字输出](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/TextOutput.cs)、[几何值与样式类型](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Scripting.Abstractions)
+- [固定源索引](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/SourceIndexes.cs)、[时间线](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/TimelineIndex.cs)
+- [粒子计划](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/ParticleSchedule.cs)、[晚期绘制](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/VisualOutput.cs)
+- [包与能力版本](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Core/Effects/EffectPackageProfiles.cs)、[包参数格式](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Core/Effects/EffectPackageParameterParser.cs)
+- [图文件格式](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Core/Effects/EffectPackageImageGraphs.cs)、[程序格式](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Core/Effects/EffectPackageShaderPrograms.cs)、[SVG 格式](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Core/Effects/EffectPackageSvgResources.Parser.cs)
+- [媒体查询](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/MediaFeatures.cs)、[音频特征](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Scripting.Abstractions/AudioFeatures.cs)
+- [公开签名核对文件](../../../deps/MakoKaraGenerator-App/backend/tests/MakoKaraGenerator.Scripting.Tests/Snapshots/sdk-v2-public-surface.txt)
+- [冻结 HTTP API 清单](../../../deps/MakoKaraGenerator-App/backend/web/api-index.md)与[行为合同](../../../deps/MakoKaraGenerator-App/backend/web/api-contract.md)

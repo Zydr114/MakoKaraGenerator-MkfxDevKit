@@ -27,7 +27,7 @@ GROUPS: list[tuple[str, str, list[int]]] = [
 
 SECTION_RE = re.compile(r"^## (\d+)\.\s+(.*)$")
 SUBSECTION_RE = re.compile(r"^### (20\.\d+\s+.*)$")
-TYPE_RE = re.compile(r"^#### ([A-Za-z0-9_<>`]+)\s*$")
+TYPE_RE = re.compile(r"^#### ([A-Za-z0-9_.<>`]+)\s*$")
 
 
 def build_signature_index(section_lines: list[str]) -> str:
@@ -96,7 +96,9 @@ def main() -> int:
             if num not in sections:
                 print(f"警告：源文档缺少第 {num} 节", file=sys.stderr)
                 continue
-            parts.append("".join(sections[num]).rstrip() + "\n\n")
+            section = "".join(sections[num]).rstrip()
+            # 源码链接在 App 文档中相对 docs/style-reference，在这里需指向实际固定的子模块。
+            parts.append(section.replace("](../../backend/", "](../../../deps/MakoKaraGenerator-App/backend/") + "\n\n")
         target = OUT_DIR / filename
         target.write_text("".join(parts).rstrip() + "\n", encoding="utf-8")
         print(f"已生成：{target.relative_to(ROOT)} ({target.stat().st_size:,} bytes)")

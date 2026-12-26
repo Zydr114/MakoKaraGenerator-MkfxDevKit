@@ -15,8 +15,9 @@
    - 预建不可变查找表：`ImmutableDictionary<TokenId, ulong>`（确定性随机种子）、`ImmutableDictionary<RubyId, ImmutableArray<RubySegmentSpan>>`（注音分段表）。
    - 对于随动画进度变化的 `GlowValue` 或 `BindGraph` 绑定参数，在 `Declare` 预建 32~64 档量化 `ImmutableArray<GlowValue>` / `ImmutableArray<GraphBindingValue>`，在 `Evaluate` 按下标 `O(1)` 读取，完全零堆分配。
    - 热路径空数组写 `ImmutableArray<T>.Empty`，不写 `[]`；遍历几何与行装载使用索引 `for` 循环，避免 LINQ、委托闭包与临时 `List`/`Dictionary`。
-3. **无分配同行字序统计**
-   - 需要按从左到右 / 从右到左错峰入场或退场时，直接按 `token.BindingId` 筛选并对比 `AdvanceBounds.Center.X`（坐标相近时用帧内序号 `j < i` 破平）统计 `rank` 与 `count`。单行字符通常在几十以内，纯栈上二重循环即可做到零分配，并天然隔离正常行与 `ExitReplica`。
+3. **同行错峰**
+   - SDK 2.2 优先使用 `frame.Text.Select().InLoad(load.Line.BindingId).BaseOnly().WithInk().IndependentOnly().InVisualOrder()` 获取整形单元。用 `Stagger.CenterOut(units.Length)` 计算从中心向外的次序，再用 `Window.Fit` 压缩到本次装载窗口。
+   - 需要兼容旧 SDK 并按词元错峰时，可按 `token.BindingId` 筛选并对比 `AdvanceBounds.Center.X`（坐标相近时用帧内序号 `j < i` 破平）统计 `rank` 与 `count`。单行字符通常在几十以内，纯栈上二重循环即可做到零分配，并天然隔离正常行与 `ExitReplica`。
 
 ---
 
@@ -26,7 +27,8 @@
 | :--- | :--- | :--- | :--- |
 | `TokenFamilyTarget` | `token.WithRuby` | 仿射、透明度、两态外观（填充/描边/阴影/辉光/扫字）、`BindGraph`、材质参数 | 连带主字与关联 Ruby 一同变换 |
 | `BaseTokenTarget` | `token.BaseOnly` | 仿射、透明度、两态外观、扫字、材质参数 | 仅作用于主字，关联 Ruby 保持原位 |
-| `TextClusterTarget` | `cluster.Target` | 字簇仿射（`cluster.affine`）、字簇网格（`cluster.warp`） | **不支持** `MultiplyOpacity`、`SetGlow`、`SetFill`、`SetStrokes`；**必须在 `manifest.json` 的 `outputs` 中额外声明 `{"id": "...", "kind": "VisualTransform", "target": "cluster", "requires": [], "dependsOn": []}`**，否则运行期报 `UndeclaredPackageOutput` |
+| `TextClusterTarget` | `cluster.Target` | 仿射、网格、2.2 起支持 `MultiplyOpacity` | 仿射和网格声明 `VisualTransform/cluster`。透明度声明 `cluster.opacity` 与 `StyleModulation/cluster`。不可写 `SetGlow`、`AddGlow`、`SetFill` 或 `SetStrokes` |
+| `LineTarget` | `load.Target` | 仿射、图、2.2 起支持 `MultiplyOpacity` | 透明度声明 `line.opacity` 与 `StyleModulation/line`，同时作用于基础字与注音。绑定单个词元时不能写整行 |
 
 - **连字安全**：写入单字或字簇前，务必检查 `geometry.BaseGeometry.CanTransformIndependently` 与 `cluster.Geometry.CanTransformIndependently`，跳过共享字簇可避免 `UnsupportedGlyphPartition`。
 - **可逆矩阵下限**：`new Affine2(a, b, c, d, tx, ty)` 在 `float32` 精度下必须可逆；缩放系数必须夹取正下限（如 `>= 0.05`），切勿直接缩至 `0` 导致 `InvalidTransform`。
@@ -40,7 +42,7 @@
 
 ## 3. 行级入场、逐字退场与 `ExitReplica`
 
-1. **行入场基准时刻**：行显现时（含前奏或双槽位提前揭示）应通过 `frame.Indexes.Presentations.Get(token.BindingId)` 读取 `RevealTimeUs`，而不是仅依赖首字演唱时间；尚未轮到入场的字必须显式调用 `output.MultiplyOpacity(token.WithRuby, 0.0)`，否则会提前静止显示。
+1. **行入场基准时刻**：行显现时（含前奏或双槽位提前揭示）SDK 2.2 直接读取 `load.RevealTimeUs`，旧包可在订阅范围内用 `frame.Indexes.Presentations.Get(token.BindingId)` 读取装载时刻；尚未轮到入场的字必须显式调用 `output.MultiplyOpacity(token.WithRuby, 0.0)`，否则会提前静止显示。
 2. **退场完成持续写零透明**：某字退出完成（`u >= 1.0`）后，同行后续字仍在演唱期间**必须持续调用 `output.MultiplyOpacity(token.WithRuby, 0.0)`**，绝不可 `continue` 跳过（跳过会导致宿主按默认不透明度 `1` 将该字重新闪现出来）。
 3. **句尾最后字续播**：在 `manifest.json` 中声明 `"lineExit": {"durationUs": 1500000}`（上限 `3_000_000` us）并加入 `"line.exit"` 能力。进入 `TextLinePhase.ExitReplica` 阶段后，读取 `load.HideTimeUs ?? presLoad?.HideTimeUs ?? frame.TimeUs` 与 `load.ExitDurationUs` 接续退场；无单字定时的元素可兜底使用 `load.ExitProgress`。
 4. **超长行时序自适应**：若 `(count - 1) * staggerUs + charUs` 超过行可见时长（`HideTimeUs - RevealTimeUs`）或 `load.ExitDurationUs`，应按比例等比压缩单字时长与错峰间隔，防止行尾字符被截断。
@@ -68,9 +70,9 @@
 
 ---
 
-## 6. 复合效果最小可运行骨架（`IPureVisualEffect` + `RevealTimeUs` 入场 + `ExitReplica` 退场 + 晚期画布绘制）
+## 6. SDK 2.2 复合效果最小可运行骨架（`IPureVisualEffect` + `RevealTimeUs` 入场 + `ExitReplica` 退场 + 晚期画布绘制）
 
-当需要同时做**文字入场/高亮/退场**与**画布晚期绘制**（波纹、气泡、星点、拖尾）时，可直接对照以下零分配（`--strict` 0 Warning）模式，或用 `mkfx init <Dir> --template visual` 一键生成：
+先用 `mkfx init VisualSample --template visual --flat` 生成兼容模板。将根级 `sdkVersion` 改为 `"2.2.0"`，按下节替换控制器的 `outputs`、包级 `requires` 和 `lineExit`，再用 6.2 的代码替换模板源码。保留根级参数与控制器参数声明。执行 `mkfx refresh VisualSample` 和 `mkfx check VisualSample --compile --strict` 检查。
 
 ### 6.1 `manifest.json` 关键字段对齐
 
@@ -88,7 +90,7 @@
 - 每个 `Overlay` 输出的 `id` 必须与 `Declare` 中 `PreparedEffect.VisualOutputs` 的 `OutputId` 一一对应，且在 `EvaluateVisuals` 中**每次调用仅能提交一次**对应输出（空批次传 `ImmutableArray<T>.Empty`，避免 `DuplicateOverlayBatch`）。
 - 画圆环/波纹最零分配的方式是用 `VisualPrimitiveKind.Segments`（`Segment` 是 `struct`，折线闭合成圆环）或 `VisualPrimitiveKind.Dots`（`Dot` 是 `struct`）；注意 `Trail` 是 `sealed class`（每条 `new Trail(...)` 会触发 `MKV2008` 分配警告，严格 `--strict` 模式优先用 `Segment` / `Dot`！）。
 
-### 6.2 C# 零分配核心结构与常用构造函数速查
+### 6.2 C# 示例与常用构造函数速查
 
 ```csharp
 using System;
@@ -121,23 +123,14 @@ public sealed class VisualSample : IPureKaraokeEffect<VisualSampleData>, IPureVi
     public void Evaluate(in TextFrame frame, VisualSampleData data, TextOutput output)
     {
         var tokens = frame.Presentations.TokensInBinding;
-        var loads = frame.LineLoads;
-        var geometries = frame.Geometry;
 
         for (int i = 0; i < tokens.Length; i++)
         {
             var token = tokens[i];
-            // 1. 查找行装载状态（Active vs ExitReplica）
-            TextLineLoad? load = null;
-            for (int l = 0; l < loads.Length; l++)
-            {
-                if (loads[l].Line.BindingId == token.BindingId) { load = loads[l]; break; }
-            }
-            // 2. 读取行显现/隐藏基准时刻
-            SourcePresentationLoad? pres = frame.Indexes.Presentations.Get(token.BindingId);
-            long revealUs = pres?.RevealTimeUs ?? 0L;
+            var load = frame.GeometryIndex.GetLineLoad(token.BindingId);
+            if (load is null) continue;
 
-            if (load is { Phase: TextLinePhase.ExitReplica })
+            if (load.Phase == TextLinePhase.ExitReplica)
             {
                 double exitP = Math.Clamp(load.ExitProgress, 0.0, 1.0);
                 output.MultiplyOpacity(token.WithRuby, Math.Clamp(1.0 - exitP, 0.0, 1.0));
@@ -145,11 +138,11 @@ public sealed class VisualSample : IPureKaraokeEffect<VisualSampleData>, IPureVi
                 continue;
             }
 
-            // 3. 入场淡入上浮（revealUs 起 350ms）
-            double enterU = Math.Clamp((frame.TimeUs - revealUs) / 350_000.0, 0.0, 1.0);
+            // 按本次真实装载时钟淡入上浮。
+            double enterU = Animation.Enter(frame.TimeUs, load.RevealTimeUs, durationMs: 350);
             if (enterU < 1.0)
             {
-                double ease = Curves.EaseOut(enterU);
+                double ease = Ease.OutCubic(enterU);
                 output.MultiplyOpacity(token.WithRuby, ease);
                 output.AppendTransform(token.WithRuby, Affine2.Translation(0.0, 18.0 * (1.0 - ease)));
             }
@@ -210,7 +203,7 @@ public sealed class VisualSample : IPureKaraokeEffect<VisualSampleData>, IPureVi
   - `new GlowValue(ColorRgba color, double opacity, double blurPx, double spreadPx = 0)`（`sealed class`，应在 `Declare` 预建查找表）
   - `frame.Random.GetUnitDouble(string streamKey, ulong index)`（返回 `[0, 1)` 确定性随机数）
   - `geom.BaseGeometry.MapPoint(Point2 localPoint)`（将字框局部坐标映射到画布世界坐标，自动跟随上游所有文字缩放/平移/网格变形）
-  - `Curves` 静态类仅提供 `Curves.EaseOut(p)`、`Curves.LinearCurve`、`Curves.EaseOutCurve`、`Curves.EaseInOutCurve`（无 `EaseIn` 方法，缓入请直接写 `p * p` 或 `p * p * p`）
+  - `Curves` 静态类仅提供 `Curves.EaseOut(p)`、`Curves.LinearCurve`、`Curves.EaseOutCurve`、`Curves.EaseInOutCurve`。SDK 2.2 的缓入可直接调用 `Ease.InQuad(p)`，更多函数见[作者库](01-manifest-and-basics.md)
 - **SVG 静态资源必守约束**：
   - `mako-svg-static-1` 校验严格：`<linearGradient>` / `<radialGradient>` **必须显式声明 `gradientUnits="objectBoundingBox"`（或 `"userSpaceOnUse"`）**，滤镜必须显式给出有限区域与 `filterUnits`，否则 `mkfx check --compile` 直接报 `PackageSvgSyntaxInvalid`。
 

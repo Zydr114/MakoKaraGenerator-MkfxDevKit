@@ -136,7 +136,9 @@
 | --- | --- |
 | `Presentations` | 当前输出绑定内的文字和标记 |
 | `LineLoads` | 行的正常装载与退场阶段 |
-| `Geometry` | 各字族的基础几何 |
+| `Geometry` | 各字族的基础几何，保留原数组类型 |
+| `GeometryIndex`、`Text` | 2.2 起按目标查询基础几何和筛选字簇 |
+| `Events` | 2.2 起按订阅查询真实事件，需 `timeline.events.v2` |
 | `Clusters` | 当前真实字簇，按目标身份去重 |
 | `LineGeometry` | 行基础几何 |
 | `MarkGeometry` | 提示文字标记基础几何 |

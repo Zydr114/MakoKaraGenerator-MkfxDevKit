@@ -19,6 +19,12 @@
 
 ---
 
+### SDK 2.2 校验与注音场景
+
+用 `mkfx check MyFx --compile --strict` 检查清单与源码。声明 `cluster.opacity` 的控制器需要 `StyleModulation/cluster` 输出，`line.opacity` 对应 `StyleModulation/line`。这两个目标的仿射变换仍使用 `VisualTransform`。`timeline.events.v2` 是只读查询，不需要额外的输出。
+
+未指定验收配置时，若主控制器获得上述任一新能力，CLI 将自动加入 `with-ruby` 变体。用 `mkfx verify MyFx --backend vulkan --variant with-ruby --no-images --json` 检查普通和透明输出。自定义配置中需要自行启用 `ruby`。注音事件只来自有实际定时的分段，切换预览位置不会制造新的事件。
+
 ## 2. 内置测试工程预设（`fixture.preset`）与精确时间轴
 
 所有内置预设默认使用 **1280×720 @ 30fps**、总时长 **20,000 ms（20s）**、字体大小 **104 px**、内嵌完整 **Noto Serif CJK**（日语预设默认 `Noto Serif CJK JP`，中文预设默认 `Noto Serif CJK SC`）。

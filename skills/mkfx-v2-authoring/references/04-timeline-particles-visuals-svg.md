@@ -8,6 +8,18 @@
 
 `source.Indexes` 与 `frame.Indexes` 包含 `Timeline`、`Presentations`、`Layout`、`Cursors`。`source.Timeline` / `frame.Timeline` 是同一个时间线索引。
 
+### 12.0 SDK 2.2 事件查询
+
+声明 `timeline.events.v2` 后可在 `TextFrame` 和 `VisualFrame` 上使用 `frame.Events`，保留原有 `frame.Timeline` 与粒子事件语义。事件来自固定源订阅，使用稳定身份排序。装载产生 `LineRevealed` 和 `LineHidden`，退场副本沿用同一装载的揭示时刻，重新装载会获得新的 `BindingId`。源演唱的 `TokenStarted`、`TokenCompleted` 不随重装载重复。每个有实际定时的注音分段产生 `RubyStarted`、`RubyCompleted`。`PlaybackHeadChanged` 表示已有光标的语义切换，拖动预览进度不会产生事件。
+
+```csharp
+var filter = new FrameEventFilter(FrameEventKind.TokenStarted);
+var last = frame.Events.Previous(filter);
+var next = frame.Events.Next(filter);
+```
+
+`Previous` 含当前微秒，`Next` 严格晚于它。可传入第二个参数指定绝对时刻。`Query(startUs, endUs, filter)` 与范围计数使用半开区间。`Count(filter)` 包含未来事件，`Nth(filter, index)` 从零开始，`Ordinal(filter, eventId)` 从一开始。筛选器还可指定演唱者、精确原文、重复序号和源事件身份。重复序号在种类、演唱者与原文匹配后从一开始计数，先于时间窗口应用。
+
 ### 12.1 读取范围
 
 实例配置的读取范围可为绑定关联源、整个工程或某个分支，分别对应 `SourceSubscription.BoundSources`、`Project`、`Branch`。查询再用 `SourceFilter.Project`、`Branch(id)`、`Lines(ids)`、`Tokens(ids)` 筛选；实际结果取固定订阅与筛选的交集。

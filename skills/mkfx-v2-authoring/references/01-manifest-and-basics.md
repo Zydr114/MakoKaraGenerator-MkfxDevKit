@@ -176,17 +176,18 @@ PY
 | --- | --- |
 | `packageVersion` | `3` |
 | `packageId`、`name`、`version` | 包 ID、显示名、包自身版本 |
-| `sdkVersion` | 规范的 `2.0.x` 版本号，例如 `2.0.0` |
+| `sdkVersion` | 规范三段版本号。按使用的功能选择 `2.0.0`、`2.1.0` 或 `2.2.0` |
 | `shaderProfile` | `skia-ganesh-3.119.4-v2` |
 | `files` | 文件条目：`path`、`role`、`sha256`；摘要为 64 位小写十六进制 |
 | `parameters` | 全包参数定义 |
 | `exports` | 一个或多个导出；导出 ID 在包内唯一 |
-| `requires` | 全包使用的能力名 |
+| `requires` | 全包必需的能力名 |
+| `optionalRequires` | 2.1 起可选。同包控制器需提供通过静态校验的回退输出 |
 | `lineExit` | `{"durationUs": 0}`；非零时声明 `line.exit` |
 | `emitters` | 发射器定义；每项有 `id`、`kind`、`maxLifetimeUs` |
 | `mediaQueries` | 背景媒体查询定义；由各导出显式引用 |
 
-除 `mediaQueries` 可按需省略外，表中其余根字段均填写；空集合写 `[]`，零退场写 `{"durationUs":0}`。JSON 对象使用本参考列出的字段，每个键出现一次。后文标为“加入”或“示意”的 JSON 是相应位置的片段。
+除 `mediaQueries` 与 `optionalRequires` 可按需省略外，表中其余根字段均填写；空集合写 `[]`，零退场写 `{"durationUs":0}`。JSON 对象使用本参考列出的字段，每个键出现一次。后文标为“加入”或“示意”的 JSON 是相应位置的片段。
 
 文件路径为包内相对路径，采用 `/` 分隔。`manifest.json` 单独作为清单，其余分发内容列入 `files`。源码和资源按这一份文件集合及摘要共同确定版本。
 
@@ -212,7 +213,7 @@ PY
 | 输出 `kind` | 支持的 `target` | 用途 |
 | --- | --- | --- |
 | `VisualTransform` | `tokenFamily`、`baseToken`、`line`、`group`、`textMark`、`cluster` | 仿射与对应目标的 Warp |
-| `StyleModulation` | `tokenFamily`、`baseToken`、`group`、`textMark` | 对应目标的透明度、外观、扫字或材质参数 |
+| `StyleModulation` | `tokenFamily`、`baseToken`、`group`、`textMark`，2.2 起支持 `cluster` 和 `line` | 对应目标的透明度、外观、扫字或材质参数。组、字簇和行仅支持透明度 |
 | `ImageGraph` | `tokenFamily`、`line`、`group`、`textMark` | 图绑定 |
 | `ImageGraph` | `region` | 材质导出 |
 | `Overlay` | `canvas` | controller 的粒子与晚期图元 |
@@ -224,18 +225,21 @@ PY
 | 用途 | `requires` 中的能力名 |
 | --- | --- |
 | 仿射 | `token.affine`、`line.affine`、`group.affine`、`mark.affine`、`cluster.affine` |
-| 透明度 | `token.opacity`、`group.opacity` |
+| 透明度 | `token.opacity`、`group.opacity`，2.2 新增 `cluster.opacity`、`line.opacity` |
 | 外观 | `style.fill`、`style.stroke`、`style.shadow`、`style.glow`、`style.wipe` |
+| 临时光与阴影（2.1） | `style.glow.transient`、`style.shadow.transient` |
 | 材质参数 | `material.uniform` |
 | Warp | `token.warp`、`cluster.warp`、`mark.warp` |
-| 时间线与退场 | `timeline.index`、`line.exit` |
+| 时间线与退场 | `timeline.index`、`line.exit`，2.2 新增 `timeline.events.v2` |
 | 粒子 | `particles.continuous`、`particles.burst` |
 | 晚期绘制 | `visuals.dots`、`visuals.segments`、`visuals.trails`、`visuals.sprites`、`visuals.paths` |
 | SVG | `resources.svg.vector`、`resources.svg.atlas` |
-| 图 | `image.graph`、`image.graph.group` |
+| 图 | `image.graph`、`image.graph.group`，2.1 新增 `image.graph.weight` |
 | 背景特征 | `media.features` |
 
-C# 中可用 `CapabilityNames` 的同值常量，`CapabilityNames.All` 列出全集。名称区分大小写。画布输出在自身的 `requires` 中同时列出所用能力；全包 `requires` 覆盖各导出的能力需求。
+C# 中可用 `CapabilityNames` 的同值常量，`CapabilityNames.All` 列出全集。名称区分大小写。画布输出在自身的 `requires` 中同时列出所用能力；包级必需或可选能力覆盖各导出的声明。宿主按清单的 SDK 次版本决定能力，补丁号不扩大权限。
+
+可选能力条目形如 `{"capability":"timeline.events.v2","fallback":{"kind":"authorBranch","outputs":["scale"]}}`。`scale` 必须是同一控制器中已声明的输出，回退集合包含完整依赖且只使用包级必需能力。两条分支均需通过检查。用 `frame.Source.HasCapability("timeline.events.v2")` 判断可用性，未获授权时只执行回退分支。
 
 ## 4. 参数、曲线与随机数
 
@@ -308,3 +312,22 @@ double unit = frame.Random.GetUnitDouble("spark", 10UL);
 ```
 
 `unit` 位于 `[0,1)`。种子、实例、流键和下标一致时，结果一致；每次查询独立，可以按任意顺序调用。为颜色、散布、旋转等用途各取一个清楚的流键，并用稳定的源顺序或粒子来源序号作为下标。
+
+### 4.5 SDK 2.2 动画与噪声
+
+`Animation.Enter(timeUs, revealTimeUs, durationMs, delayMs)` 从 0 升到 1。`Exit` 从 1 降到 0。前两个时间参数为整数微秒，持续时间和延迟用毫秒，分别舍入到微秒，中点取偶。`Since` 返回非负微秒数，`Progress` 按起止微秒求钳制进度。
+
+`new Window(startUs, durationUs).Sample(timeUs)` 返回 `Phase` 和 `Progress`。起点前为 `Waiting`，半开窗口内为 `Active`，终点起为 `Completed`。零时长在起点直接完成。`Normalize` 只取进度。
+
+```csharp
+var ranks = Stagger.CenterOut(units.Length);
+var windows = new Window(load.RevealTimeUs, 500_000).Fit(ranks, 180_000, 40_000);
+for (int i = 0; i < units.Length; i++)
+    output.MultiplyOpacity(units[i].Target, Ease.OutCubic(windows[i].Normalize(frame.TimeUs)));
+```
+
+`Stagger` 返回每个单元对应的零基次序，单次最多 100,000 个单元。`Forward`、`Reverse`、`CenterOut`、`EdgesIn` 按下标排序，`ByPosition` 按有限坐标排序，同距按原序。`Random(count, frame.Random, "stream")` 使用固定随机流。`Fit` 对空集返回空数组，排布超过窗口时等比缩短持续时间和间隔，从绝对起点独立推导各边界。
+
+`Ease` 输入范围为 [0, 1]。`OutBack`、`Elastic`、`Spring` 等可以过冲，写透明度前先用 `Math.Clamp(value, 0, 1)` 限幅。`MathEx` 提供插值、区间映射、平滑、往返、重复和脉冲。
+
+`Noise` 使用显式坐标和可选的 `uint` 种子，例如 `Noise.Fbm(x, y, octaves: 4, seed: frame.Random.GetUInt32("noise", 0))`。分形噪声支持 1 至 16 层，每层坐标绝对值上限为十亿。`Curl` 返回二维向量，`Loop` 的相位周期为 1。改变求值顺序不会推进噪声状态。

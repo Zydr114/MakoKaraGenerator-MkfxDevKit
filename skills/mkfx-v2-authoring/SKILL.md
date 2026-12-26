@@ -8,7 +8,13 @@ description: >-
 
 # MKFX SDK v2 效果包开发与验收工作流（`mkfx` DevKit）
 
-面向开发者与“许愿式 Agent”的 MakoKaraGenerator SDK v2（`packageVersion: 3`、`sdkVersion: "2.0.0"`、`shaderProfile: "skia-ganesh-3.119.4-v2"`）完整闭环指南。所有操作统一通过单文件 CLI `mkfx` 完成。
+面向开发者与“许愿式 Agent”的 MakoKaraGenerator SDK v2（`packageVersion: 3`、`sdkVersion: "2.0.0"` 至 `"2.2.0"`、`shaderProfile: "skia-ganesh-3.119.4-v2"`）完整闭环指南。所有操作统一通过单文件 CLI `mkfx` 完成。
+
+用 `mkfx --version` 确认本地 SDK。初始化模板保留 2.0 兼容性。临时光、临时阴影、图权重和 `optionalRequires` 需要 2.1 或更高版本。使用下列接口时把清单的 `sdkVersion` 设为 `"2.2.0"`。
+
+- 逐簇动画先按 `load.Line.BindingId` 定位，再用 `frame.Text.Select().InLoad(load.Line.BindingId).BaseOnly().WithInk().IndependentOnly().InVisualOrder()` 筛选。时间起点用 `load.RevealTimeUs`。保留原有 `frame.Geometry` 数组，索引入口为 `frame.GeometryIndex`。
+- `Animation`、`Window`、`Stagger`、`Ease`、`MathEx`、`Noise` 均按显式输入求值。窗口压缩用 `Window.Fit`，写透明度前对过冲曲线限幅。详见[作者库](references/01-manifest-and-basics.md)。
+- `frame.Events` 需要声明 `timeline.events.v2`，沿用实例的源订阅。读取事件不需要专门的输出目标。见[事件查询](references/04-timeline-particles-visuals-svg.md)。
 
 ## 1. 许愿式开发 5 步闭环
 
@@ -85,9 +91,9 @@ description: >-
   - 禁止在热路径每帧 `new GlowValue(...)`、`new ParameterValues(...)`、`new GraphBindingValue(...)`、LINQ、闭包或 `[]` 集合表达式（`MKV2008`/`MKV2009`）：一律在 `Declare` 预建 `ImmutableArray<T>` 量化查找表与 `ImmutableDictionary`，空数组写 `ImmutableArray<T>.Empty`。
 - **合同严格闭合**：
   - `manifest.json` 根字段仅允许 SDK 规范内字段（不得混入市场元数据或自定义字段）；每次改完文件必须运行 `mkfx refresh`。
-  - `manifest.json` 根级 `requires` 必须覆盖全部 `outputs[].requires`，且**目标级写能力必须有对应 `outputs[].target` 声明**（如 `cluster.affine`/`cluster.warp` 必须配 `VisualTransform/cluster`，`line.affine` 配 `VisualTransform/line`，否则运行期报 `UndeclaredPackageOutput`）；`lineExit > 0` 必须声明 `"line.exit"`；发射器必须对应声明 `particles.continuous` / `particles.burst`。
+  - `manifest.json` 根级 `requires` 及带静态回退的 `optionalRequires` 必须覆盖全部 `outputs[].requires`，且**目标级写能力必须有对应 `outputs[].target` 声明**（如 `cluster.affine`/`cluster.warp` 必须配 `VisualTransform/cluster`，`line.affine` 配 `VisualTransform/line`，否则运行期报 `UndeclaredPackageOutput`）；`lineExit > 0` 必须声明 `"line.exit"`；发射器必须对应声明 `particles.continuous` / `particles.burst`。
 - **目标能力、连字与 SVG 资源安全**：
-  - 任何逐字/字簇操作前必须检查 `CanTransformIndependently`；`TextClusterTarget` 仅支持 `AppendTransform` 与 `SetWarp`（不支持透明度/发光/填充/描边）。
+  - 任何逐字/字簇操作前必须检查 `CanTransformIndependently`；`TextClusterTarget` 支持 `AppendTransform` 与 `SetWarp`，SDK 2.2 起也支持 `MultiplyOpacity`。逐簇透明度声明 `cluster.opacity` 与 `StyleModulation/cluster`，行透明度声明 `line.opacity` 与 `StyleModulation/line`。字簇不能直接写辉光、填充或描边。
   - 构造 `Affine2` 时行列式不得接近 0（缩放与 3D 翻折投影余弦均须保留非零下限如 `>= 0.05`）。
   - SkSL 中对应清单 `color` 参数的 uniform 必须标注 `layout(color) uniform float4 ...;`，返回像素必须是**已预乘 Alpha 的 `half4(rgb * a, a)`**。
   - SVG 矢量/图集中的 `<linearGradient>` / `<radialGradient>` **必须显式声明 `gradientUnits="objectBoundingBox"`（或 `"userSpaceOnUse"`）**，否则触发 `PackageSvgSyntaxInvalid`。

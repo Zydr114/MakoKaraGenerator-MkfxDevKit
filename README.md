@@ -5,6 +5,8 @@ MakoKaraGenerator SDK v2（`.mkfx` / `packageVersion: 3`）独立开发者工具
 - 支持 **Linux x64** 与 **Windows x64**，免装 .NET SDK，内置完整 **Noto Serif CJK** 字库与 `.NET 10` 脚本编译参考集。
 - 后端编译器与渲染引擎通过 Git Submodule 直接复用 [`MakoKaraGenerator-App`](https://github.com/Zydr114/MakoKaraGenerator-App)。
 
+此分支内置 SDK 2.2.0，兼容 `2.0.x`、`2.1.x` 和 `2.2.x` 清单。执行 `mkfx --version` 可查看本地 CLI 的实际 SDK。生成的基础模板仍声明 2.0.0。使用共享几何索引、时间线事件、逐簇或整行透明度和 C# 动画库时，将 `sdkVersion` 设为 `"2.2.0"`，并按[作者指南](skills/mkfx-v2-authoring/SKILL.md)声明对应能力及输出。
+
 ## AI Agent 一键配置（推荐）
 
 直接复制下面这句话发给你的 AI 编程 Agent，让它自行完成初期环境配置：
