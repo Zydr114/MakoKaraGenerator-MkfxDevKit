@@ -87,6 +87,30 @@
       "edge": "transparent"
     },
     {
+      "id": "visible",
+      "op": "Mask",
+      "color": "input:original",
+      "coverage": "input:ink",
+      "bounds": {
+        "expandPx": 0,
+        "maxExpandPx": 0,
+        "maxSampleOffsetPx": 0
+      },
+      "edge": "transparent"
+    },
+    {
+      "id": "mist",
+      "op": "Blur",
+      "input": "node:visible",
+      "sigmaPx": 4,
+      "bounds": {
+        "expandPx": 12,
+        "maxExpandPx": 12,
+        "maxSampleOffsetPx": 12
+      },
+      "edge": "transparent"
+    },
+    {
       "id": "metal",
       "op": "RuntimeShader",
       "program": "shaders/corona.program.json",
@@ -94,7 +118,8 @@
         "original": "input:original",
         "sung": "input:sung",
         "ink": "input:ink",
-        "aura": "node:aura"
+        "aura": "node:aura",
+        "mist": "node:mist"
       },
       "uniforms": {
         "edgeWidth": "parameter:edgeWidth",

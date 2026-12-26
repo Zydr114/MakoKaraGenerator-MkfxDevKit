@@ -1,3 +1,4 @@
+uniform shader mist;
 uniform shader aura;
 uniform shader original;
 uniform shader ink;
@@ -33,12 +34,13 @@ half4 main(float2 p) {
     metal += hi*(max(0.,sky-.73)*1.45 + polish*spec*.8);
     metal *= 1. - rim*.68*clamp(-slope*1.8,0.,1.);
     metal += rim*(.13+max(0.,slope)*2.)*hi;
-    float outside = max(0.,dist);
-    float lineGlow = (1. - smoothstep(0.6,1.55,outside))*.86;
-    float bloom = halo * exp(-outside*.19) * (.52 + polish*spec*.36) * (1. - smoothstep(14.,23.,outside));
-    float3 accent = mix(float3(.24,.32,1.),float3(1.,.32,.036),smoothstep(.003,.12,aura.eval(p).a)*warmth);
-    float baseA = max(src.a, max(lineGlow, clamp(bloom,0.,1.)));
-    float3 underneath = src.rgb*.12 + accent*bloom*.54 + hi*lineGlow*.22;
-    float alpha = a + baseA*(1.-a);
-    return half4(max(float3(0.),metal*a + underneath*(1.-a)), clamp(alpha,0.,1.));
+    // Coverage ignores opacity. Only shade the visible target and derive
+    // exterior light from its masked alpha, even while a line is fading.
+    float cloud = mist.eval(p).a;
+    float warm = clamp(aura.eval(p).a / max(.002,cloud),0.,1.) * warmth;
+    float3 accent = mix(float3(.24,.32,1.),float3(1.,.32,.036),warm);
+    float bloom = clamp(halo * cloud * (.68 + polish*spec*.28),0.,1.);
+    float3 face = mix(src.rgb*.48, metal*src.a, a);
+    float spill = bloom*(1.-src.a);
+    return half4(max(float3(0.),face + accent*spill*.84), src.a + spill);
 }

@@ -1,30 +1,30 @@
 {
   "packageVersion": 3,
-  "packageId": "lab.prism.corona",
-  "name": "熔金潮汐",
-  "version": "1.0.0",
+  "packageId": "lab.prism.corona.clear",
+  "name": "熔金潮汐 · 净边",
+  "version": "1.0.1",
   "sdkVersion": "2.6.0",
   "shaderProfile": "skia-ganesh-3.119.4-v2",
   "files": [
     {
       "path": "graphs/corona.graph.json",
       "role": "graph",
-      "sha256": "32d72acf30c45a6ab7d8fb9a5cf3ce9c7add2e0f7d6a8e15b43924bc7cb3fddf"
+      "sha256": "d0ea88620ed2df87d24c469c827dc29c061409e2cdd89b56c21e98621adee402"
     },
     {
       "path": "shaders/corona.program.json",
       "role": "shaderProgram",
-      "sha256": "e3eaba37b58151b7a8b774a8fc00161e6a6f8532cbe0065a10827e91dee96f79"
+      "sha256": "be5d4c9b7b255d2f19f7db5eea176a580ba15b193b212143e4a3cc0cc893caa8"
     },
     {
       "path": "shaders/corona.sksl",
       "role": "shader",
-      "sha256": "33bfa77dc0020e0d3fd658a96a29576ddcf75833730da8cf086b9e5f142dd047"
+      "sha256": "a23fbac6f1dfac783e8df677b0f62a368c7fb3e5aef4f688cb08e835cb41f1fc"
     },
     {
       "path": "README.md",
       "role": "asset",
-      "sha256": "9b4f8f12b984b2c817ce8e20a44439eb06546f720232166637498942d20132fb"
+      "sha256": "1615d15e26d3b2280d3cb4d20d91916c58e0970c25cba497ecf3c04e6ba35bc0"
     }
   ],
   "parameters": [
@@ -73,7 +73,7 @@
     {
       "id": "corona",
       "kind": "graph",
-      "name": "熔金潮汐",
+      "name": "熔金潮汐 · 净边",
       "graph": "graphs/corona.graph.json",
       "parameters": [
         "edgeWidth",

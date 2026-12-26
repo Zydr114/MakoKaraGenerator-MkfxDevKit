@@ -40,6 +40,10 @@
     {
       "name": "aura",
       "type": "color"
+    },
+    {
+      "name": "mist",
+      "type": "color"
     }
   ]
 }
