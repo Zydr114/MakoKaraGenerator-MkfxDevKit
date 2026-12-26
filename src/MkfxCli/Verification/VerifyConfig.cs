@@ -246,7 +246,6 @@ internal static class VerifyConfigLoader
 
         List<VariantConfig> variants = [];
         bool hasLineExit = definition.Contents.LineExitDurationUs > 0;
-        bool usesCluster = definition.Contents.Requires.Any(r => r is "cluster.affine" or "cluster.warp");
         bool hasAudioParam = definition.Parameters.Any(p =>
             p.Id.Contains("bpm", StringComparison.OrdinalIgnoreCase)
             || p.Id.Contains("beat", StringComparison.OrdinalIgnoreCase)
@@ -282,7 +281,9 @@ internal static class VerifyConfigLoader
             Seed: 7UL,
             Preview: new PreviewSegmentConfig(1800, hasLineExit ? 4500 : 4000, 3250, "dark-stage")));
 
-        if (usesCluster)
+        // 使用已解析的实际能力，兼顾启用的可选能力，不为未获授的分支添加场景。
+        if (primary is EffectControllerDefinition controller && controller.Capabilities.Any(r => r is
+            "cluster.affine" or "cluster.warp" or "cluster.opacity" or "line.opacity" or "timeline.events.v2"))
         {
             variants.Add(new VariantConfig(
                 Name: "with-ruby",

@@ -191,12 +191,18 @@ internal static class CheckCommand
                 "cluster.affine" or "cluster.warp" => ("VisualTransform", ["cluster"]),
                 "line.affine" => ("VisualTransform", ["line"]),
                 "group.affine" => ("VisualTransform", ["group"]),
+                "cluster.opacity" => ("StyleModulation", ["cluster"]),
+                "line.opacity" => ("StyleModulation", ["line"]),
                 "group.opacity" => ("StyleModulation", ["group"]),
                 "mark.affine" or "mark.warp" => ("VisualTransform", ["textMark"]),
                 "token.affine" or "token.warp" => ("VisualTransform", ["tokenFamily", "baseToken"]),
                 "token.opacity" or "style.fill" or "style.stroke" or "style.shadow" or "style.glow" or "style.wipe" or "material.uniform"
+                    or "style.glow.transient" or "style.shadow.transient"
                     => ("StyleModulation", ["tokenFamily", "baseToken", "textMark"]),
                 "image.graph.group" => ("ImageGraph", ["group"]),
+                "image.graph.weight" => ("ImageGraph", ["tokenFamily", "line", "textMark", "group"]),
+                // 时间线是只读输入，不能据此要求控制器再声明一个写入目标。
+                "timeline.index" or "timeline.events.v2" => null,
                 _ => null,
             };
 

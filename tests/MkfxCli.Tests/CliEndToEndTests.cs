@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace MakoKaraGenerator.MkfxCli.Tests;
 
@@ -316,9 +317,9 @@ public sealed class CliEndToEndTests : IDisposable
         Assert.Contains("VisualTransform/cluster", failedCheck.Stdout);
 
         // 使用 JSON 节点准确添加 VisualTransform/cluster 输出声明
-        var node = System.Text.Json.Nodes.JsonNode.Parse(withClusterCap)!.AsObject();
+        var node = JsonNode.Parse(withClusterCap)!.AsObject();
         var outputs = node["exports"]![0]!["outputs"]!.AsArray();
-        outputs.Add(System.Text.Json.Nodes.JsonNode.Parse("""
+        outputs.Add(JsonNode.Parse("""
             { "id": "cluster_xf", "kind": "VisualTransform", "target": "cluster", "requires": [], "dependsOn": [] }
             """));
         await File.WriteAllTextAsync(manifestPath, node.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
@@ -326,6 +327,92 @@ public sealed class CliEndToEndTests : IDisposable
 
         var okCheck = await RunCliAsync("check", target, "--json");
         Assert.True(okCheck.ExitCode == 0, $"check should pass after declaring VisualTransform/cluster:\n{okCheck.Stdout}\n{okCheck.Stderr}");
+    }
+
+    [Fact]
+    public async Task CheckAndVerifySdk22OpacityWithTimedRubyEvents()
+    {
+        string target = Path.Combine(_tempRoot, "Opacity");
+        Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller", "--flat")).ExitCode);
+
+        string manifestPath = Path.Combine(target, "manifest.json");
+        var manifest = JsonNode.Parse(await File.ReadAllTextAsync(manifestPath))!.AsObject();
+        manifest["sdkVersion"] = "2.2.0";
+        manifest["requires"] = new JsonArray("cluster.opacity", "line.opacity", "timeline.events.v2");
+        var controller = manifest["exports"]![0]!;
+        var outputs = controller["outputs"]!.AsArray();
+        await File.WriteAllTextAsync(manifestPath, manifest.ToJsonString());
+
+        var missing = await RunCliAsync("check", target, "--json");
+        Assert.Equal(1, missing.ExitCode);
+        Assert.Contains("StyleModulation/cluster", missing.Stdout);
+        Assert.Contains("StyleModulation/line", missing.Stdout);
+
+        outputs.Clear();
+        foreach (string name in new[] { "cluster", "line" })
+            outputs.Add(new JsonObject
+            {
+                ["id"] = name + "_opacity", ["kind"] = "StyleModulation", ["target"] = name,
+                ["requires"] = new JsonArray(), ["dependsOn"] = new JsonArray(),
+            });
+        await File.WriteAllTextAsync(manifestPath, manifest.ToJsonString());
+        string entryType = controller["entryType"]!.GetValue<string>();
+        await File.WriteAllTextAsync(Path.Combine(target, "src", entryType + ".cs"), $$"""
+            using MakoKaraGenerator.Scripting;
+            using MakoKaraGenerator.Scripting.V2;
+
+            public sealed record Data(FrameEventFilter Ruby) : PreparedEffect;
+            public sealed class {{entryType}} : IPureKaraokeEffect<Data>
+            {
+                public Data Declare(DeclareContext source) => new(new(FrameEventKind.RubyStarted));
+
+                public void Evaluate(in TextFrame frame, Data data, TextOutput output)
+                {
+                    if (frame.Events.Previous(data.Ruby) is null) return;
+                    foreach (var load in frame.LineLoads)
+                        output.MultiplyOpacity(load.Target, .8);
+                    foreach (var cluster in frame.Clusters)
+                        if (cluster.Geometry.CanTransformIndependently)
+                            output.MultiplyOpacity(cluster.Target, .6);
+                }
+            }
+            """);
+        Assert.Equal(0, (await RunCliAsync("refresh", target)).ExitCode);
+        var check = await RunCliAsync("check", target, "--compile", "--strict", "--json");
+        Assert.True(check.ExitCode == 0, $"check failed:\n{check.Stdout}\n{check.Stderr}");
+
+        var doctor = await RunCliAsync("doctor", "--json");
+        Assert.Equal(0, doctor.ExitCode);
+        using var environment = JsonDocument.Parse(doctor.Stdout);
+        if (!environment.RootElement.GetProperty("vulkanReady").GetBoolean())
+            return;
+
+        var verified = await RunCliAsync("verify", target, "--backend", "vulkan", "--variant", "with-ruby", "--no-images", "--json");
+        Assert.True(verified.ExitCode == 0, $"verify failed:\n{verified.Stdout}\n{verified.Stderr}");
+        using var report = JsonDocument.Parse(verified.Stdout);
+        var variant = Assert.Single(report.RootElement.GetProperty("variants").EnumerateArray());
+        Assert.Equal("with-ruby", variant.GetProperty("name").GetString());
+        Assert.True(variant.GetProperty("normalChangedPixels").GetInt64() > 0);
+        Assert.True(variant.GetProperty("transparentChangedPixels").GetInt64() > 0);
+    }
+
+    [Fact]
+    public async Task CheckRejectsSdk21TransientAndWeightedWritesWithoutOutputs()
+    {
+        string target = Path.Combine(_tempRoot, "MissingOutputs");
+        Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller", "--flat")).ExitCode);
+        string path = Path.Combine(target, "manifest.json");
+        var manifest = JsonNode.Parse(await File.ReadAllTextAsync(path))!.AsObject();
+        manifest["sdkVersion"] = "2.1.0";
+        manifest["requires"] = new JsonArray("token.affine", "style.glow.transient", "style.shadow.transient", "image.graph", "image.graph.weight");
+        manifest["exports"]![0]!["outputs"]!.AsArray().RemoveAt(1);
+        await File.WriteAllTextAsync(path, manifest.ToJsonString());
+
+        var missing = await RunCliAsync("check", target, "--json");
+        Assert.Equal(1, missing.ExitCode);
+        Assert.Contains("style.glow.transient", missing.Stdout);
+        Assert.Contains("style.shadow.transient", missing.Stdout);
+        Assert.Contains("image.graph.weight", missing.Stdout);
     }
 
     [Fact]
