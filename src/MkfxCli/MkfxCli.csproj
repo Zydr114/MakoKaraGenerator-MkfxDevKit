@@ -13,6 +13,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="MkfxCli.Tests" />
     <ProjectReference Include="$(MakoBackendRoot)/src/MakoKaraGenerator.Application/MakoKaraGenerator.Application.csproj" />
     <ProjectReference Include="$(MakoBackendRoot)/src/MakoKaraGenerator.Runtime.Hosting/MakoKaraGenerator.Runtime.Hosting.csproj" />
     <ProjectReference Include="$(MakoBackendRoot)/src/MakoKaraGenerator.Scripting.Abstractions/MakoKaraGenerator.Scripting.Abstractions.csproj" />

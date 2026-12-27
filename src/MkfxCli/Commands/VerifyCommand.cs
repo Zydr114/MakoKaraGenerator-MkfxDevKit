@@ -20,10 +20,10 @@ internal static class VerifyCommand
     private static readonly HashSet<string> Flags =
     [
         "contact-sheet", "no-contact-sheet", "focus-sheet", "no-images", "only-contact-sheet",
-        "workshop", "all-exports", "allow-zero-diff", "strict",
+        "workshop", "all-exports", "all-material-slots", "allow-zero-diff", "strict",
         "json", "quiet", "verbose", "help",
     ];
-    private static readonly HashSet<string> ValueOptions = ["scenario", "variant", "backend", "background", "font", "output"];
+    private static readonly HashSet<string> ValueOptions = ["scenario", "variant", "backend", "background", "font", "material-slot", "output"];
 
     internal static async Task<int> RunAsync(string[] args, CancellationToken cancellationToken)
     {
@@ -47,6 +47,10 @@ internal static class VerifyCommand
                   --no-images               不输出任何图片文件
                   --workshop                额外运行官方工坊 {ScriptSampleValidator.TotalFrames} 帧（{ScriptSampleValidator.FramesPerOutput} 普通 + {ScriptSampleValidator.FramesPerOutput} 透明）严苛验证
                   --all-exports             与 --workshop 联用，对包内全部导出执行工坊验证（默认仅验证主导出）
+                  --all-material-slots      与 --workshop 联用，逐一验证各材质导出的所有受支持槽位（默认仅首槽位）
+                  --material-slot <槽位,...> 与 --workshop 联用，指定各材质导出要逐一验证的槽位（可重复，与上项互斥）
+                                            {MaterialSlotSelection.Names}
+                                            fill 选两态填充。工坊 stroke 指未唱首层，已唱首层用 sungStroke。
                   --allow-zero-diff         允许与基准逐像素相同（默认零变化判为失败）
                   --strict                  将编译器 Warning 视为失败
                   -o, --output <目录>       验证图片输出目录（默认 ./out/<包名>）
@@ -89,6 +93,10 @@ internal static class VerifyCommand
         string? backgroundOpt = parsed.GetOption("background");
         bool runWorkshop = parsed.HasFlag("workshop");
         bool allExports = parsed.HasFlag("all-exports");
+        bool allMaterialSlots = parsed.HasFlag("all-material-slots");
+        var materialSlots = parsed.GetOptions("material-slot");
+        if (!runWorkshop && (allExports || allMaterialSlots || materialSlots.Count != 0))
+            throw new CliUsageException("--all-exports、--all-material-slots 或 --material-slot 需要与 --workshop 联用。");
         bool allowZeroDiff = parsed.HasFlag("allow-zero-diff");
         bool strict = parsed.HasFlag("strict");
 
@@ -126,6 +134,10 @@ internal static class VerifyCommand
 
         var contents = await EffectPackageStorage.ReadSupportedDirectoryAsync(resolved.PackageDir, cancellationToken: cancellationToken).ConfigureAwait(false);
         var definition = EffectPackageDefinition.Read(contents, cancellationToken);
+
+        var workshopSamples = runWorkshop
+            ? MaterialSlotSelection.Workshop(definition, allExports, allMaterialSlots, materialSlots)
+            : [];
 
         // .mkfx 归档往返校验
         string tempArchive = Path.Combine(cacheDir, resolved.DisplayName + "." + Guid.NewGuid().ToString("N") + ".verify.mkfx");
@@ -279,25 +291,20 @@ internal static class VerifyCommand
         if (runWorkshop)
         {
             output.Info($"[3/3 工坊 {ScriptSampleValidator.TotalFrames} 帧验证] backend={backend}");
-            var targetExports = allExports
-                ? definition.Exports.ToArray()
-                : definition.Exports.Take(1).ToArray();
-
-            foreach (var export in targetExports)
+            foreach (var (cfg, selectedSlot) in workshopSamples)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                string? materialSlot = selectedSlot is { } selected ? TemplateMaterialSlots.Name(selected) : null;
+                string label = materialSlot is null ? cfg.ExportId : $"{cfg.ExportId}/{materialSlot}";
                 try
                 {
-                    var cfg = ScriptConfiguration.Create("mkfx-workshop-" + export.Id, export.Name, contents, export.Id);
-                    TemplateMaterialSlot slot = cfg.Kind == ScriptConfigurationKind.Material
-                        ? ScriptSampleBuilder.MaterialSlots(cfg).First()
-                        : TemplateMaterialSlot.UnsungFill;
+                    var slot = selectedSlot ?? TemplateMaterialSlot.UnsungFill;
                     var targets = ScriptSampleBuilder.Targets(cfg, slot, multiLine: true);
                     var sampleTarget = targets.FirstOrDefault(t => t.Key == "project")
                         ?? targets.FirstOrDefault(t => t.Key == "line")
                         ?? targets.First();
 
-                    output.Info($"== 工坊验证 {export.Id} (target={sampleTarget.Key}, {ScriptSampleValidator.TotalFrames} frames)...");
+                    output.Info($"== 工坊验证 {label} (target={sampleTarget.Key}, {ScriptSampleValidator.TotalFrames} frames)...");
                     var res = await ValidateWorkshopSampleAsync(
                         compiler,
                         videos,
@@ -310,7 +317,8 @@ internal static class VerifyCommand
                     anyFailed |= !wOk;
                     workshopReports.Add(new
                     {
-                        exportId = export.Id,
+                        exportId = cfg.ExportId,
+                        materialSlot,
                         target = sampleTarget.Key,
                         ok = wOk,
                         opaqueFrames = res.OpaqueFrames,
@@ -322,11 +330,12 @@ internal static class VerifyCommand
                     foreach (var issue in res.Issues.Where(i => i.IsError))
                         output.Error($"   [Error] {(issue.Transparent ? "transparent" : "normal")} {issue.TimeUs / 1e6:F2}s {issue.Code}: {issue.Message}");
                 }
+                catch (OperationCanceledException) { throw; }
                 catch (Exception ex)
                 {
                     anyFailed = true;
-                    workshopReports.Add(new { exportId = export.Id, ok = false, error = ex.Message });
-                    output.Error($"!! 工坊验证异常 {export.Id}: {ex.Message}");
+                    workshopReports.Add(new { exportId = cfg.ExportId, materialSlot, ok = false, error = ex.Message });
+                    output.Error($"!! 工坊验证异常 {label}: {ex.Message}");
                 }
             }
         }
