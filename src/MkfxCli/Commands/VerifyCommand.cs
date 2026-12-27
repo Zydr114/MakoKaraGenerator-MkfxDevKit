@@ -56,6 +56,10 @@ internal static class VerifyCommand
                   -o, --output <目录>       验证图片输出目录（默认 ./out/<包名>）
                   --json                    输出结构化 JSON 报告
 
+                场景实例订阅（verify.json 中 variants[].subscription）：
+                  project（默认）读取完整工程，branch 读取首个歌词分支，boundSources 仅读取绑定来源。
+                  binding 独立控制写入范围，可选 project、branch、lines（首行）或 tokens（首词元）。
+
                 场景材质槽位（verify.json 中 variants[].materialSlots）：
                   材质变体同时挂载所列槽位。为兼容已有场景，stroke 覆盖两态首层，unsungStroke 仅未唱首层。
                   stroke2 至 stroke4 指未唱第 2 至 4 层，sungStroke 至 sungStroke4 指已唱第 1 至 4 层。
@@ -280,6 +284,8 @@ internal static class VerifyCommand
                 name = variant.Name,
                 exportId = variant.ExportId,
                 mount = variant.Mount,
+                binding = variant.Binding,
+                subscription = variant.MaterialSlots.Count == 0 ? variant.Subscription : null,
                 materialSlots = variant.MaterialSlots.Count == 0 ? null : variant.MaterialSlots.Select(MaterialSlotSelection.ScenarioName),
                 ok = variantOk,
                 normalChangedPixels = normalDiffTotal,

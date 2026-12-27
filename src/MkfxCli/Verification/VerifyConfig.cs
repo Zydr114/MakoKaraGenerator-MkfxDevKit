@@ -54,7 +54,8 @@ internal sealed record VariantConfig(
     ulong Seed,
     PreviewSegmentConfig? Preview,
     bool HasCustomLinesOverride = false,
-    IReadOnlyList<CustomLineConfig>? CustomLinesOverride = null);
+    IReadOnlyList<CustomLineConfig>? CustomLinesOverride = null,
+    string Subscription = "project");
 
 internal static class VerifyConfigLoader
 {
@@ -149,10 +150,22 @@ internal static class VerifyConfigLoader
 
                 string defaultMount = export is EffectMaterialDefinition ? "material" : "instance";
                 string mount = vo["mount"]?.GetValue<string>() ?? defaultMount;
-                string binding = vo["binding"]?.GetValue<string>() ?? "project";
-
                 if (!mount.Equals(defaultMount, StringComparison.OrdinalIgnoreCase))
                     throw new CliUsageException($"variant '{name}' 的导出 '{exportId}' 需要 mount={defaultMount}。");
+
+                string binding = (vo["binding"]?.GetValue<string>() ?? "project").ToLowerInvariant();
+                if (binding is not ("project" or "branch" or "lines" or "line" or "tokens" or "token"))
+                    throw new CliUsageException($"variant '{name}' 的 binding 需要 project、branch、lines 或 tokens。");
+                string subscription = "project";
+                if (export is EffectMaterialDefinition && (binding != "project" || vo.ContainsKey("subscription")))
+                    throw new CliUsageException($"variant '{name}' 的材质仅支持工程样式，不接受局部 binding 或实例 subscription。");
+                if (vo.TryGetPropertyValue("subscription", out var scope))
+                {
+                    if (scope is not JsonValue value || !value.TryGetValue<string>(out var kind)
+                        || kind is not ("project" or "branch" or "boundSources"))
+                        throw new CliUsageException($"variant '{name}' 的 subscription 需要 project、branch 或 boundSources。");
+                    subscription = kind;
+                }
                 var materialSlots = MaterialSlotSelection.Scenario(export, vo);
 
                 string overridesJson = vo["overrides"] is JsonObject ov ? ov.ToJsonString() : "{}";
@@ -214,7 +227,8 @@ internal static class VerifyConfigLoader
                     Seed: seed,
                     Preview: preview,
                     HasCustomLinesOverride: hasCustomLinesOverride,
-                    CustomLinesOverride: variantCustomLines));
+                    CustomLinesOverride: variantCustomLines,
+                    Subscription: subscription));
             }
         }
         else

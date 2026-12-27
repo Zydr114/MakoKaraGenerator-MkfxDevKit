@@ -139,4 +139,36 @@ public sealed class VerificationSelectionTests : IDisposable
         var definition = await CreatePackage("controller");
         Assert.Throws<CliUsageException>(() => LoadVariant(definition, """{"materialSlots":["fill"]}"""));
     }
+
+    [Theory]
+    [InlineData("""{"binding":"lines"}""", "project")]
+    [InlineData("""{"binding":"lines","subscription":"boundSources"}""", "boundSources")]
+    [InlineData("""{"binding":"lines","subscription":"branch"}""", "branch")]
+    [InlineData("""{"binding":"lines","subscription":"project"}""", "project")]
+    public async Task InstanceSubscriptionIsIndependentOfWriteBinding(string variant, string expected)
+    {
+        var definition = await CreatePackage("controller");
+        var config = LoadVariant(definition, variant);
+        var v = Assert.Single(config.Variants);
+        var baseline = FixtureFactory.CreateBaselineProject(config, v, "test");
+        var project = FixtureFactory.ApplyVariant(baseline, definition.Contents, v);
+        var instance = Assert.Single(project.Effects.Instances);
+        var branch = baseline.Lyrics.Branches[0];
+        Assert.Equal(ProjectEffectBindingKind.Lines, instance.Binding.Kind);
+        Assert.Equal(branch.Lines[0].Id, Assert.Single(instance.Binding.Ids));
+        Assert.Equal(expected, instance.Subscription.Kind);
+        Assert.Equal(expected == "branch" ? branch.Id : null, instance.Subscription.BranchId);
+    }
+
+    [Theory]
+    [InlineData("controller", """{"binding":"ary"}""")]
+    [InlineData("controller", """{"subscription":"boundSource"}""")]
+    [InlineData("controller", """{"subscription":null}""")]
+    [InlineData("material", """{"subscription":"project"}""")]
+    [InlineData("material", """{"binding":"lines"}""")]
+    public async Task InvalidBindingOrSubscriptionIsRejectedBeforeRendering(string template, string variant)
+    {
+        var definition = await CreatePackage(template);
+        Assert.Throws<CliUsageException>(() => LoadVariant(definition, variant));
+    }
 }

@@ -6,6 +6,7 @@ using MakoKaraGenerator.Core.Projects;
 using MakoKaraGenerator.Core.Media;
 using MakoKaraGenerator.Core.Time;
 using MakoKaraGenerator.Media;
+using MakoKaraGenerator.MkfxCli.Cli;
 using MakoKaraGenerator.MkfxCli.Runtime;
 using MakoKaraGenerator.Rendering;
 using MakoKaraGenerator.Rendering.Abstractions;
@@ -186,7 +187,7 @@ internal static class FixtureFactory
                 Revision = package.Revision,
                 ExportId = variant.ExportId,
                 Binding = binding,
-                Subscription = new("project"),
+                Subscription = new(variant.Subscription, variant.Subscription == "branch" ? baseline.Lyrics.Branches[0].Id : null),
                 Seed = variant.Seed,
                 Parameters = EffectParameterOverrides.Parse(variant.OverridesJson),
             }]),
@@ -388,7 +389,7 @@ internal static class FixtureFactory
             "branch" => new(ProjectEffectBindingKind.Branch, branch.Id),
             "lines" or "line" => new(ProjectEffectBindingKind.Lines, ids: [firstLine.Id]),
             "tokens" or "token" => new(ProjectEffectBindingKind.Tokens, ids: [firstLine.Tokens[0].Id]),
-            _ => new(ProjectEffectBindingKind.Project),
+            _ => throw new CliUsageException($"不支持的 binding：{binding}。"),
         };
     }
 
