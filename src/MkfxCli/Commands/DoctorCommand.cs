@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using MakoKaraGenerator.Core.Projects;
+using MakoKaraGenerator.Core.Effects;
 using MakoKaraGenerator.MkfxCli.Cli;
 using MakoKaraGenerator.MkfxCli.Preview;
 using MakoKaraGenerator.MkfxCli.Runtime;
@@ -67,6 +68,7 @@ internal static class DoctorCommand
             vulkanReady = vulkan.Available,
             cliVersion = typeof(DoctorCommand).Assembly.GetName().Version?.ToString() ?? "0.1.0",
             engineVersion = ProductVersion.Current,
+            sdkVersion = EffectPackageProfiles.V2.SdkVersion,
             os = RuntimeInformation.OSDescription,
             architecture = RuntimeInformation.ProcessArchitecture.ToString(),
             runtime = RuntimeInformation.FrameworkDescription,
@@ -83,7 +85,7 @@ internal static class DoctorCommand
         }
         else
         {
-            output.Info($"MKFX DevKit CLI  engine={ProductVersion.Current}  os={RuntimeInformation.OSDescription} ({RuntimeInformation.ProcessArchitecture})");
+            output.Info($"MKFX DevKit CLI  engine={ProductVersion.Current}  sdk={EffectPackageProfiles.V2.SdkVersion}  os={RuntimeInformation.OSDescription} ({RuntimeInformation.ProcessArchitecture})");
             output.Info($"  Vulkan : {(vulkan.Available ? $"OK ({vulkan.Vendor} {vulkan.Device} / API {vulkan.ApiVersion})" : $"不可用 ({vulkan.Error})")}");
             output.Info($"  CPU    : {(cpu.Available ? "OK" : $"失败 ({cpu.Error})")}");
             output.Info($"  SDK    : {(scriptInfo.Ready ? $"OK (Roslyn {scriptInfo.CompilerVersion}, {scriptInfo.ReferenceCount} refs, rules={scriptInfo.AnalysisRulesVersion})" : $"失败 ({scriptInfo.Error})")}");

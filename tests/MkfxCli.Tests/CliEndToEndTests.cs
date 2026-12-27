@@ -29,12 +29,43 @@ public sealed class CliEndToEndTests : IDisposable
         Assert.Equal(0, res.ExitCode);
         using var doc = JsonDocument.Parse(res.Stdout);
         Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+        Assert.Equal("2.10.0", doc.RootElement.GetProperty("sdkVersion").GetString());
         Assert.True(doc.RootElement.GetProperty("scriptSdk").GetProperty("ready").GetBoolean());
         Assert.True(doc.RootElement.GetProperty("embeddedFont").GetProperty("ready").GetBoolean());
         var families = doc.RootElement.GetProperty("embeddedFont").GetProperty("families")
             .EnumerateArray().Select(e => e.GetString()).ToArray();
         Assert.Contains("Noto Serif CJK JP", families);
         Assert.Contains("Noto Serif CJK SC", families);
+    }
+
+    [Fact]
+    public async Task PaddedMeshCompilesStrictlyOnlyWithSdk210EvenWhenCached()
+    {
+        string target = Path.Combine(_tempRoot, "Bend");
+        Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller", "--flat")).ExitCode);
+        string source = Assert.Single(Directory.GetFiles(target, "*.cs", SearchOption.AllDirectories));
+        await File.AppendAllTextAsync(source, """
+
+            public static class Slices
+            {
+                public static Mesh2D Bend(Rect2 ink, Rect2 sample) =>
+                    Mesh.FragmentsPadded(ink, sample, 1, 1, ImmutableArray.Create(Affine2.Identity));
+            }
+            """);
+        string path = Path.Combine(target, "manifest.json");
+        var manifest = JsonNode.Parse(await File.ReadAllTextAsync(path))!.AsObject();
+        manifest["sdkVersion"] = "2.10.0";
+        await File.WriteAllTextAsync(path, manifest.ToJsonString());
+        Assert.Equal(0, (await RunCliAsync("refresh", target)).ExitCode);
+        var modern = await RunCliAsync("check", target, "--compile", "--strict", "--json");
+        Assert.True(modern.ExitCode == 0, modern.Stdout + modern.Stderr);
+        manifest = JsonNode.Parse(await File.ReadAllTextAsync(path))!.AsObject();
+        manifest["sdkVersion"] = "2.9.0";
+        await File.WriteAllTextAsync(path, manifest.ToJsonString());
+        var legacy = await RunCliAsync("check", target, "--compile", "--json");
+        Assert.Equal(1, legacy.ExitCode);
+        Assert.Contains("MKV2006", legacy.Stdout);
+        Assert.Contains("FragmentsPadded", legacy.Stdout);
     }
 
     [Theory]
