@@ -63,9 +63,13 @@
 - 2 行日文歌词（含注音）：`桜舞う夜空`（`1200..2700ms`，含 `800ms` 前奏 LeadIn）与 `光る未来`（`2700..4200ms`），附带真实 `AudioFeatureAnalyzer` 分析音频与棋盘格背景。
 - 编写效果时务必确保 `0ms` 起点、前奏提前揭示、`1200..4200ms` 演唱交错与 `4200..5000ms` 退场缓冲均零异常、零 Error 诊断。
 
+场景变体与工坊分两步执行。工坊沿用 App 试样工程的歌词、样式、字体族和背景。命令行或场景提供的字体文件会加入可用字库，顶层 `font` 记录场景选择的字体族，不能据此断定工坊中的每个字形都使用该字体。
+
 工坊默认选择首个导出，材质选择首个兼容槽位。`--all-exports` 遍历导出。`--all-material-slots` 在每个选定的材质导出上分别验证所有兼容槽位。也可重复使用 `--material-slot` 或传逗号列表，指定每个选定材质都支持的槽位。两种选槽模式互斥，均需 `--workshop` 并至少选中一个材质导出。未知名称、空项或不兼容的槽位会报错。
 
 填充名为 `unsungFill` 和 `sungFill`，`fill` 选择两者。描边从内到外为 `stroke`、`stroke2`、`stroke3`、`stroke4` 和 `sungStroke`、`sungStroke2`、`sungStroke3`、`sungStroke4`。**工坊参数 `stroke` 仅选择未唱首层**。兼容十个槽位的导出全部验证共 3,000 帧。混合包里的非材质导出仍单独验证一次。JSON 的 `workshop[]` 按导出、实际目标、材质槽位 `materialSlot` 记录结果，任一项失败都会使整个验证失败。
+
+`materialSlot` 表示提交给 App 工坊的挂载槽位。已唱描边跟随未唱描边时，挂在未唱槽位的材质也可能出现在已唱区。需要隔离两态像素时，在场景变体中单独指定 `materialSlots` 为 `["unsungStroke"]` 或 `["sungStroke"]`，并核对两态各自的基准图。
 
 ```bash
 mkfx verify MyMaterial --workshop --material-slot sungFill,stroke --material-slot sungStroke2 --json
