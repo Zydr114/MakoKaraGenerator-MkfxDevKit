@@ -54,8 +54,7 @@ public sealed class CliEndToEndTests : IDisposable
             """);
         string path = Path.Combine(target, "manifest.json");
         var manifest = JsonNode.Parse(await File.ReadAllTextAsync(path))!.AsObject();
-        manifest["sdkVersion"] = "2.10.0";
-        await File.WriteAllTextAsync(path, manifest.ToJsonString());
+        Assert.Equal("2.10.0", manifest["sdkVersion"]!.GetValue<string>());
         Assert.Equal(0, (await RunCliAsync("refresh", target)).ExitCode);
         var modern = await RunCliAsync("check", target, "--compile", "--strict", "--json");
         Assert.True(modern.ExitCode == 0, modern.Stdout + modern.Stderr);
@@ -64,8 +63,7 @@ public sealed class CliEndToEndTests : IDisposable
         await File.WriteAllTextAsync(path, manifest.ToJsonString());
         var legacy = await RunCliAsync("check", target, "--compile", "--json");
         Assert.Equal(1, legacy.ExitCode);
-        Assert.Contains("MKV2006", legacy.Stdout);
-        Assert.Contains("FragmentsPadded", legacy.Stdout);
+        Assert.Contains("PackageProfileMismatch", legacy.Stdout);
     }
 
     [Theory]
@@ -96,6 +94,7 @@ public sealed class CliEndToEndTests : IDisposable
         using var inspectDoc = JsonDocument.Parse(inspect.Stdout);
         Assert.Equal("archive", inspectDoc.RootElement.GetProperty("sourceKind").GetString());
         Assert.Equal(3, inspectDoc.RootElement.GetProperty("packageVersion").GetInt32());
+        Assert.Equal("2.10.0", inspectDoc.RootElement.GetProperty("sdkVersion").GetString());
     }
 
     [Fact]
@@ -233,7 +232,7 @@ public sealed class CliEndToEndTests : IDisposable
               "packageId": "makokara.test.media-workshop",
               "name": "Media Workshop Test",
               "version": "1.0.0",
-              "sdkVersion": "2.0.0",
+              "sdkVersion": "2.10.0",
               "shaderProfile": "skia-ganesh-3.119.4-v2",
               "files": [
                 { "path": "src/MediaAdaptiveTest.cs", "role": "csharp", "sha256": "0000000000000000000000000000000000000000000000000000000000000000" },
@@ -377,7 +376,6 @@ public sealed class CliEndToEndTests : IDisposable
             ["requires"] = new JsonArray(), ["dependsOn"] = new JsonArray(),
         };
         outputs.Add(opacity);
-        manifest["sdkVersion"] = "2.2.0";
         await File.WriteAllTextAsync(file, manifest.ToJsonString());
         var denied = await RunCliAsync("check", package, "--json");
         Assert.Equal(1, denied.ExitCode);
@@ -398,9 +396,12 @@ public sealed class CliEndToEndTests : IDisposable
         Assert.Equal(1, wrongTarget.ExitCode);
         Assert.Contains("StyleModulation/" + target, wrongTarget.Stdout);
 
+        opacity["target"] = target;
         manifest["sdkVersion"] = "2.1.0";
         await File.WriteAllTextAsync(file, manifest.ToJsonString());
-        Assert.Equal(0, (await RunCliAsync("check", package)).ExitCode);
+        var retired = await RunCliAsync("check", package, "--json");
+        Assert.Equal(1, retired.ExitCode);
+        Assert.Contains("PackageProfileMismatch", retired.Stdout);
     }
 
     [Fact]
@@ -411,7 +412,6 @@ public sealed class CliEndToEndTests : IDisposable
 
         string manifestPath = Path.Combine(target, "manifest.json");
         var manifest = JsonNode.Parse(await File.ReadAllTextAsync(manifestPath))!.AsObject();
-        manifest["sdkVersion"] = "2.2.0";
         manifest["requires"] = new JsonArray("cluster.opacity", "line.opacity", "timeline.events.v2");
         var controller = manifest["exports"]![0]!;
         var outputs = controller["outputs"]!.AsArray();
@@ -471,27 +471,26 @@ public sealed class CliEndToEndTests : IDisposable
     }
 
     [Theory]
-    [InlineData("2.4.0", "graph.params.dynamic")]
-    [InlineData("2.5.0", "visuals.dynamicPath")]
-    [InlineData("2.5.0", "visuals.mesh2d")]
-    [InlineData("2.5.0", "visuals.polyline")]
-    [InlineData("2.5.0", "visuals.ribbon")]
-    [InlineData("2.5.0", "visuals.instances")]
-    [InlineData("2.5.0", "visuals.layers.extended")]
-    [InlineData("2.6.0", "material.layer.transient")]
-    [InlineData("2.7.0", "particles.sources.v2")]
-    [InlineData("2.7.0", "particles.attachment")]
-    [InlineData("2.8.0", "visuals.textSurface")]
-    [InlineData("2.9.0", "visuals.replacement")]
-    [InlineData("2.8.0", "visuals.afterimages")]
-    [InlineData("2.8.0", "transform.25d")]
-    public async Task CheckRejectsMissingEffectOutput(string version, string capability)
+    [InlineData("graph.params.dynamic")]
+    [InlineData("visuals.dynamicPath")]
+    [InlineData("visuals.mesh2d")]
+    [InlineData("visuals.polyline")]
+    [InlineData("visuals.ribbon")]
+    [InlineData("visuals.instances")]
+    [InlineData("visuals.layers.extended")]
+    [InlineData("material.layer.transient")]
+    [InlineData("particles.sources.v2")]
+    [InlineData("particles.attachment")]
+    [InlineData("visuals.textSurface")]
+    [InlineData("visuals.replacement")]
+    [InlineData("visuals.afterimages")]
+    [InlineData("transform.25d")]
+    public async Task CheckRejectsMissingEffectOutput(string capability)
     {
         string target = Path.Combine(_tempRoot, "Dynamic");
         Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller", "--flat")).ExitCode);
         string path = Path.Combine(target, "manifest.json");
         var manifest = JsonNode.Parse(await File.ReadAllTextAsync(path))!.AsObject();
-        manifest["sdkVersion"] = version;
         manifest["requires"] = new JsonArray("token.affine", capability);
         var outputs = manifest["exports"]![0]!["outputs"]!.AsArray();
         if (capability == "visuals.replacement") manifest["requires"]!.AsArray().Add("visuals.textSurface");
@@ -509,7 +508,6 @@ public sealed class CliEndToEndTests : IDisposable
         Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller", "--flat")).ExitCode);
         string path = Path.Combine(target, "manifest.json");
         var manifest = JsonNode.Parse(await File.ReadAllTextAsync(path))!.AsObject();
-        manifest["sdkVersion"] = "2.1.0";
         manifest["requires"] = new JsonArray("token.affine", "style.glow.transient", "style.shadow.transient", "image.graph", "image.graph.weight");
         manifest["exports"]![0]!["outputs"]!.AsArray().RemoveAt(1);
         await File.WriteAllTextAsync(path, manifest.ToJsonString());

@@ -77,7 +77,7 @@
 
 ## 6. SDK 2.2 复合效果最小可运行骨架（`IPureVisualEffect` + `RevealTimeUs` 入场 + `ExitReplica` 退场 + 晚期画布绘制）
 
-先用 `mkfx init VisualSample --template visual --flat` 生成兼容模板。将根级 `sdkVersion` 改为 `"2.2.0"`，按下节替换控制器的 `outputs`、包级 `requires` 和 `lineExit`，再用 6.2 的代码替换模板源码。保留根级参数与控制器参数声明。执行 `mkfx refresh VisualSample` 和 `mkfx check VisualSample --compile --strict` 检查。
+先用 `mkfx init VisualSample --template visual --flat` 生成兼容模板。保留模板的 `sdkVersion` 为 `"2.10.0"`，按下节替换控制器的 `outputs`、包级 `requires` 和 `lineExit`，再用 6.2 的代码替换模板源码。保留根级参数与控制器参数声明。执行 `mkfx refresh VisualSample` 和 `mkfx check VisualSample --compile --strict` 检查。
 
 ### 6.1 `manifest.json` 关键字段对齐
 

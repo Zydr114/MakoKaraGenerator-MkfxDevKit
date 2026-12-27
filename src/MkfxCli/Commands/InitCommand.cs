@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using MakoKaraGenerator.Core.Effects;
 using MakoKaraGenerator.MkfxCli.Cli;
 using MakoKaraGenerator.MkfxCli.Runtime;
 
@@ -194,7 +195,7 @@ internal static class InitCommand
               "packageId": "{{packageId}}",
               "name": "{{EscapeJson(displayName)}}",
               "version": "1.0.0",
-              "sdkVersion": "2.0.0",
+              "sdkVersion": "{{EffectPackageProfiles.V2.SdkVersion}}",
               "shaderProfile": "skia-ganesh-3.119.4-v2",
               "files": [
                 {
@@ -464,7 +465,7 @@ internal static class InitCommand
               "packageId": "{{packageId}}",
               "name": "{{EscapeJson(displayName)}}",
               "version": "1.0.0",
-              "sdkVersion": "2.0.0",
+              "sdkVersion": "{{EffectPackageProfiles.V2.SdkVersion}}",
               "shaderProfile": "skia-ganesh-3.119.4-v2",
               "files": [
                 { "path": "src/{{typeName}}.cs", "role": "csharp", "sha256": "" },
@@ -636,7 +637,7 @@ internal static class InitCommand
               "packageId": "{{packageId}}",
               "name": "{{EscapeJson(displayName)}}",
               "version": "1.0.0",
-              "sdkVersion": "2.0.0",
+              "sdkVersion": "{{EffectPackageProfiles.V2.SdkVersion}}",
               "shaderProfile": "skia-ganesh-3.119.4-v2",
               "files": [
                 { "path": "graphs/{{slug}}.graph.json", "role": "graph", "sha256": "" },
@@ -798,7 +799,7 @@ internal static class InitCommand
               "packageId": "{{packageId}}",
               "name": "{{EscapeJson(displayName)}}",
               "version": "1.0.0",
-              "sdkVersion": "2.0.0",
+              "sdkVersion": "{{EffectPackageProfiles.V2.SdkVersion}}",
               "shaderProfile": "skia-ganesh-3.119.4-v2",
               "files": [
                 { "path": "graphs/{{slug}}.graph.json", "role": "graph", "sha256": "" },
@@ -1007,7 +1008,7 @@ internal static class InitCommand
               "packageId": "{{packageId}}",
               "name": "{{EscapeJson(displayName)}}",
               "version": "1.0.0",
-              "sdkVersion": "2.0.0",
+              "sdkVersion": "{{EffectPackageProfiles.V2.SdkVersion}}",
               "shaderProfile": "skia-ganesh-3.119.4-v2",
               "files": [
                 { "path": "src/{{typeName}}.cs", "role": "csharp", "sha256": "" },

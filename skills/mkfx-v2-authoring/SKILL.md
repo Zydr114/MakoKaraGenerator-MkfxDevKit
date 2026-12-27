@@ -8,9 +8,9 @@ description: >-
 
 # MKFX SDK v2 效果包开发与验收工作流（`mkfx` DevKit）
 
-面向开发者与“许愿式 Agent”的 MakoKaraGenerator SDK v2（`packageVersion: 3`、`sdkVersion: "2.0.0"` 至 `"2.10.0"`、`shaderProfile: "skia-ganesh-3.119.4-v2"`）完整闭环指南。所有操作统一通过单文件 CLI `mkfx` 完成。
+面向开发者与“许愿式 Agent”的 MakoKaraGenerator SDK v2（`packageVersion: 3`、`sdkVersion: "2.10.0"`、`shaderProfile: "skia-ganesh-3.119.4-v2"`）完整闭环指南。所有操作统一通过单文件 CLI `mkfx` 完成。
 
-用 `mkfx --version` 确认本地 SDK。初始化模板保留 2.0 兼容性。临时光、临时阴影、图权重和 `optionalRequires` 需要 2.1 或更高版本。按用到的最高能力选择清单次版本。
+用 `mkfx --version` 确认本地 SDK。模板使用当前引擎版本。仅接收 SDK 2.10.x，以下版本号说明接口引入时间。旧包须更新清单，核对权限和输出，再运行 `refresh`、`check --compile --strict` 与 `verify`。无留边切片将同一墨迹框分别传给 `Mesh.FragmentsPadded` 的前两个参数。
 
 - SDK 2.3 提供 [字形轮廓、Path2 与扫字交点探针](references/guide-glyph-outline-and-sweep.md)。`frame.Shapes` 需要 `geometry.outline`，`frame.Sweep` 需要 `sweep.ink`。只读查询无需额外写入目标。SDK 自带的 `TryGetOutline`、`TryArrivalTime`、`TryAge` 可使用 `out var`。
 - [SDK 2.4 · 局部纹理与连续参数](references/guide-local-textures-and-uniforms.md)。图与材质可在 Declare 中取得类型化槽。帧内绑定句柄不能保存在准备记录中。

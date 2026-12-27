@@ -178,7 +178,7 @@ internal static class CheckCommand
         if (definition.Controllers.Length == 0)
             return;
 
-        // 遵循引擎为每个控制器解析出的有效分支，避免旧 SDK 的回退输出被当成缺少新能力。
+        // 遵循引擎为每个控制器解析出的有效分支，仅校验实际启用的可选能力与回退输出。
         foreach (var controller in definition.Controllers)
         {
             foreach (string target in new[] { "line", "cluster" })
