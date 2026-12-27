@@ -92,7 +92,9 @@ half4 main(float2 p) {
 
 包级 `shaderProfile` 使用 `skia-ganesh-3.119.4-v2`，程序 JSON 的 `profile` 使用 `skia-raster-3.119.4-v1`，分别填写上述值。SkSL 颜色输出使用已乘 alpha 的 RGBA；半透明输出写成 `half4(rgb * alpha, alpha)`。
 
-`coverageMode: "masked"` 让结果受到目标区域覆盖约束，`"unmasked"` 按材质输出参与合成。
+`coverageMode: "unmasked"` 提交预乘颜色，宿主乘一次字形覆盖率。着色器再乘一次会让细笔画变淡。`"masked"` 提交已覆盖的颜色和可选替换蒙版，二者均须位于实际绑定区域内。依赖 `BackgroundMedia` 的材质在透明输出时可触发 `TransparentBackgroundDependency` 并改用清单里的 `fallback`。请单独验收回退外观。
+
+`sweepDistance` 在演唱完成后仍相对于扫字终点计算。移动高光可以乘 `1.0 - smoothstep(0.9, 1.0, sweepProgress)` 使其在末尾淡出。`targetSize` 跟随实际目标，可能包含排版空白。跨字连续的图案请使用行坐标 `lineUV` 或 `lineLocal`，并按输入声明相应能力。
 
 ### 16.2 图字段与节点
 

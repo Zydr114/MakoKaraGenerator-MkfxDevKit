@@ -4,9 +4,13 @@
 
 ---
 
-## 1. 纯度分析器与零分配规范（`MKV2001`–`MKV2009`）
+## 1. 纯度分析器与分配成本（`MKV2001`–`MKV2009`）
 
-`mkfx check --compile --strict` 会把 `MKV2008` / `MKV2009` 分配提示也视为失败，确保正式效果包在 60fps 导出时零 GC 抖动：
+`mkfx check --compile --strict` 会把 `MKV2008` / `MKV2009` 提示视为失败。通过检查的工厂和辅助方法仍可能分配对象，应在目标帧率、文本规模和快门采样数下测量。
+
+在 `sdk2-purity-15` 下可以直接用 `new Mesh2D(vertices, indices)` 封装已准备好的不可变数组。固定单动作的 `ImmutableArray<Affine2> moves = [motion]` 与 `ImmutableArray.Create(motion)` 均可用。显式数组、展开表达式和不受控的构造仍会诊断。描边可直接传入最多四个预建 `StrokeValue`。逐字复用同一组描边时，尽量把数组转换移出目标循环。
+
+切片覆盖与 `TextSurfaceParts` 分开处理。示例见 [SDK 2.10 留边切片](sdk-v2-p9-manual.md)。连续换句时按 `BindingId` 区分装载并用 `ParentId` 匹配同槽接替。若绑定单行但需要预知下一句，选择 `branch` 或 `project` 订阅。不要为每次换句自动执行 `DeclareCut`，它会同时影响全局快门和历史几何。
 
 1. **限制非局部写入（`MKV2003`）**
    - SDK 2.3 的字形与扫字查询可用 `out var` 或 `out _`。可变的 `Path2Builder` 只在局部使用，准备结果保存构建好的 `Path2`。
@@ -14,11 +18,11 @@
    - `var (a, b) = Helper(...)` 同样会触发 `MKV2003` → 定义轻量 `readonly record struct` 承接多返回值。
 2. **热路径资源全部前移至 `Declare` 预建（消除 `MKV2008` / `MKV2009`）**
    - 预建不可变查找表：`ImmutableDictionary<TokenId, ulong>`（确定性随机种子）、`ImmutableDictionary<RubyId, ImmutableArray<RubySegmentSpan>>`（注音分段表）。
-   - 对于随动画进度变化的 `GlowValue` 或 `BindGraph` 绑定参数，在 `Declare` 预建 32~64 档量化 `ImmutableArray<GlowValue>` / `ImmutableArray<GraphBindingValue>`，在 `Evaluate` 按下标 `O(1)` 读取，完全零堆分配。
+   - 对于随动画进度变化的 `GlowValue` 或 `BindGraph` 绑定参数，在 `Declare` 预建 32~64 档量化 `ImmutableArray<GlowValue>` / `ImmutableArray<GraphBindingValue>`，在 `Evaluate` 按下标 `O(1)` 读取，避免重复构造这些对象。
    - 热路径空数组写 `ImmutableArray<T>.Empty`，不写 `[]`；遍历几何与行装载使用索引 `for` 循环，避免 LINQ、委托闭包与临时 `List`/`Dictionary`。
 3. **同行错峰**
    - SDK 2.2 优先使用 `frame.Text.Select().InLoad(load.Line.BindingId).BaseOnly().WithInk().IndependentOnly().InVisualOrder()` 获取整形单元。用 `Stagger.CenterOut(units.Length)` 计算从中心向外的次序，再用 `Window.Fit` 压缩到本次装载窗口。
-   - 需要兼容旧 SDK 并按词元错峰时，可按 `token.BindingId` 筛选并对比 `AdvanceBounds.Center.X`（坐标相近时用帧内序号 `j < i` 破平）统计 `rank` 与 `count`。单行字符通常在几十以内，纯栈上二重循环即可做到零分配，并天然隔离正常行与 `ExitReplica`。
+   - 需要兼容旧 SDK 并按词元错峰时，可按 `token.BindingId` 筛选并对比 `AdvanceBounds.Center.X`（坐标相近时用帧内序号 `j < i` 破平）统计 `rank` 与 `count`。单行字符通常在几十以内，以索引循环减少临时集合，并天然隔离正常行与 `ExitReplica`。
 
 ---
 
@@ -89,7 +93,7 @@
 ```
 
 - 每个 `Overlay` 输出的 `id` 必须与 `Declare` 中 `PreparedEffect.VisualOutputs` 的 `OutputId` 一一对应，且在 `EvaluateVisuals` 中**每次调用仅能提交一次**对应输出（空批次传 `ImmutableArray<T>.Empty`，避免 `DuplicateOverlayBatch`）。
-- 画圆环/波纹最零分配的方式是用 `VisualPrimitiveKind.Segments`（`Segment` 是 `struct`，折线闭合成圆环）或 `VisualPrimitiveKind.Dots`（`Dot` 是 `struct`）；注意 `Trail` 是 `sealed class`（每条 `new Trail(...)` 会触发 `MKV2008` 分配警告，严格 `--strict` 模式优先用 `Segment` / `Dot`！）。
+- 画圆环/波纹时可使用 `VisualPrimitiveKind.Segments`（`Segment` 是 `struct`，折线闭合成圆环）或 `VisualPrimitiveKind.Dots`（`Dot` 是 `struct`）；注意 `Trail` 是 `sealed class`（每条 `new Trail(...)` 会触发 `MKV2008` 分配警告，严格 `--strict` 模式优先用 `Segment` / `Dot`！）。
 
 ### 6.2 C# 示例与常用构造函数速查
 

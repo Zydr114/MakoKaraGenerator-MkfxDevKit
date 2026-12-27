@@ -5,7 +5,9 @@ MakoKaraGenerator SDK v2（`.mkfx` / `packageVersion: 3`）独立开发者工具
 - 支持 **Linux x64** 与 **Windows x64**，免装 .NET SDK，内置完整 **Noto Serif CJK** 字库与 `.NET 10` 脚本编译参考集。
 - 后端编译器与渲染引擎通过 Git Submodule 直接复用 [`MakoKaraGenerator-App`](https://github.com/Zydr114/MakoKaraGenerator-App)。
 
-此分支内置 SDK 2.9.0，兼容 `2.0.x` 至 `2.9.x` 清单。执行 `mkfx --version` 可查看实际 SDK。基础模板仍声明 2.0.0。使用新功能时，按[作者指南](skills/mkfx-v2-authoring/SKILL.md)中的各批次手测说明选择版本、能力和输出。
+此分支内置 SDK 2.10.0，兼容 `2.0.x` 至 `2.10.x` 清单。执行 `mkfx --version` 可查看实际 SDK。基础模板仍声明 2.0.0。使用新功能时，按[作者指南](skills/mkfx-v2-authoring/SKILL.md)中的各批次手测说明选择版本、能力和输出。
+
+SDK 2.10 新增 [`Mesh.FragmentsPadded`](skills/mkfx-v2-authoring/references/sdk-v2-p9-manual.md)，用于在切片弯曲时保留描边、辉光和阴影。使用该方法的包需声明 `sdkVersion` 为 `2.10.0` 或更高的受支持版本。`mkfx doctor --json` 的 `sdkVersion` 和 `scriptSdk.analysisRulesVersion` 可用于记录开发环境。
 
 ## AI Agent 一键配置（推荐）
 
@@ -39,9 +41,11 @@ irm https://raw.githubusercontent.com/Zydr114/MakoKaraGenerator-MkfxDevKit/main/
 mkfx doctor                                               # 检查 Vulkan、SDK、字体与 FFmpeg
 mkfx init MyFx --template visual --id author.my-fx        # 创建骨架（controller/visual/graph/material/hybrid）
 mkfx refresh MyFx                                         # 刷新 manifest.json 文件 SHA-256
-mkfx check MyFx --compile --strict                        # Roslyn 纯度与资源准入编译（零分配校验）
+mkfx check MyFx --compile --strict                        # Roslyn 纯度与资源准入编译（将性能警告视为失败）
 mkfx verify MyFx --focus-sheet                            # Vulkan 真机验证 + 全景拼图 + 深底特写拼图
 mkfx verify MyFx --workshop --strict                      # 官方工坊 300 帧（150 普通 + 150 透明）严苛验收
+mkfx verify MyMaterial --workshop --material-slot sungFill,stroke --json
+mkfx verify MyPack --workshop --all-exports --all-material-slots --strict
 mkfx preview MyFx --format webm --size 640x360 --fps 30   # 生成循环预览视频与 cover.webp
 mkfx pack MyFx --refresh --strict -o dist                 # 确定性打包 .mkfx（含往返重读校验）
 mkfx inspect dist/MyFx.mkfx --json                        # 导出归档结构化元数据
@@ -51,6 +55,8 @@ mkfx inspect dist/MyFx.mkfx --json                        # 导出归档结构�
 在 `verify.json` 的 `canvas` 中设置 `"motionBlur": {"enabled": true}`，即可让 verify 和 preview 采用居中 180°、8 个均匀子样本的工程快门。省略时默认关闭。完整范围与示例见[配置参考](skills/mkfx-v2-authoring/references/10-cli-and-verify-schema.md)。
 
 > `verify` 与 `preview` 内置多套程序化高清背景预设：`dark-stage`、`neon-stage`（别名 `material-stage`）、`sunset-stage`、`aurora-stage`、`sakura-stage`、`prism-studio`、`daylight-paper`、`checkerboard` 与 `solid`，可通过 `--background` 或 `verify.json` 按场景自由选用。
+
+`--all-exports` 遍历导出，材质默认只验首个槽位。`--all-material-slots` 遍历所有兼容槽位，每个各 300 帧。用 `workshop[].materialSlot` 核对实际选择。`verify.json` 中的字体文件和背景图优先相对于场景目录，命令行 `--font` 和 `--background` 优先相对于当前目录。缺失的显式字体文件将报错。详见[场景选择和资源解析](skills/mkfx-v2-authoring/references/10-cli-and-verify-schema.md)。
 
 ## 从源码构建（需 .NET 10 SDK）
 

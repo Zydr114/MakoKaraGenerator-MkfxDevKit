@@ -25,6 +25,7 @@
 - **20.18 SDK 2.7 新类型及扩展成员**：`AudioFeatures`、`ParticleSource.Canvas`、`ParticleSource.Shape`、`Trail`、`Attachment`、`AudioMix`、`AudioRhythm`、`AudioRhythmEvent`、`AudioSpectrumSample`、`CapabilityNames`、`CursorEmissionPlan`、`EmitterSource`、`EmitterSourceKind`、`FrequencyScale`、`Motion`、`ParticleHead.Fixed`、`ParticleSchedule`、`ParticleSpace`、`RhythmEmissionPlan`、`Signal<T>`、`SpriteSheet`
 - **20.19 SDK 2.8 新类型及扩展成员**：`GeometrySample`、`Camera25D`、`CapabilityNames`、`DeclareContext`、`GeometryHistory`、`ProjectedPoint25D`、`TextOutput`、`TextSurface`、`TextSurfaceParts`、`TextSurfaces`、`TextWrite.Camera`、`TextWrite.Transform3D`、`Transform3D`、`VisualFrame`、`VisualOutput`、`VisualPrimitiveKind`
 - **20.20 SDK 2.9 新类型及扩展成员**：`CapabilityNames`、`Mesh`、`Replacements`、`TextOutput`、`TextWrite.Replacement`、`VisualFrame`、`VisualOutput`
+- **20.21 SDK 2.10 扩展成员**：`Mesh`
 
 ---
 
@@ -4215,11 +4216,19 @@ sealed class TextWrite.MaterialLayer
   method void ReplaceWithMesh(TextTarget target, Mesh2D mesh, TextSurface surface)
 ```
 
+### 20.21 SDK 2.10 扩展成员
+
+#### Mesh
+
+```text
+  method static Mesh2D FragmentsPadded(Rect2 inkBounds, Rect2 sampleBounds, int columns, int rows, ImmutableArray<Affine2> transforms, ImmutableArray<double> opacities = default)
+```
+
 ## 21. 示例与源码索引
 
 ### 21.1 可直接参考的官方效果包与开发工具链
 
-- **官方 MKFX 在线效果市场**：[mkfx.talium.site](https://mkfx.talium.site/)（源码与静态 API 仓库：[Zydr114/MakoKaraGenerator-OfficialMkfxSamples](https://github.com/Zydr114/MakoKaraGenerator-OfficialMkfxSamples)），所有上架包均通过 720 帧（360 普通 + 360 透明）工坊严苛验收，并支持在软件「样式库 → 在线市场」或通过 `makokara://` 深链一键安装。
+- **官方 MKFX 在线效果市场**：[mkfx.talium.site](https://mkfx.talium.site/)（源码与静态 API 仓库：[Zydr114/MakoKaraGenerator-OfficialMkfxSamples](https://github.com/Zydr114/MakoKaraGenerator-OfficialMkfxSamples)），支持在软件「样式库 → 在线市场」或通过 `makokara://` 深链一键安装。
 - **独立开发者工具链与 AI Skill**：[Zydr114/MakoKaraGenerator-MkfxDevKit](https://github.com/Zydr114/MakoKaraGenerator-MkfxDevKit) 提供跨平台单文件无头 CLI `mkfx`（`doctor` / `init` / `check --compile --strict` / `verify --workshop` / `preview` / `pack` / `inspect`）及面向 AI Agent 的 `mkfx-v2-authoring` Skill。
 
 官方市场仓库 `packages/` 下的核心参考效果包：

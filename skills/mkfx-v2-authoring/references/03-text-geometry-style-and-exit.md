@@ -181,6 +181,8 @@ output.SetGlow(target, TextState.Sung,
 
 `SetStrokes(target, state, params StrokeValue[] strokes)` 整表替换一态的描边，顺序由内向外，0～4 层。`StrokeValue(widthPx, material, join = StrokeJoin.Round)` 的宽度为正逻辑像素，连接方式可选 `Miter`、`Round`、`Bevel`。每层可独立使用支持 stroke 区域的包材质。整表替换会清除该态各层之前的 uniform 覆盖。
 
+把固定的 `StrokeValue` 放入准备结果。单层可直接写 `output.SetStrokes(target, TextState.Both, data.Edge)`。多个目标共用相同层时，在目标循环外准备一份数组。宿主会为同一帧连续使用的相同层引用复用不可变快照，仍按每个目标和状态验证、计费。
+
 `output.SetStrokes(target, TextState.Both)` 设置空描边表。`SetShadow(..., null)` 和 `SetGlow(..., null)` 关闭对应效果。
 
 SDK 2.1 起，`AddGlow` 和 `CrossFadeGlow` 使用 `style.glow.transient`，`AddShadow` 使用 `style.shadow.transient`。这些临时贡献按权重叠加或交叉淡化。目标为字族、基础字或文字标记。可在 `Declare` 期用 `source.GlowSlot(id, maxBlurPx, maxSpreadPx, scope)` 固定范围，再通过 `output.Glow` 写入。`GlowScope.PerCluster`、`PerFamily`、`Shared` 控制轮廓合并方式，写入目标权限保持不变。

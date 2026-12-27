@@ -63,6 +63,15 @@
 - 2 行日文歌词（含注音）：`桜舞う夜空`（`1200..2700ms`，含 `800ms` 前奏 LeadIn）与 `光る未来`（`2700..4200ms`），附带真实 `AudioFeatureAnalyzer` 分析音频与棋盘格背景。
 - 编写效果时务必确保 `0ms` 起点、前奏提前揭示、`1200..4200ms` 演唱交错与 `4200..5000ms` 退场缓冲均零异常、零 Error 诊断。
 
+工坊默认选择首个导出，材质选择首个兼容槽位。`--all-exports` 遍历导出。`--all-material-slots` 在每个选定的材质导出上分别验证所有兼容槽位。也可重复使用 `--material-slot` 或传逗号列表，指定每个选定材质都支持的槽位。两种选槽模式互斥，均需 `--workshop` 并至少选中一个材质导出。未知名称、空项或不兼容的槽位会报错。
+
+填充名为 `unsungFill` 和 `sungFill`，`fill` 选择两者。描边从内到外为 `stroke`、`stroke2`、`stroke3`、`stroke4` 和 `sungStroke`、`sungStroke2`、`sungStroke3`、`sungStroke4`。**工坊参数 `stroke` 仅选择未唱首层**。兼容十个槽位的导出全部验证共 3,000 帧。混合包里的非材质导出仍单独验证一次。JSON 的 `workshop[]` 按导出、实际目标、材质槽位 `materialSlot` 记录结果，任一项失败都会使整个验证失败。
+
+```bash
+mkfx verify MyMaterial --workshop --material-slot sungFill,stroke --material-slot sungStroke2 --json
+mkfx verify MyPack --workshop --all-exports --all-material-slots --strict --no-images --json
+```
+
 ---
 
 ## 3. `verify.json` 完整 Schema 参考
@@ -93,7 +102,7 @@
       "exportId": "my-effect",
       "mount": "instance",
       "binding": "project",
-      "materialSlots": ["unsungFill", "sungFill", "stroke"],
+      "subscription": "project",
       "overrides": { "peakScale": 1.25 },
       "timesMs": [2150, 3250, 4900, 5300, 6400],
       "ruby": false,
@@ -124,10 +133,13 @@
 | `fixture.customLines` / `variants[].customLines` | 可选歌词数组（每项 `{text, startMs, endMs}`，按字均分单字时间）。**优先级**：变体显式 `customLines`（含显式 `null` 清空） > 变体显式 `preset`（自动忽略根 `fixture.customLines`，避免与 `ja-ruby` 等内置预设串行） > 根 `fixture.customLines` > 内置 `preset` |
 | `variants[].mount` | `"instance"`（`controller` / `graph` 默认）或 `"material"`（`material` 默认） |
 | `variants[].binding` | `"project"`（默认）、`"branch"`、`"lines"`、`"tokens"` |
-| `variants[].materialSlots` | 仅 `mount: "material"` 生效，如 `["fill", "stroke"]` 或 `["unsungFill", "sungFill", "stroke"]` |
+| `variants[].subscription` | 仅实例可用。`project`（默认）、`branch` 或 `boundSources`。`binding` 决定写入目标，`subscription` 决定可读取的事件范围。 |
+| `variants[].materialSlots` | 仅工程级材质可用。多个槽位同时挂载，基准图与效果图使用相同描边厚度和层数。沿用上方槽名，但**场景中的 `stroke` 兼容旧配置，表示两态首层**。精确指定未唱首层用 `unsungStroke`。场景 JSON 结果列出实际展开的 `materialSlots`。 |
 | `variants[].overrides` | JSON 对象，覆盖 `manifest.json` 中的参数默认值（注意 `default` 变体建议保持 `{}`） |
 | `variants[].timesMs` | 整数毫秒数组，决定 `mkfx verify` 渲染并拼进 Contact Sheet 的采样帧时刻 |
 | `variants[].preview` | `mkfx preview` 默认截取区间：`startMs`、`durationMs`、`coverMs`、`background` |
+
+场景的 `fixture.font` 文件优先按 `verify.json` 所在目录解析。`--font` 的显式文件优先按当前工作目录解析。命令行 `--background` 同样优先按工作目录解析。配置字体和命令行背景支持旧路径回退，回退或重名会提示采用的路径。跨机器复现时请携带同一字体文件并核对 `fontSource.kind`、`fontSource.path` 和 `font`。TTC 选择首个可用字体族，`fontSource.families` 列出候选。指定路径或字体扩展名的文件缺失时明确失败。纯族名仍按系统字体匹配，`embedded` 使用内置字体。`variants[].font` 反映该场景预设选定的字体族。
 
 ### 3.1 内置背景预设选型指南（`background`）
 

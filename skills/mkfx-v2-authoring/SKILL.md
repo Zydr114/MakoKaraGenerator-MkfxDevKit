@@ -8,7 +8,7 @@ description: >-
 
 # MKFX SDK v2 效果包开发与验收工作流（`mkfx` DevKit）
 
-面向开发者与“许愿式 Agent”的 MakoKaraGenerator SDK v2（`packageVersion: 3`、`sdkVersion: "2.0.0"` 至 `"2.9.0"`、`shaderProfile: "skia-ganesh-3.119.4-v2"`）完整闭环指南。所有操作统一通过单文件 CLI `mkfx` 完成。
+面向开发者与“许愿式 Agent”的 MakoKaraGenerator SDK v2（`packageVersion: 3`、`sdkVersion: "2.0.0"` 至 `"2.10.0"`、`shaderProfile: "skia-ganesh-3.119.4-v2"`）完整闭环指南。所有操作统一通过单文件 CLI `mkfx` 完成。
 
 用 `mkfx --version` 确认本地 SDK。初始化模板保留 2.0 兼容性。临时光、临时阴影、图权重和 `optionalRequires` 需要 2.1 或更高版本。按用到的最高能力选择清单次版本。
 
@@ -19,6 +19,7 @@ description: >-
 - [P6 手测 · SDK 2.7.0 音画联动与粒子](references/sdk-v2-p6-manual.md) · [新增 API](references/sdk-v2-p6-api.md)
 - [P7 手测 · SDK 2.8.0 投影、文字表面与残影](references/sdk-v2-p7-manual.md) · [新增 API](references/sdk-v2-p7-api.md)
 - [P8 手测 · SDK 2.9.0 本体替换、碎散与快门](references/sdk-v2-p8-manual.md) · [新增 API](references/sdk-v2-p8-api.md)
+- [P9 手测 · SDK 2.10.0 留边切片](references/sdk-v2-p9-manual.md) · [新增 API](references/sdk-v2-p9-api.md)
 
 音画联动可先选 `synthetic-120bpm` 夹具，再用主音轨复核。投影或残影要测切点两侧和重新装载。本体接管需要同时声明 `visuals.textSurface`、`visuals.replacement` 与目标的 `VisualTransform`，逐项提交获权结果。用 `canvas.motionBlur.enabled` 分别测试单时刻与多样本，比较透明输出和非顺序跳转，注意八次采样共享一帧的图元与历史预算。
 
@@ -72,6 +73,8 @@ SDK 2.2 起可使用下列查询和作者库。
    - 用户确认定稿后，执行官方工坊 300 帧严苛准入（150 普通 + 150 透明）并打包交付：
      ```bash
      mkfx verify --workshop --strict <effect-dir>
+     # 材质完整验收，按导出与兼容槽位分别运行
+     mkfx verify <material-dir> --workshop --all-exports --all-material-slots --strict --json
      mkfx pack --refresh --strict --json <effect-dir> -o dist
      ```
 
@@ -84,7 +87,7 @@ SDK 2.2 起可使用下列查询和作者库。
 | 主题 | 参考文件 | 何时查阅 |
 | :--- | :--- | :--- |
 | **`mkfx` CLI 与 `verify.json` 规范** | [10-cli-and-verify-schema.md](references/10-cli-and-verify-schema.md) | **必看**：编写 `verify.json`、查 4 套内置测试歌词精确时间轴、配置采样点与预览 |
-| 实战避坑与高频完整骨架 | [09-authoring-pitfalls.md](references/09-authoring-pitfalls.md) | **推荐先看**：零分配查找表、`IPureVisualEffect` + `lineExit` 完整骨架、局部 `BindGraph` 防裁切、3D 翻折、Ruby 切片 |
+| 实战避坑与高频完整骨架 | [09-authoring-pitfalls.md](references/09-authoring-pitfalls.md) | **推荐先看**：预建查找表、`IPureVisualEffect` + `lineExit` 完整骨架、局部 `BindGraph` 防裁切、3D 翻折、Ruby 切片 |
 | 清单、能力、参数与基础类型 | [01-manifest-and-basics.md](references/01-manifest-and-basics.md) | 编写 `manifest.json`、参数定义、曲线/随机数、坐标/颜色 |
 | 入口生命周期与帧数据 | [02-lifecycle-and-frame.md](references/02-lifecycle-and-frame.md) | `Declare` / `Evaluate`、源歌词与当前帧结构 |
 | 几何、注音、变换、样式与行退场 | [03-text-geometry-style-and-exit.md](references/03-text-geometry-style-and-exit.md) | 仿射、`GridWarp`、`BaseOnly`/`TextClusterTarget`、填充/描边/辉光/扫字、`BindGraph`、`ExitReplica` |
@@ -98,9 +101,10 @@ SDK 2.2 起可使用下列查询和作者库。
 
 ## 3. 高频硬红线（编写时时刻遵守）
 
-- **严格纯度与零分配（`MKV2001`–`MKV2009`）**：
-  - `Evaluate` 禁止 `out`/`ref` 与元组解构（`MKV2003`）：字典查找写 `dict.ContainsKey(k) ? dict[k] : fallback`，多返回值用 `readonly record struct`。
-  - 禁止在热路径每帧 `new GlowValue(...)`、`new ParameterValues(...)`、`new GraphBindingValue(...)`、LINQ、闭包或 `[]` 集合表达式（`MKV2008`/`MKV2009`）：一律在 `Declare` 预建 `ImmutableArray<T>` 量化查找表与 `ImmutableDictionary`，空数组写 `ImmutableArray<T>.Empty`。
+- **严格纯度与分配诊断（`MKV2001`–`MKV2009`）**：
+  - Builder 保持为局部变量，或直接传递给辅助方法。通过属性访问 Builder 时，分析器可能无法确认局部所有权。受支持的 SDK 查询可用局部 `out var`。
+  - 在 `Declare` 预建固定数据。严格模式拒绝已报告的分配警告，不能保证运行时零分配。`sdk2-purity-15` 对真实 `Mesh2D` 构造器、单元素 `ImmutableArray<Affine2>` 和 `SetStrokes` 的有界隐式参数数组作了精确处理。仍须检查参数中的分配和绘制预算。
+  - 切片需要保留框外样式时，选择 SDK 2.10 的 `Mesh.FragmentsPadded`。`TextSurface.Bounds` 为墨迹框，`TextSurfaceParts.All` 不会自动扩大网格。
 - **合同严格闭合**：
   - `manifest.json` 根字段仅允许 SDK 规范内字段（不得混入市场元数据或自定义字段）；每次改完文件必须运行 `mkfx refresh`。
   - `manifest.json` 根级 `requires` 及带静态回退的 `optionalRequires` 必须覆盖全部 `outputs[].requires`，且**目标级写能力必须有对应 `outputs[].target` 声明**（如 `cluster.affine`/`cluster.warp` 必须配 `VisualTransform/cluster`，`line.affine` 配 `VisualTransform/line`，否则运行期报 `UndeclaredPackageOutput`）；`lineExit > 0` 必须声明 `"line.exit"`；发射器必须对应声明 `particles.continuous` / `particles.burst`。
