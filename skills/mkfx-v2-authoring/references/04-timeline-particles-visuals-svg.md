@@ -1,8 +1,10 @@
-# SDK v2 时间线、粒子计划、晚期绘制与图片/SVG 资源
+# 时间线、粒子与晚期绘制
 
-> 本文档由 `scripts/sync-sdk-docs.py` 自动从 `deps/MakoKaraGenerator-App/docs/style-reference/script-sdk-v2.md` 按专题同步切分。
+[SDK v2 首页](README.md) · [章节目录](script-sdk-v2.md) · [签名速查](08-api-signature-index.md)
 
----
+订阅装载事件，发射粒子，接管文字表面，绘制图片或 SVG。
+
+[12. 时间线与源索引](#12-时间线与源索引) · [13. 粒子计划与粒子数据](#13-粒子计划与粒子数据) · [14. 晚期绘制](#14-晚期绘制) · [15. 图片与 SVG 资源](#15-图片与-svg-资源)
 
 ## 12. 时间线与源索引
 
@@ -79,7 +81,7 @@ Presentations.GetRange(range, filter) → ImmutableArray<SourcePresentationLoad>
 
 `SourcePresentationLoad` 有 `Binding`、`RevealTimeUs`、`HideTimeUs?`、`LoadOrdinal`（从 0 开始）、`PreparationRange?`、`LayoutExitRange?` 和 `Contains(timeUs)`。可见范围为 `[reveal, hide)`；尚无真实隐藏边界时 `HideTimeUs` 保持 `null`。
 
-`SourcePresentationSample` 有 `Load`、`TimeUs`、`DisplayPhase`、`LayoutExitProgress`。这里的布局退出发生在隐藏前；第 11 节的副本退出从隐藏后开始。
+`SourcePresentationSample` 有 `Load`、`TimeUs`、`DisplayPhase`、`LayoutExitProgress`。这里的布局退出发生在隐藏前；[行退场副本](03-text-geometry-style-and-exit.md#11-行退场)的退出从隐藏后开始。
 
 `GetRange` 返回与查询窗相交的完整装载。
 
@@ -241,7 +243,7 @@ new GeometrySamplingPolicy(
 
 ## 14. 晚期绘制
 
-SDK 2.5 在旧批次之外增加动态路径、网格、实例、折线和丝带。参阅 [8 个插入点与 DrawProbe](sdk-v2-p4-manual.md)。
+SDK 2.5 起还可以绘制动态路径、网格、实例、折线和丝带。参阅 [8 个插入点与 DrawProbe](guide-deformation-and-drawing.md)。
 
 ### 14.1 入口与帧
 
@@ -326,13 +328,13 @@ public sealed class CursorDecoration : IPureVisualEffect<CursorDecorationData>
 
 在 EvaluateVisuals 中遍历 `frame.Replacements.GrantedTargets`。使用 `frame.TextSurfaces.Get(target, TextSurfaceParts.All)` 读取该目标的上游颜色。调用 `output.ReplaceWithMesh(target, mesh, surface)`，获权后必须完整提交。单纯接管本体不需要 Overlay 输出。只获部分单元时，`IsGranted` 对整行返回 false，可提交宿主给出的子目标。未接管的邻字及未选中的部件继续由原计划绘制。无法独立拆出的连字会明确报错。
 
-`Mesh.Fragments` 按行优先切成独立的四顶点片段，保留原表面 UV。每片一个画布坐标仿射矩阵，另可传逐片透明度。单行或单列可制作竖切与横切。完整恒等网格会沿用原字绘制，避免切片接缝。快门配置由工程控制，脚本只读取当前歌曲时间。详见[碎光与贯穿镜头](sdk-v2-p8-manual.md)。
+`Mesh.Fragments` 按行优先切成独立的四顶点片段，保留原表面 UV。每片一个画布坐标仿射矩阵，另可传逐片透明度。单行或单列可制作竖切与横切。完整恒等网格会沿用原字绘制，避免切片接缝。快门配置由工程控制，脚本只读取当前歌曲时间。详见[碎光与贯穿镜头](guide-text-replacement-and-shutter.md)。
 
 ### 14.5 让切片保留外扩样式（SDK 2.10）
 
 `TextSurface.Bounds` 始终是最终画布上的墨迹框，`TextSurfaceParts.All` 选择部件。粗描边、阴影和辉光可以伸到框外。完整的单一仿射可保留外扩，但切片采用不同变换或透明度后，`Mesh.Fragments` 的单位 UV 和目标三角形只能覆盖原框。
 
-使用 `Mesh.FragmentsPadded(inkBounds, sampleBounds, columns, rows, transforms, opacities)` 同步外扩外围顶点和 UV。采样框须包含原墨迹框，内部切分点不变。留边按样式选择，超出实际捕获范围的部分采样透明。参见[严格模式示例与对照步骤](sdk-v2-p9-manual.md)。
+使用 `Mesh.FragmentsPadded(inkBounds, sampleBounds, columns, rows, transforms, opacities)` 同步外扩外围顶点和 UV。采样框须包含原墨迹框，内部切分点不变。留边按样式选择，超出实际捕获范围的部分采样透明。参见[严格模式示例与对照步骤](guide-padded-fragments.md)。
 
 留边使 UV 超出 0 到 1 时，渲染器会实际采样纹理，即使各片变换均为恒等也不会沿用原字绘制。动画静止阶段要逐像素保留原字，可跳过接管申请。已经获权时，应提交覆盖单位 UV 的完整白色恒等网格，例如非空墨迹框上的 `Mesh.Grid(inkBounds, 1, 1)`。
 

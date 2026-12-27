@@ -1,33 +1,36 @@
-# SDK v2 完整类型与成员签名速查（建议按类型名 grep 查阅）
+# 类型与成员签名速查
 
-> 本文档由 `scripts/sync-sdk-docs.py` 自动从 `deps/MakoKaraGenerator-App/docs/style-reference/script-sdk-v2.md` 按专题同步切分。
+[SDK v2 首页](README.md) · [章节目录](script-sdk-v2.md) · [示例与源码](#21-示例与源码索引)
 
----
+按类型名定位构造器、方法、属性和枚举，查找官方示例与实现源码。
 
-## 快速类型名索引（先查准确类名，再按 `#### <类名>` grep）
+## 快速类型名索引
 
-- **20.1 入口与帧读写**：`BaseTokenStyle`、`BaseTokenTransform`、`CapabilityNames`、`DeclareContext`、`IPureKaraokeEffect`、`IPureKaraokeEffect<TPrepared>`、`IPureVisualEffect`、`IPureVisualEffect<TPrepared>`、`PreparedEffect`、`TextClusterTransform`、`TextFrame`、`TextOutput`、`TextOutputSnapshot`、`TextState`、`TextTarget`、`TextTarget.Base`、`TextTarget.Cluster`、`TextTarget.Family`、`TextTarget.Group`、`TextTarget.Line`、`TextTarget.Mark`、`TextWrite`、`TextWrite.Fill`、`TextWrite.Glow`、`TextWrite.GraphBinding`、`TextWrite.MaterialUniform`、`TextWrite.Opacity`、`TextWrite.Shadow`、`TextWrite.Strokes`、`TextWrite.Transform`、`TextWrite.Warp`、`TextWrite.Wipe`、`VisualFrame`、`VisualOutput`
-- **20.2 参数、曲线与随机**：`CurveValue`、`CurveValue.ControlPoints`、`CurveValue.CubicBezier`、`CurveValue.Easing`、`DeterministicRandom`、`EasingKind`、`ParameterValue`、`ParameterValue.Asset`、`ParameterValue.Choice`、`ParameterValue.Color`、`ParameterValue.Curve`、`ParameterValue.Duration`、`ParameterValue.Number`、`ParameterValue.Text`、`ParameterValue.Toggle`、`ParameterValue.Whole`、`ParameterValues`
-- **20.3 源歌词、场景、绑定与身份**：`BindingId`、`BranchId`、`ClipId`、`ContentCatalog`、`CueId`、`CursorTrackId`、`DisplayPhase`、`DrawUnitId`、`EffectBinding`、`EffectBinding.Branch`、`EffectBinding.Clips`、`EffectBinding.Lines`、`EffectBinding.Node`、`EffectBinding.Project`、`EffectBinding.Tokens`、`EffectInstanceId`、`EmitterId`、`EventId`、`FrameGroup`、`FrameLine`、`FrameMark`、`FramePresentations`、`FrameToken`、`LineId`、`NodeId`、`NodeLayoutKind`、`OccurrenceId`、`OutputId`、`PerformerId`、`ProgramId`、`RubyId`、`SceneCatalog`、`SceneNodeKind`、`SourceBranch`、`SourceClip`、`SourceCue`、`SourceLine`、`SourceNode`、`SourcePerformer`、`SourceProgram`、`SourceRuby`、`SourceRubySegment`、`SourceTimingStatus`、`SourceToken`、`TokenId`
-- **20.4 几何、映射与播放头**：`Affine2`、`BaseSceneGeometry`、`BaseTokenTarget`、`CursorAnchorMode`、`CursorGeometry`、`CursorIdentity`、`FinalSceneGeometry`、`GeometrySample`、`GridWarp`、`GroupGeometrySample`、`GroupTarget`、`LineGeometrySample`、`LineTarget`、`PerformanceSample`、`PlaybackCursor`、`PlaybackFrame`、`Point2`、`ProgressSource`、`Rect2`、`RubyGeometrySample`、`TextGeometryMapping`、`TextGeometryMapping.Affine`、`TextGeometryMapping.Grid`、`TextGeometryMapping.Step`、`TextGeometryProjectionBudget`、`TextGeometryProjectionMesh`、`TextMarkGeometrySample`、`TextMarkTarget`、`TextProgressPath`、`TimeRange`、`TokenFamilyTarget`、`TokenGeometrySample`、`TextClusterGeometrySample`、`TextClusterTarget`、`Vector2`
-- **20.5 外观与渐变**：`AppearanceUpdate`、`AppearanceView`、`BaselineStyles`、`ColorRgba`、`GlowUpdate`、`GlowValue`、`GradientColorSpace`、`GradientCoordinateSpace`、`GradientHuePath`、`GradientKind`、`GradientStop`、`GradientValue`、`GroupStyleView`、`PerformerPalette`、`ShadowUpdate`、`ShadowValue`、`StrokeJoin`、`StrokeValue`、`StrokesUpdate`、`StyleUpdate`、`StyleView`、`TransitionMode`、`TextLineLoad`、`TextLinePhase`、`WipeHighlightBlend`、`WipeHighlightValue`、`WipeValue`
-- **20.6 时间线与源查询**：`CursorTransitionEvent`、`CursorTransitionReason`、`EventSourceOrder`、`ReplayReason`、`SourceFilter`、`SourceFilter.Branch`、`SourceFilter.Lines`、`SourceFilter.Project`、`SourceFilter.Tokens`、`TimelineEvent`、`TimelineEventKind`、`SourceCursorIndex`、`SourceCursorSegment`、`SourceIndexes`、`SourceLayoutIndex`、`SourcePresentationIndex`、`SourcePresentationLoad`、`SourcePresentationSample`、`TimelineIndex`、`TimelineIndexBudget`、`TimelineScope`、`TimelineScope.Binding`、`TimelineScope.Branch`、`TimelineScope.Cue`、`TimelineScope.Line`、`TimelineScope.Node`、`TimelineScope.Occurrence`、`TimelineScope.Project`、`TimelineScope.Token`、`TimelineSelector`
-- **20.7 粒子计划与粒子值**：`BurstAnchor`、`BurstAnchor.BindingCursors`、`BurstAnchor.SourceLine`、`BurstAnchor.SourceToken`、`BurstAnchor.TextMark`、`ParticleAgeCurve`、`ParticleDescription`、`ParticleMotion`、`ParticleRenderMode`、`ParticleSource`、`ParticleSource.Bridge`、`ParticleSource.Cursor`、`ParticleSource.Line`、`ParticleSource.TextMark`、`ParticleSource.Token`、`ParticleTrailSample`、`BirthWindow`、`BridgePolicy`、`BurstEventRow`、`CursorEmissionPlan`、`EventBurstPlan`、`GeometrySamplingMode`、`GeometrySamplingPolicy`、`ParticleBirth`、`ParticleBirthWindow`、`ParticleFrame`、`ParticleHead`、`ParticleHead.Bridge`、`ParticleHead.Normal`、`ParticleIdentity`、`ParticleLimits`、`ParticleOrigin`、`ParticleOrigin.Burst`、`ParticleOrigin.Continuous`、`ParticleSchedule`、`ParticleSpec`、`ParticleView`、`RateSegment`、`RateTrack`
-- **20.8 音频与媒体特征**：`AudioAvailability`、`AudioFeaturePoint`、`AudioFeatureRange`、`AudioFeatureSample`、`AudioFeatureValues`、`AudioFeatures`、`CanvasMediaFeatureValues`、`LinearPremulMean`、`MediaCoordinateSpace`、`MediaFeatureInputInfo`、`MediaFeatureSample`、`MediaFeatures`、`MediaInputState`、`MediaQueryCatalog`、`MediaQueryId`、`MediaQueryProfile`、`SourceMediaFeatureValues`
-- **20.9 资源、图、uniform 与图元**：`AtlasSprite`、`Dot`、`GraphBindingValue`、`GraphHandle`、`GraphTransformValue`、`GraphTransformValues`、`GraphUniformValues`、`ImageHandle`、`MaterialEdit`、`MaterialEdit.ReplaceMaterial`、`MaterialEdit.Uniform`、`MaterialHandle`、`MaterialSlot`、`MaterialValue`、`MaterialValue.GradientMaterial`、`MaterialValue.PackageMaterial`、`MaterialValue.SolidMaterial`、`OutputMode`、`OverlayLayer`、`ResourceCatalog`、`ResourceIdentity`、`Segment`、`Sprite`、`SpriteHandle`、`Trail`、`TrailPoint`、`UniformValue`、`UniformValueKind`、`VisualOutputDeclaration`、`VisualPrimitiveKind`、`VisualResourceKind`、`VectorHandle`、`VectorVisual`
-- **20.11 作者动画库**：`Animation`、`Ease`、`MathEx`、`Noise`、`Stagger`、`Window`、`WindowPhase`、`WindowSample`
-- **20.12 文字、光效与图绑定**：`GlowScope`、`GlowSlot`、`GraphBindingHandle`、`TextGeometryIndex`、`TextSelector`、`TextSingingPhase`、`TextWrite.TransientGlow`、`TextWrite.TransientShadow`
-- **20.13 时间线事件**：`FrameEvent`、`FrameEventFilter`、`FrameEventKind`、`FrameEvents`
-- **20.14 SDK 2.3 新类型**：`Contour`、`FrameShapes`、`GlyphOutline`、`GlyphOutlineStatus`、`InkSpan`、`Path2`、`Path2Builder`、`PathFillRule`、`PathSample`、`PathSegment`、`SweepField`、`SweepIndex`、`SweepSegment`
-- **20.15 SDK 2.4 新类型**：`ColorSlot`、`Float2Slot`、`Float3Slot`、`Float4Slot`、`FloatSlot`、`GraphResource`、`MaterialResource`、`ShaderBindingHandle`、`ShaderResource`、`ShaderSlot`、`TextureSlot`
-- **20.16 SDK 2.5 新类型**：`TextGeometryMapping.Deformer`、`CurlField`、`Deform`、`Mesh`、`Mesh2D`、`PathDeformationMode`、`Slice`、`TextWrite.Deform`、`Vertex2`、`VisualLayer`
-- **20.17 SDK 2.6 新类型**：`BlendMode`、`MaterialLayerHandle`、`MaterialPart`、`TextWrite.MaterialLayer`
-- **20.18 SDK 2.7 新类型及扩展成员**：`AudioFeatures`、`ParticleSource.Canvas`、`ParticleSource.Shape`、`Trail`、`Attachment`、`AudioMix`、`AudioRhythm`、`AudioRhythmEvent`、`AudioSpectrumSample`、`CapabilityNames`、`CursorEmissionPlan`、`EmitterSource`、`EmitterSourceKind`、`FrequencyScale`、`Motion`、`ParticleHead.Fixed`、`ParticleSchedule`、`ParticleSpace`、`RhythmEmissionPlan`、`Signal<T>`、`SpriteSheet`
-- **20.19 SDK 2.8 新类型及扩展成员**：`GeometrySample`、`Camera25D`、`CapabilityNames`、`DeclareContext`、`GeometryHistory`、`ProjectedPoint25D`、`TextOutput`、`TextSurface`、`TextSurfaceParts`、`TextSurfaces`、`TextWrite.Camera`、`TextWrite.Transform3D`、`Transform3D`、`VisualFrame`、`VisualOutput`、`VisualPrimitiveKind`
-- **20.20 SDK 2.9 新类型及扩展成员**：`CapabilityNames`、`Mesh`、`Replacements`、`TextOutput`、`TextWrite.Replacement`、`VisualFrame`、`VisualOutput`
-- **20.21 SDK 2.10 扩展成员**：`Mesh`
+选择类型名可查看签名。一个类型在多个版本中扩展时，各组链接分别指向该组的成员。例如 `Mesh` 的[网格工厂](#mesh)、[独立切片](#mesh-1)和[留边切片](#mesh-2)分别列出。记录类型省略编译器自动生成的比较与复制成员。
 
----
+| 分类 | 类型 |
+| --- | --- |
+| [20.1 入口与帧读写](#201-入口与帧读写) | [`BaseTokenStyle`](#basetokenstyle)、[`BaseTokenTransform`](#basetokentransform)、[`CapabilityNames`](#capabilitynames)、[`DeclareContext`](#declarecontext)、[`IPureKaraokeEffect`](#ipurekaraokeeffect)、[`IPureKaraokeEffect<TPrepared>`](#ipurekaraokeeffecttprepared)、[`IPureVisualEffect`](#ipurevisualeffect)、[`IPureVisualEffect<TPrepared>`](#ipurevisualeffecttprepared)、[`PreparedEffect`](#preparedeffect)、[`TextClusterTransform`](#textclustertransform)、[`TextFrame`](#textframe)、[`TextOutput`](#textoutput)、[`TextOutputSnapshot`](#textoutputsnapshot)、[`TextState`](#textstate)、[`TextTarget`](#texttarget)、[`TextTarget.Base`](#texttargetbase)、[`TextTarget.Cluster`](#texttargetcluster)、[`TextTarget.Family`](#texttargetfamily)、[`TextTarget.Group`](#texttargetgroup)、[`TextTarget.Line`](#texttargetline)、[`TextTarget.Mark`](#texttargetmark)、[`TextWrite`](#textwrite)、[`TextWrite.Fill`](#textwritefill)、[`TextWrite.Glow`](#textwriteglow)、[`TextWrite.GraphBinding`](#textwritegraphbinding)、[`TextWrite.MaterialUniform`](#textwritematerialuniform)、[`TextWrite.Opacity`](#textwriteopacity)、[`TextWrite.Shadow`](#textwriteshadow)、[`TextWrite.Strokes`](#textwritestrokes)、[`TextWrite.Transform`](#textwritetransform)、[`TextWrite.Warp`](#textwritewarp)、[`TextWrite.Wipe`](#textwritewipe)、[`VisualFrame`](#visualframe)、[`VisualOutput`](#visualoutput) |
+| [20.2 参数、曲线与随机](#202-参数曲线与随机) | [`CurveValue`](#curvevalue)、[`CurveValue.ControlPoints`](#curvevaluecontrolpoints)、[`CurveValue.CubicBezier`](#curvevaluecubicbezier)、[`CurveValue.Easing`](#curvevalueeasing)、[`DeterministicRandom`](#deterministicrandom)、[`EasingKind`](#easingkind)、[`ParameterValue`](#parametervalue)、[`ParameterValue.Asset`](#parametervalueasset)、[`ParameterValue.Choice`](#parametervaluechoice)、[`ParameterValue.Color`](#parametervaluecolor)、[`ParameterValue.Curve`](#parametervaluecurve)、[`ParameterValue.Duration`](#parametervalueduration)、[`ParameterValue.Number`](#parametervaluenumber)、[`ParameterValue.Text`](#parametervaluetext)、[`ParameterValue.Toggle`](#parametervaluetoggle)、[`ParameterValue.Whole`](#parametervaluewhole)、[`ParameterValues`](#parametervalues) |
+| [20.3 源歌词、场景、绑定与身份](#203-源歌词场景绑定与身份) | [`BindingId`](#bindingid)、[`BranchId`](#branchid)、[`ClipId`](#clipid)、[`ContentCatalog`](#contentcatalog)、[`CueId`](#cueid)、[`CursorTrackId`](#cursortrackid)、[`DisplayPhase`](#displayphase)、[`DrawUnitId`](#drawunitid)、[`EffectBinding`](#effectbinding)、[`EffectBinding.Branch`](#effectbindingbranch)、[`EffectBinding.Clips`](#effectbindingclips)、[`EffectBinding.Lines`](#effectbindinglines)、[`EffectBinding.Node`](#effectbindingnode)、[`EffectBinding.Project`](#effectbindingproject)、[`EffectBinding.Tokens`](#effectbindingtokens)、[`EffectInstanceId`](#effectinstanceid)、[`EmitterId`](#emitterid)、[`EventId`](#eventid)、[`FrameGroup`](#framegroup)、[`FrameLine`](#frameline)、[`FrameMark`](#framemark)、[`FramePresentations`](#framepresentations)、[`FrameToken`](#frametoken)、[`LineId`](#lineid)、[`NodeId`](#nodeid)、[`NodeLayoutKind`](#nodelayoutkind)、[`OccurrenceId`](#occurrenceid)、[`OutputId`](#outputid)、[`PerformerId`](#performerid)、[`ProgramId`](#programid)、[`RubyId`](#rubyid)、[`SceneCatalog`](#scenecatalog)、[`SceneNodeKind`](#scenenodekind)、[`SourceBranch`](#sourcebranch)、[`SourceClip`](#sourceclip)、[`SourceCue`](#sourcecue)、[`SourceLine`](#sourceline)、[`SourceNode`](#sourcenode)、[`SourcePerformer`](#sourceperformer)、[`SourceProgram`](#sourceprogram)、[`SourceRuby`](#sourceruby)、[`SourceRubySegment`](#sourcerubysegment)、[`SourceTimingStatus`](#sourcetimingstatus)、[`SourceToken`](#sourcetoken)、[`TokenId`](#tokenid) |
+| [20.4 几何、映射与播放头](#204-几何映射与播放头) | [`Affine2`](#affine2)、[`BaseSceneGeometry`](#basescenegeometry)、[`BaseTokenTarget`](#basetokentarget)、[`CursorAnchorMode`](#cursoranchormode)、[`CursorGeometry`](#cursorgeometry)、[`CursorIdentity`](#cursoridentity)、[`FinalSceneGeometry`](#finalscenegeometry)、[`GeometrySample`](#geometrysample)、[`GridWarp`](#gridwarp)、[`GroupGeometrySample`](#groupgeometrysample)、[`GroupTarget`](#grouptarget)、[`LineGeometrySample`](#linegeometrysample)、[`LineTarget`](#linetarget)、[`PerformanceSample`](#performancesample)、[`PlaybackCursor`](#playbackcursor)、[`PlaybackFrame`](#playbackframe)、[`Point2`](#point2)、[`ProgressSource`](#progresssource)、[`Rect2`](#rect2)、[`RubyGeometrySample`](#rubygeometrysample)、[`TextGeometryMapping`](#textgeometrymapping)、[`TextGeometryMapping.Affine`](#textgeometrymappingaffine)、[`TextGeometryMapping.Grid`](#textgeometrymappinggrid)、[`TextGeometryMapping.Step`](#textgeometrymappingstep)、[`TextGeometryProjectionBudget`](#textgeometryprojectionbudget)、[`TextGeometryProjectionMesh`](#textgeometryprojectionmesh)、[`TextMarkGeometrySample`](#textmarkgeometrysample)、[`TextMarkTarget`](#textmarktarget)、[`TextProgressPath`](#textprogresspath)、[`TimeRange`](#timerange)、[`TokenFamilyTarget`](#tokenfamilytarget)、[`TokenGeometrySample`](#tokengeometrysample)、[`TextClusterGeometrySample`](#textclustergeometrysample)、[`TextClusterTarget`](#textclustertarget)、[`Vector2`](#vector2) |
+| [20.5 外观与渐变](#205-外观与渐变) | [`AppearanceUpdate`](#appearanceupdate)、[`AppearanceView`](#appearanceview)、[`BaselineStyles`](#baselinestyles)、[`ColorRgba`](#colorrgba)、[`GlowUpdate`](#glowupdate)、[`GlowValue`](#glowvalue)、[`GradientColorSpace`](#gradientcolorspace)、[`GradientCoordinateSpace`](#gradientcoordinatespace)、[`GradientHuePath`](#gradienthuepath)、[`GradientKind`](#gradientkind)、[`GradientStop`](#gradientstop)、[`GradientValue`](#gradientvalue)、[`GroupStyleView`](#groupstyleview)、[`PerformerPalette`](#performerpalette)、[`ShadowUpdate`](#shadowupdate)、[`ShadowValue`](#shadowvalue)、[`StrokeJoin`](#strokejoin)、[`StrokeValue`](#strokevalue)、[`StrokesUpdate`](#strokesupdate)、[`StyleUpdate`](#styleupdate)、[`StyleView`](#styleview)、[`TransitionMode`](#transitionmode)、[`TextLineLoad`](#textlineload)、[`TextLinePhase`](#textlinephase)、[`WipeHighlightBlend`](#wipehighlightblend)、[`WipeHighlightValue`](#wipehighlightvalue)、[`WipeValue`](#wipevalue) |
+| [20.6 时间线与源查询](#206-时间线与源查询) | [`CursorTransitionEvent`](#cursortransitionevent)、[`CursorTransitionReason`](#cursortransitionreason)、[`EventSourceOrder`](#eventsourceorder)、[`ReplayReason`](#replayreason)、[`SourceFilter`](#sourcefilter)、[`SourceFilter.Branch`](#sourcefilterbranch)、[`SourceFilter.Lines`](#sourcefilterlines)、[`SourceFilter.Project`](#sourcefilterproject)、[`SourceFilter.Tokens`](#sourcefiltertokens)、[`TimelineEvent`](#timelineevent)、[`TimelineEventKind`](#timelineeventkind)、[`SourceCursorIndex`](#sourcecursorindex)、[`SourceCursorSegment`](#sourcecursorsegment)、[`SourceIndexes`](#sourceindexes)、[`SourceLayoutIndex`](#sourcelayoutindex)、[`SourcePresentationIndex`](#sourcepresentationindex)、[`SourcePresentationLoad`](#sourcepresentationload)、[`SourcePresentationSample`](#sourcepresentationsample)、[`TimelineIndex`](#timelineindex)、[`TimelineIndexBudget`](#timelineindexbudget)、[`TimelineScope`](#timelinescope)、[`TimelineScope.Binding`](#timelinescopebinding)、[`TimelineScope.Branch`](#timelinescopebranch)、[`TimelineScope.Cue`](#timelinescopecue)、[`TimelineScope.Line`](#timelinescopeline)、[`TimelineScope.Node`](#timelinescopenode)、[`TimelineScope.Occurrence`](#timelinescopeoccurrence)、[`TimelineScope.Project`](#timelinescopeproject)、[`TimelineScope.Token`](#timelinescopetoken)、[`TimelineSelector`](#timelineselector) |
+| [20.7 粒子计划与粒子值](#207-粒子计划与粒子值) | [`BurstAnchor`](#burstanchor)、[`BurstAnchor.BindingCursors`](#burstanchorbindingcursors)、[`BurstAnchor.SourceLine`](#burstanchorsourceline)、[`BurstAnchor.SourceToken`](#burstanchorsourcetoken)、[`BurstAnchor.TextMark`](#burstanchortextmark)、[`ParticleAgeCurve`](#particleagecurve)、[`ParticleDescription`](#particledescription)、[`ParticleMotion`](#particlemotion)、[`ParticleRenderMode`](#particlerendermode)、[`ParticleSource`](#particlesource)、[`ParticleSource.Bridge`](#particlesourcebridge)、[`ParticleSource.Cursor`](#particlesourcecursor)、[`ParticleSource.Line`](#particlesourceline)、[`ParticleSource.TextMark`](#particlesourcetextmark)、[`ParticleSource.Token`](#particlesourcetoken)、[`ParticleTrailSample`](#particletrailsample)、[`BirthWindow`](#birthwindow)、[`BridgePolicy`](#bridgepolicy)、[`BurstEventRow`](#bursteventrow)、[`CursorEmissionPlan`](#cursoremissionplan)、[`EventBurstPlan`](#eventburstplan)、[`GeometrySamplingMode`](#geometrysamplingmode)、[`GeometrySamplingPolicy`](#geometrysamplingpolicy)、[`ParticleBirth`](#particlebirth)、[`ParticleBirthWindow`](#particlebirthwindow)、[`ParticleFrame`](#particleframe)、[`ParticleHead`](#particlehead)、[`ParticleHead.Bridge`](#particleheadbridge)、[`ParticleHead.Normal`](#particleheadnormal)、[`ParticleIdentity`](#particleidentity)、[`ParticleLimits`](#particlelimits)、[`ParticleOrigin`](#particleorigin)、[`ParticleOrigin.Burst`](#particleoriginburst)、[`ParticleOrigin.Continuous`](#particleorigincontinuous)、[`ParticleSchedule`](#particleschedule)、[`ParticleSpec`](#particlespec)、[`ParticleView`](#particleview)、[`RateSegment`](#ratesegment)、[`RateTrack`](#ratetrack) |
+| [20.8 音频与媒体特征](#208-音频与媒体特征) | [`AudioAvailability`](#audioavailability)、[`AudioFeaturePoint`](#audiofeaturepoint)、[`AudioFeatureRange`](#audiofeaturerange)、[`AudioFeatureSample`](#audiofeaturesample)、[`AudioFeatureValues`](#audiofeaturevalues)、[`AudioFeatures`](#audiofeatures)、[`CanvasMediaFeatureValues`](#canvasmediafeaturevalues)、[`LinearPremulMean`](#linearpremulmean)、[`MediaCoordinateSpace`](#mediacoordinatespace)、[`MediaFeatureInputInfo`](#mediafeatureinputinfo)、[`MediaFeatureSample`](#mediafeaturesample)、[`MediaFeatures`](#mediafeatures)、[`MediaInputState`](#mediainputstate)、[`MediaQueryCatalog`](#mediaquerycatalog)、[`MediaQueryId`](#mediaqueryid)、[`MediaQueryProfile`](#mediaqueryprofile)、[`SourceMediaFeatureValues`](#sourcemediafeaturevalues) |
+| [20.9 资源、图、uniform 与图元](#209-资源图uniform-与图元) | [`AtlasSprite`](#atlassprite)、[`Dot`](#dot)、[`GraphBindingValue`](#graphbindingvalue)、[`GraphHandle`](#graphhandle)、[`GraphTransformValue`](#graphtransformvalue)、[`GraphTransformValues`](#graphtransformvalues)、[`GraphUniformValues`](#graphuniformvalues)、[`ImageHandle`](#imagehandle)、[`MaterialEdit`](#materialedit)、[`MaterialEdit.ReplaceMaterial`](#materialeditreplacematerial)、[`MaterialEdit.Uniform`](#materialedituniform)、[`MaterialHandle`](#materialhandle)、[`MaterialSlot`](#materialslot)、[`MaterialValue`](#materialvalue)、[`MaterialValue.GradientMaterial`](#materialvaluegradientmaterial)、[`MaterialValue.PackageMaterial`](#materialvaluepackagematerial)、[`MaterialValue.SolidMaterial`](#materialvaluesolidmaterial)、[`OutputMode`](#outputmode)、[`OverlayLayer`](#overlaylayer)、[`ResourceCatalog`](#resourcecatalog)、[`ResourceIdentity`](#resourceidentity)、[`Segment`](#segment)、[`Sprite`](#sprite)、[`SpriteHandle`](#spritehandle)、[`Trail`](#trail)、[`TrailPoint`](#trailpoint)、[`UniformValue`](#uniformvalue)、[`UniformValueKind`](#uniformvaluekind)、[`VisualOutputDeclaration`](#visualoutputdeclaration)、[`VisualPrimitiveKind`](#visualprimitivekind)、[`VisualResourceKind`](#visualresourcekind)、[`VectorHandle`](#vectorhandle)、[`VectorVisual`](#vectorvisual) |
+| [20.10 曲线便捷方法与事件载荷补充](#2010-曲线便捷方法与事件载荷补充) |  |
+| [20.11 作者动画库](#2011-作者动画库) | [`Animation`](#animation)、[`Ease`](#ease)、[`MathEx`](#mathex)、[`Noise`](#noise)、[`Stagger`](#stagger)、[`Window`](#window)、[`WindowPhase`](#windowphase)、[`WindowSample`](#windowsample) |
+| [20.12 文字、光效与图绑定](#2012-文字光效与图绑定) | [`GlowScope`](#glowscope)、[`GlowSlot`](#glowslot)、[`GraphBindingHandle`](#graphbindinghandle)、[`TextGeometryIndex`](#textgeometryindex)、[`TextSelector`](#textselector)、[`TextSingingPhase`](#textsingingphase)、[`TextWrite.TransientGlow`](#textwritetransientglow)、[`TextWrite.TransientShadow`](#textwritetransientshadow) |
+| [20.13 时间线事件](#2013-时间线事件) | [`FrameEvent`](#frameevent)、[`FrameEventFilter`](#frameeventfilter)、[`FrameEventKind`](#frameeventkind)、[`FrameEvents`](#frameevents) |
+| [20.14 SDK 2.3 新类型](#2014-sdk-23-新类型) | [`Contour`](#contour)、[`FrameShapes`](#frameshapes)、[`GlyphOutline`](#glyphoutline)、[`GlyphOutlineStatus`](#glyphoutlinestatus)、[`InkSpan`](#inkspan)、[`Path2`](#path2)、[`Path2Builder`](#path2builder)、[`PathFillRule`](#pathfillrule)、[`PathSample`](#pathsample)、[`PathSegment`](#pathsegment)、[`SweepField`](#sweepfield)、[`SweepIndex`](#sweepindex)、[`SweepSegment`](#sweepsegment) |
+| [20.15 SDK 2.4 新类型](#2015-sdk-24-新类型) | [`ColorSlot`](#colorslot)、[`Float2Slot`](#float2slot)、[`Float3Slot`](#float3slot)、[`Float4Slot`](#float4slot)、[`FloatSlot`](#floatslot)、[`GraphResource`](#graphresource)、[`MaterialResource`](#materialresource)、[`ShaderBindingHandle`](#shaderbindinghandle)、[`ShaderResource`](#shaderresource)、[`ShaderSlot`](#shaderslot)、[`TextureSlot`](#textureslot) |
+| [20.16 SDK 2.5 新类型](#2016-sdk-25-新类型) | [`TextGeometryMapping.Deformer`](#textgeometrymappingdeformer)、[`CurlField`](#curlfield)、[`Deform`](#deform)、[`Mesh`](#mesh)、[`Mesh2D`](#mesh2d)、[`PathDeformationMode`](#pathdeformationmode)、[`Slice`](#slice)、[`TextWrite.Deform`](#textwritedeform)、[`Vertex2`](#vertex2)、[`VisualLayer`](#visuallayer) |
+| [20.17 SDK 2.6 新类型](#2017-sdk-26-新类型) | [`BlendMode`](#blendmode)、[`MaterialLayerHandle`](#materiallayerhandle)、[`MaterialPart`](#materialpart)、[`TextWrite.MaterialLayer`](#textwritemateriallayer) |
+| [20.18 SDK 2.7 新类型及扩展成员](#2018-sdk-27-新类型及扩展成员) | [`AudioFeatures`](#audiofeatures-1)、[`ParticleSource.Canvas`](#particlesourcecanvas)、[`ParticleSource.Shape`](#particlesourceshape)、[`Trail`](#trail-1)、[`Attachment`](#attachment)、[`AudioMix`](#audiomix)、[`AudioRhythm`](#audiorhythm)、[`AudioRhythmEvent`](#audiorhythmevent)、[`AudioSpectrumSample`](#audiospectrumsample)、[`CapabilityNames`](#capabilitynames-1)、[`CursorEmissionPlan`](#cursoremissionplan-1)、[`EmitterSource`](#emittersource)、[`EmitterSourceKind`](#emittersourcekind)、[`FrequencyScale`](#frequencyscale)、[`Motion`](#motion)、[`ParticleHead.Fixed`](#particleheadfixed)、[`ParticleSchedule`](#particleschedule-1)、[`ParticleSpace`](#particlespace)、[`RhythmEmissionPlan`](#rhythmemissionplan)、[`Signal<T>`](#signalt)、[`SpriteSheet`](#spritesheet) |
+| [20.19 SDK 2.8 新类型及扩展成员](#2019-sdk-28-新类型及扩展成员) | [`GeometrySample`](#geometrysample-1)、[`Camera25D`](#camera25d)、[`CapabilityNames`](#capabilitynames-2)、[`DeclareContext`](#declarecontext-1)、[`GeometryHistory`](#geometryhistory)、[`ProjectedPoint25D`](#projectedpoint25d)、[`TextOutput`](#textoutput-1)、[`TextSurface`](#textsurface)、[`TextSurfaceParts`](#textsurfaceparts)、[`TextSurfaces`](#textsurfaces)、[`TextWrite.Camera`](#textwritecamera)、[`TextWrite.Transform3D`](#textwritetransform3d)、[`Transform3D`](#transform3d)、[`VisualFrame`](#visualframe-1)、[`VisualOutput`](#visualoutput-1)、[`VisualPrimitiveKind`](#visualprimitivekind-1) |
+| [20.20 SDK 2.9 新类型及扩展成员](#2020-sdk-29-新类型及扩展成员) | [`CapabilityNames`](#capabilitynames-3)、[`Mesh`](#mesh-1)、[`Replacements`](#replacements)、[`TextOutput`](#textoutput-2)、[`TextWrite.Replacement`](#textwritereplacement)、[`VisualFrame`](#visualframe-2)、[`VisualOutput`](#visualoutput-2) |
+| [20.21 SDK 2.10 扩展成员](#2021-sdk-210-扩展成员) | [`Mesh`](#mesh-2) |
 
 ## 20. 完整类型与成员速查
 
@@ -145,7 +148,7 @@ interface IPureKaraokeEffect
   method abstract void Evaluate(in TextFrame frame, PreparedEffect data, TextOutput output)
 ```
 
-#### IPureKaraokeEffect<TPrepared>
+#### `IPureKaraokeEffect<TPrepared>`
 
 ```text
 interface IPureKaraokeEffect<TPrepared> : IPureKaraokeEffect
@@ -160,7 +163,7 @@ interface IPureVisualEffect
   method abstract void EvaluateVisuals(in VisualFrame frame, PreparedEffect data, VisualOutput output)
 ```
 
-#### IPureVisualEffect<TPrepared>
+#### `IPureVisualEffect<TPrepared>`
 
 ```text
 interface IPureVisualEffect<TPrepared> : IPureKaraokeEffect, IPureKaraokeEffect<TPrepared>, IPureVisualEffect
@@ -3418,6 +3421,13 @@ readonly ref struct FrameEvents
 
 ### 20.14 SDK 2.3 新类型
 
+[示例与使用说明 · 字形轮廓与扫字](guide-glyph-outline-and-sweep.md)
+
+已有类型的扩展成员可在对应类型下查看完整签名。
+
+- [`CapabilityNames`](#capabilitynames) 新增 `GeometryOutline`、`SweepInk`
+- [`TextFrame`](#textframe) 新增 `Shapes`、`Sweep`
+
 #### Contour
 
 ```text
@@ -3582,6 +3592,16 @@ struct SweepSegment
 
 ### 20.15 SDK 2.4 新类型
 
+[示例与使用说明 · 局部纹理与连续参数](guide-local-textures-and-uniforms.md)
+
+已有类型的扩展成员可在对应类型下查看完整签名。
+
+- [`ResourceCatalog`](#resourcecatalog) 新增 `Graph`、`Material`
+- [`UniformValue`](#uniformvalue) 新增 `Image`
+- [`UniformValueKind`](#uniformvaluekind) 新增 `Texture`
+- [`CapabilityNames`](#capabilitynames) 新增 `GraphParamsDynamic`、`GraphSpaceLocal`、`MaterialLocalUV`、`ShaderStdlibV1`
+- [`TextOutput`](#textoutput) 新增 `AppendGraph`、`BindMaterial`、`SetGraphWeight`
+
 #### ColorSlot
 
 ```text
@@ -3668,6 +3688,18 @@ sealed class TextureSlot
 ```
 
 ### 20.16 SDK 2.5 新类型
+
+[示例与使用说明 · 变形链与自由绘制](guide-deformation-and-drawing.md)
+
+已有类型的扩展成员可在对应类型下查看完整签名。
+
+- [`GeometrySample`](#geometrysample) 新增 `ProjectBounds`、`GetLocalScale`、`MapNormalAt`、`TryMapBack`、`GetLocalRotation`
+- [`TextGeometryMapping`](#textgeometrymapping) 新增 `TryMapBack`
+- [`CapabilityNames`](#capabilitynames) 新增 `GeometryDeformer`、`VisualsDynamicPath`、`VisualsInstances`、`VisualsLayersExtended`、`VisualsMesh2D`、`VisualsPolyline`、`VisualsRibbon`
+- [`TextOutput`](#textoutput) 新增 `AppendDeformer`
+- [`VisualOutput`](#visualoutput) 新增 `DrawInstances`、`DrawMesh2D`、`DrawPath`、`DrawPolyline`、`DrawRibbon`、`DrawSprite`
+- [`VisualOutputDeclaration`](#visualoutputdeclaration) 新增 `ctor`、`Texture`、`Placement`、`MaxVertices`
+- [`VisualPrimitiveKind`](#visualprimitivekind) 新增 `DynamicPath`、`Instances`、`Mesh2D`、`Polyline`、`Ribbon`
 
 #### TextGeometryMapping.Deformer
 
@@ -3774,6 +3806,13 @@ enum VisualLayer
 
 ### 20.17 SDK 2.6 新类型
 
+[示例与使用说明 · 临时材质层与字形光照](guide-material-layers-and-lighting.md)
+
+已有类型的扩展成员可在对应类型下查看完整签名。
+
+- [`CapabilityNames`](#capabilitynames) 新增 `GraphNodesV2`、`GraphSurfaceFloat`、`MaterialGlyphSdf`、`MaterialLayerTransient`
+- [`TextOutput`](#textoutput) 新增 `AddMaterialLayer`、`SetLayerBlendMode`、`SetLayerOpacity`、`SetLayerUniform`
+
 #### BlendMode
 
 ```text
@@ -3823,6 +3862,8 @@ sealed class TextWrite.MaterialLayer
 ```
 
 ### 20.18 SDK 2.7 新类型及扩展成员
+
+[示例与使用说明 · 音画联动与粒子](guide-audio-reactive-particles.md)
 
 #### AudioFeatures
 
@@ -4019,7 +4060,7 @@ sealed class TextWrite.MaterialLayer
   property ParticleSpec Particle { get; init; }
 ```
 
-#### Signal<T>
+#### `Signal<T>`
 
 ```text
   method AudioAvailability AvailabilityAt(long timeUs)
@@ -4042,6 +4083,8 @@ sealed class TextWrite.MaterialLayer
 ```
 
 ### 20.19 SDK 2.8 新类型及扩展成员
+
+[示例与使用说明 · 投影、文字表面与残影](guide-projection-and-afterimages.md)
 
 #### GeometrySample
 
@@ -4175,6 +4218,8 @@ sealed class TextWrite.MaterialLayer
 
 ### 20.20 SDK 2.9 新类型及扩展成员
 
+[示例与使用说明 · 文字替换、碎散与快门](guide-text-replacement-and-shutter.md)
+
 #### CapabilityNames
 
 ```text
@@ -4218,6 +4263,8 @@ sealed class TextWrite.MaterialLayer
 
 ### 20.21 SDK 2.10 扩展成员
 
+[示例与使用说明 · 留边切片](guide-padded-fragments.md)
+
 #### Mesh
 
 ```text
@@ -4250,7 +4297,7 @@ sealed class TextWrite.MaterialLayer
 
 ### 21.2 维护与进阶阅读
 
-正文中的格式、签名和边界已包含在本文件。以下入口用于核查源码和集成应用：
+核查类型定义和宿主行为时，可从下面的源码与合同进入。各专题的用法见[章节目录](script-sdk-v2.md)。
 
 - [SDK 入口与准备数据](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/PureEffect.cs)
 - [文字输出](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/TextOutput.cs)、[几何值与样式类型](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Scripting.Abstractions)

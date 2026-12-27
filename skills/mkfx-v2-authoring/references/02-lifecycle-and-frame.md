@@ -1,8 +1,10 @@
-# SDK v2 入口生命周期、准备数据与当前帧
+# 入口、准备数据与当前帧
 
-> 本文档由 `scripts/sync-sdk-docs.py` 自动从 `deps/MakoKaraGenerator-App/docs/style-reference/script-sdk-v2.md` 按专题同步切分。
+[SDK v2 首页](README.md) · [章节目录](script-sdk-v2.md) · [签名速查](08-api-signature-index.md)
 
----
+区分 `Declare` 和逐帧求值，查询源歌词、装载实例与演唱进度。
+
+[5. 入口与准备数据](#5-入口与准备数据) · [6. 源歌词、场景与当前帧](#6-源歌词场景与当前帧)
 
 ## 5. 入口与准备数据
 

@@ -1,8 +1,10 @@
-# SDK v2 快速开始、时间/坐标/颜色、包清单、能力与参数
+# 快速开始、清单与参数
 
-> 本文档由 `scripts/sync-sdk-docs.py` 自动从 `deps/MakoKaraGenerator-App/docs/style-reference/script-sdk-v2.md` 按专题同步切分。
+[SDK v2 首页](README.md) · [章节目录](script-sdk-v2.md) · [签名速查](08-api-signature-index.md)
 
----
+创建第一个控制器，选择 SDK 版本，声明能力，设置时间、坐标、颜色和参数。
+
+[1. 快速开始](#1-快速开始) · [2. 时间、坐标、颜色与身份](#2-时间坐标颜色与身份) · [3. 包清单与能力声明](#3-包清单与能力声明) · [4. 参数、曲线与随机数](#4-参数曲线与随机数)
 
 ## 1. 快速开始
 
@@ -86,7 +88,14 @@ public sealed class QuickStart : IPureKaraokeEffect<QuickStartData>
 
 ### 1.3 更新摘要并使用
 
-在包目录执行以下命令。每次修改包内文件后，执行一次即可更新 `files` 中全部文件的 SHA-256。
+在含 `manifest.json` 的目录中执行以下 DevKit 命令。每次修改包内文件后都要更新 `files` 中的 SHA-256。
+
+```bash
+mkfx refresh .
+mkfx check . --compile --strict
+```
+
+没有安装 DevKit 时，也可以用 Python 3 更新摘要，然后在 App 中进行编译和验证。
 
 ```bash
 python3 - <<'PY'
@@ -224,14 +233,6 @@ PY
 
 | 用途 | `requires` 中的能力名 |
 | --- | --- |
-| [SDK 2.6 新增](sdk-v2-p5-manual.md) | `graph.nodes.v2`、`graph.surface.float`、`material.glyphSdf`、`material.layer.transient` |
-| [SDK 2.7 新增](sdk-v2-p6-manual.md) | `audio.gpuTexture`、`audio.rhythm`、`audio.spectrum`、`particles.attachment`、`particles.sources.v2` |
-| [SDK 2.8 新增](sdk-v2-p7-manual.md) | `geometry.history`、`transform.25d`、`visuals.afterimages`、`visuals.textSurface` |
-| [SDK 2.10 留边切片](sdk-v2-p9-manual.md) | 沿用 2.9 权限，使用新方法时清单最低为 `2.10.0` |
-| [SDK 2.9 新增](sdk-v2-p8-manual.md) | `visuals.replacement` |
-| [SDK 2.5 新增](sdk-v2-p4-manual.md) | `geometry.deformer`、`visuals.dynamicPath`、`visuals.instances`、`visuals.layers.extended`、`visuals.mesh2d`、`visuals.polyline`、`visuals.ribbon` |
-| [SDK 2.4 新增](sdk-v2-p3-manual.md) | `graph.params.dynamic`、`graph.space.local`、`material.localUV`、`shader.stdlib.v1` |
-| [SDK 2.3 新增](sdk-v2-p2-manual.md) | `geometry.outline`、`sweep.ink` |
 | 仿射 | `token.affine`、`line.affine`、`group.affine`、`mark.affine`、`cluster.affine` |
 | 透明度 | `token.opacity`、`group.opacity`，2.2 新增 `cluster.opacity`、`line.opacity` |
 | 外观 | `style.fill`、`style.stroke`、`style.shadow`、`style.glow`、`style.wipe` |
@@ -244,6 +245,19 @@ PY
 | SVG | `resources.svg.vector`、`resources.svg.atlas` |
 | 图 | `image.graph`、`image.graph.group`，2.1 新增 `image.graph.weight` |
 | 背景特征 | `media.features` |
+
+以下能力需要对应的最低 SDK 版本。留边切片沿用已有权限，使用 `Mesh.FragmentsPadded` 时仍须声明 `sdkVersion` 为 `2.10.0` 或更高的兼容版本。
+
+| 最低版本 | 功能 | 新增能力 |
+| --- | --- | --- |
+| `2.3.0` | [字形轮廓与扫字](guide-glyph-outline-and-sweep.md) | `geometry.outline`、`sweep.ink` |
+| `2.4.0` | [局部纹理与连续参数](guide-local-textures-and-uniforms.md) | `graph.params.dynamic`、`graph.space.local`、`material.localUV`、`shader.stdlib.v1` |
+| `2.5.0` | [变形链与自由绘制](guide-deformation-and-drawing.md) | `geometry.deformer`、`visuals.dynamicPath`、`visuals.instances`、`visuals.layers.extended`、`visuals.mesh2d`、`visuals.polyline`、`visuals.ribbon` |
+| `2.6.0` | [临时材质层与字形光照](guide-material-layers-and-lighting.md) | `graph.nodes.v2`、`graph.surface.float`、`material.glyphSdf`、`material.layer.transient` |
+| `2.7.0` | [音画联动与粒子](guide-audio-reactive-particles.md) | `audio.gpuTexture`、`audio.rhythm`、`audio.spectrum`、`particles.attachment`、`particles.sources.v2` |
+| `2.8.0` | [投影、文字表面与残影](guide-projection-and-afterimages.md) | `geometry.history`、`transform.25d`、`visuals.afterimages`、`visuals.textSurface` |
+| `2.9.0` | [文字替换、碎散与快门](guide-text-replacement-and-shutter.md) | `visuals.replacement` |
+| `2.10.0` | [留边切片](guide-padded-fragments.md) | 沿用 2.9 的权限 |
 
 C# 中可用 `CapabilityNames` 的同值常量，`CapabilityNames.All` 列出全集。名称区分大小写。画布输出在自身的 `requires` 中同时列出所用能力；包级必需或可选能力覆盖各导出的声明。宿主按清单的 SDK 次版本决定能力，补丁号不扩大权限。
 

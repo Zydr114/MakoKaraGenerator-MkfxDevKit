@@ -5,9 +5,9 @@ MakoKaraGenerator SDK v2（`.mkfx` / `packageVersion: 3`）独立开发者工具
 - 支持 **Linux x64** 与 **Windows x64**，免装 .NET SDK，内置完整 **Noto Serif CJK** 字库与 `.NET 10` 脚本编译参考集。
 - 后端编译器与渲染引擎通过 Git Submodule 直接复用 [`MakoKaraGenerator-App`](https://github.com/Zydr114/MakoKaraGenerator-App)。
 
-此分支内置 SDK 2.10.0，兼容 `2.0.x` 至 `2.10.x` 清单。执行 `mkfx --version` 可查看实际 SDK。基础模板仍声明 2.0.0。使用新功能时，按[作者指南](skills/mkfx-v2-authoring/SKILL.md)中的各批次手测说明选择版本、能力和输出。
+此分支内置 SDK 2.10.0，兼容 `2.0.x` 至 `2.10.x` 清单。执行 `mkfx --version` 可查看实际 SDK。基础模板仍声明 2.0.0。使用新功能时，查阅[SDK 专题与示例](skills/mkfx-v2-authoring/references/README.md)，按所用接口选择最低版本、能力和输出。
 
-SDK 2.10 新增 [`Mesh.FragmentsPadded`](skills/mkfx-v2-authoring/references/sdk-v2-p9-manual.md)，用于在切片弯曲时保留描边、辉光和阴影。使用该方法的包需声明 `sdkVersion` 为 `2.10.0` 或更高的受支持版本。`mkfx doctor --json` 的 `sdkVersion` 和 `scriptSdk.analysisRulesVersion` 可用于记录开发环境。
+SDK 2.10 新增 [`Mesh.FragmentsPadded`](skills/mkfx-v2-authoring/references/guide-padded-fragments.md)，用于在切片弯曲时保留描边、辉光和阴影。使用该方法的包需声明 `sdkVersion` 为 `2.10.0` 或更高的受支持版本。`mkfx doctor --json` 的 `sdkVersion` 和 `scriptSdk.analysisRulesVersion` 可用于记录开发环境。
 
 ## AI Agent 一键配置（推荐）
 
@@ -68,7 +68,7 @@ dotnet test MakoKaraGenerator.MkfxDevKit.slnx -c Release --artifacts-path .artif
 dotnet publish src/MkfxCli/MkfxCli.csproj -c Release -r linux-x64 --self-contained true --artifacts-path .artifacts -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o release/linux-x64
 ```
 
-同步 Submodule 最新 SDK 文档到 Skill：`python3 scripts/sync-sdk-docs.py`。
+App 子模块的 `docs/style-reference/` 是 SDK 专题与示例的来源。更新子模块后，运行 `python3 scripts/sync-sdk-docs.py` 同步文档，用 `python3 scripts/sync-sdk-docs.py --check` 检查差异。编写经验和 CLI 参考由 DevKit 单独维护。
 
 ## 许可
 

@@ -1,8 +1,10 @@
-# SDK v2 几何/注音、文字变换/网格、样式外观、图绑定与行退场
+# 文字几何、样式与退场
 
-> 本文档由 `scripts/sync-sdk-docs.py` 自动从 `deps/MakoKaraGenerator-App/docs/style-reference/script-sdk-v2.md` 按专题同步切分。
+[SDK v2 首页](README.md) · [章节目录](script-sdk-v2.md) · [签名速查](08-api-signature-index.md)
 
----
+选择字族、底字或字簇，修改变换、扫字、描边与材质，处理退场副本。
+
+[7. 几何、注音与播放头](#7-几何注音与播放头) · [8. 文字变换与网格变形](#8-文字变换与网格变形) · [9. 填充、描边、阴影、辉光与扫字](#9-填充描边阴影辉光与扫字) · [10. 图绑定与材质参数](#10-图绑定与材质参数) · [11. 行退场](#11-行退场)
 
 ## 7. 几何、注音与播放头
 
@@ -114,7 +116,7 @@ output.MultiplyOpacity(target, 0.8);
 
 ### 8.3 Warp
 
-`SetWarp(TextTarget target, GridWarp? value)` 设置目标的局部网格；`null` 表示关闭该目标的网格。不写该属性时沿用已有结果。同一层先网格、再执行按序追加的 [SDK 2.5 变形链](sdk-v2-p4-manual.md)、最后应用仿射。
+`SetWarp(TextTarget target, GridWarp? value)` 设置目标的局部网格；`null` 表示关闭该目标的网格。不写该属性时沿用已有结果。同一层先网格、再执行按序追加的 [SDK 2.5 变形链](guide-deformation-and-drawing.md)、最后应用仿射。
 
 ```csharp
 var warp = new GridWarp(
@@ -148,7 +150,7 @@ output.SetWarp(target, warp);
 
 声明 `transform.25d`，在 Evaluate 对真实装载调用 `AppendTransform3D`、对组调用 `SetCamera`。相机域内按代表深度稳定排序，处于同一深度的平面保留原顺序。用最终几何的朝向与裁剪状态决定是否绘制装饰。
 
-声明 `visuals.textSurface` 和 Overlay 输出。在 EvaluateVisuals 通过 `frame.TextSurfaces.Get(target)` 读取当前着色表面，使用 `DrawTextSurface` 生成倒影。另声明 `geometry.history` 和 `visuals.afterimages` 后，可在 Declare 调用 `DeclareHistory(5, 36_000)`，再用 `DrawAfterimages` 将当前表面投到过去的几何。显式切镜用 `DeclareCut(timeUs)`，边界时刻属于新镜头。详见[回澜手测](sdk-v2-p7-manual.md)。
+声明 `visuals.textSurface` 和 Overlay 输出。在 EvaluateVisuals 通过 `frame.TextSurfaces.Get(target)` 读取当前着色表面，使用 `DrawTextSurface` 生成倒影。另声明 `geometry.history` 和 `visuals.afterimages` 后，可在 Declare 调用 `DeclareHistory(5, 36_000)`，再用 `DrawAfterimages` 将当前表面投到过去的几何。显式切镜用 `DeclareCut(timeUs)`，边界时刻属于新镜头。详见[回澜示例](guide-projection-and-afterimages.md)。
 
 ## 9. 填充、描边、阴影、辉光与扫字
 

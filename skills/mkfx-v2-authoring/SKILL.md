@@ -12,14 +12,14 @@ description: >-
 
 用 `mkfx --version` 确认本地 SDK。初始化模板保留 2.0 兼容性。临时光、临时阴影、图权重和 `optionalRequires` 需要 2.1 或更高版本。按用到的最高能力选择清单次版本。
 
-- SDK 2.3 提供 [字形轮廓、Path2 与扫字交点探针](references/sdk-v2-p2-manual.md)。`frame.Shapes` 需要 `geometry.outline`，`frame.Sweep` 需要 `sweep.ink`。只读查询无需额外写入目标。SDK 自带的 `TryGetOutline`、`TryArrivalTime`、`TryAge` 可使用 `out var`。
-- [P3 手测 · SDK 2.4.0 局部纹理与连续参数](references/sdk-v2-p3-manual.md)。图与材质可在 Declare 中取得类型化槽。帧内绑定句柄不能保存在准备记录中。
-- [P4 手测 · SDK 2.5.0 变形链与自由绘制](references/sdk-v2-p4-manual.md)。固定网格与路径放进 Declare。使用 DrawProbe 检查分层，使用 WaveProbe 检查变形链。
-- [P5 手测 · SDK 2.6.0 临时材质层、浮点表面与字形光照](references/sdk-v2-p5-manual.md)。LayerProbe 从原样式叠色，LightProbe 演示有符号距离与法线。
-- [P6 手测 · SDK 2.7.0 音画联动与粒子](references/sdk-v2-p6-manual.md) · [新增 API](references/sdk-v2-p6-api.md)
-- [P7 手测 · SDK 2.8.0 投影、文字表面与残影](references/sdk-v2-p7-manual.md) · [新增 API](references/sdk-v2-p7-api.md)
-- [P8 手测 · SDK 2.9.0 本体替换、碎散与快门](references/sdk-v2-p8-manual.md) · [新增 API](references/sdk-v2-p8-api.md)
-- [P9 手测 · SDK 2.10.0 留边切片](references/sdk-v2-p9-manual.md) · [新增 API](references/sdk-v2-p9-api.md)
+- SDK 2.3 提供 [字形轮廓、Path2 与扫字交点探针](references/guide-glyph-outline-and-sweep.md)。`frame.Shapes` 需要 `geometry.outline`，`frame.Sweep` 需要 `sweep.ink`。只读查询无需额外写入目标。SDK 自带的 `TryGetOutline`、`TryArrivalTime`、`TryAge` 可使用 `out var`。
+- [SDK 2.4 · 局部纹理与连续参数](references/guide-local-textures-and-uniforms.md)。图与材质可在 Declare 中取得类型化槽。帧内绑定句柄不能保存在准备记录中。
+- [SDK 2.5 · 变形链与自由绘制](references/guide-deformation-and-drawing.md)。固定网格与路径放进 Declare。使用 DrawProbe 检查分层，使用 WaveProbe 检查变形链。
+- [SDK 2.6 · 临时材质层、浮点表面与字形光照](references/guide-material-layers-and-lighting.md)。LayerProbe 从原样式叠色，LightProbe 演示有符号距离与法线。
+- [SDK 2.7 · 音画联动与粒子](references/guide-audio-reactive-particles.md)
+- [SDK 2.8 · 投影、文字表面与残影](references/guide-projection-and-afterimages.md)
+- [SDK 2.9 · 本体替换、碎散与快门](references/guide-text-replacement-and-shutter.md)
+- [SDK 2.10 · 留边切片](references/guide-padded-fragments.md)
 
 音画联动可先选 `synthetic-120bpm` 夹具，再用主音轨复核。投影或残影要测切点两侧和重新装载。本体接管需要同时声明 `visuals.textSurface`、`visuals.replacement` 与目标的 `VisualTransform`，逐项提交获权结果。用 `canvas.motionBlur.enabled` 分别测试单时刻与多样本，比较透明输出和非顺序跳转，注意八次采样共享一帧的图元与历史预算。
 
@@ -51,7 +51,7 @@ SDK 2.2 起可使用下列查询和作者库。
    - 模板选择：`controller`（纯文字变换/辉光）、`visual`（文字入场/退场 + 画布晚期绘制 `IPureVisualEffect` + `lineExit`）、`graph`（零 C# 纯图 + SkSL）、`material`（纯材质含透明兜底）、`hybrid`（控制器 + 局部 `BindGraph` 防裁切）。
    - 默认生成隔离目录 `<effect-dir>/{package/, verify.json}`：**仅 `package/` 会被打进 `.mkfx`**，`verify.json` 留在外层避免触发 `PackageFileUndeclared`。
    - **配置 `verify.json` 或挑选采样时刻时，直接查阅 [10-cli-and-verify-schema.md](references/10-cli-and-verify-schema.md)**，切勿逆向 `mkfx` 二进制或写探测包猜内置时间轴！
-   - 按需查阅下方第 2 节的专题文档，**不要一次全量读取 80KB+ 的签名速查表**。
+   - 按需查阅第 2 节的专题文档，通过索引定位所需签名。
 4. **自动校验、Vulkan 真机验证与拼图自检**
    ```bash
    mkfx refresh <effect-dir>
@@ -82,7 +82,7 @@ SDK 2.2 起可使用下列查询和作者库。
 
 ## 2. 按需查阅参考文档（`references/`）
 
-按当前任务只读对应专题，节省上下文：
+从[作者参考首页](references/README.md)按任务选取专题，或在[章节目录](references/script-sdk-v2.md)直接定位具体小节。
 
 | 主题 | 参考文件 | 何时查阅 |
 | :--- | :--- | :--- |
@@ -95,7 +95,7 @@ SDK 2.2 起可使用下列查询和作者库。
 | 图效果、SkSL 着色器与材质 | [05-image-graph-shader-material.md](references/05-image-graph-shader-material.md) | `*.graph.json`、`*.program.json`、SkSL 着色器、`material` 透明兜底 |
 | 音频分析与背景媒体特征 | [06-audio-and-media-features.md](references/06-audio-and-media-features.md) | `Audio.GetAt`/`GetRange`、`fallbackBpm`、`mediaQueries` 与 `frame.Media.Sample` |
 | 规模预算与诊断排查 | [07-limits-and-diagnostics.md](references/07-limits-and-diagnostics.md) | 触发预算上限、`MKV2001`–`MKV2009` 或运行时诊断码时 |
-| 完整类型与成员签名速查 | [08-api-signature-index.md](references/08-api-signature-index.md) | 先读文件顶部「快速类型名索引」确认准确类名，再按 `#### <类名>` grep 检索（勿通篇读取） |
+| 完整类型与成员签名速查 | [08-api-signature-index.md](references/08-api-signature-index.md) | 先读「快速类型名索引」，按类型名和所用 SDK 版本查看对应成员 |
 
 ---
 

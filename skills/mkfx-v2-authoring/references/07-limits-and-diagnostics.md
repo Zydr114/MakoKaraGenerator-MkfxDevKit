@@ -1,8 +1,10 @@
-# SDK v2 规模上限、纯度分析诊断与常见运行错误
+# 验证、预算与诊断
 
-> 本文档由 `scripts/sync-sdk-docs.py` 自动从 `deps/MakoKaraGenerator-App/docs/style-reference/script-sdk-v2.md` 按专题同步切分。
+[SDK v2 首页](README.md) · [章节目录](script-sdk-v2.md) · [签名速查](08-api-signature-index.md)
 
----
+发布前检查资源和帧预算，按诊断码定位编译与运行问题。
+
+[18. 编辑、验证与发布](#18-编辑验证与发布) · [19. 规模与诊断参考](#19-规模与诊断参考)
 
 ## 18. 编辑、验证与发布
 
@@ -17,7 +19,7 @@
 
 作者正式验证使用 1920×1080、30 fps、5 秒的试样，不透明与透明输出各检查 150 帧。DevKit 的 `--workshop` 对每个选定导出和槽位单独验收 300 帧。`--all-exports` 遍历导出，材质默认取首个兼容槽位。用 `--material-slot sungFill,stroke` 指定槽位或 `--all-material-slots` 遍历全部兼容槽位。实际工程验证和导出再按工程的布局、媒体、字体、参数与成片长度运行。
 
-帧检查可查看字框、墨迹、字簇、播放头、粒子出生点与单帧成本。编译诊断定位源码，运行诊断标明实例、阶段、时刻和包来源。需要通过 HTTP 集成作者工作流时，可使用文末链接的作者接口参考。
+帧检查可查看字框、墨迹、字簇、播放头、粒子出生点与单帧成本。编译诊断定位源码，运行诊断标明实例、阶段、时刻和包来源。需要通过 HTTP 集成作者工作流时，可查阅[HTTP API 清单](../../../deps/MakoKaraGenerator-App/backend/web/api-index.md)。
 
 ## 19. 规模与诊断参考
 
@@ -64,7 +66,7 @@
 | `MKV2008` | 检查逐时刻分配，把固定结果提前准备 |
 | `MKV2009` | 检查逐时刻 LINQ 枚举与分配成本 |
 
-`MKV2001`～`MKV2007` 为编译错误，`MKV2008` / `MKV2009` 为性能提示。`mkfx check --compile --strict` 把警告视为失败。静态检查不能保证零分配或无 GC 抖动。`sdk2-purity-15` 允许真实 `Mesh2D` 构造器封装已有不可变数组、单元素 `ImmutableArray<Affine2> moves = [motion]` 和 `SetStrokes` 的 0～4 层隐式参数数组。参数中的对象创建、显式数组、展开表达式和外部状态写入仍单独检查。旧工具链请优先使用 `ImmutableArray.Create(motion)` 与规则网格工厂。
+`MKV2001`～`MKV2007` 为编译错误，`MKV2008` / `MKV2009` 为性能提示。`mkfx check --compile --strict` 把警告视为失败。静态检查不能保证零分配或无 GC 抖动。SDK 2.10 的严格分析器允许真实 `Mesh2D` 构造器封装已有不可变数组、单元素 `ImmutableArray<Affine2> moves = [motion]` 和 `SetStrokes` 的 0～4 层隐式参数数组。参数中的对象创建、显式数组、展开表达式和外部状态写入仍单独检查。旧工具链请优先使用 `ImmutableArray.Create(motion)` 与规则网格工厂。
 
 ### 19.3 常见运行诊断
 

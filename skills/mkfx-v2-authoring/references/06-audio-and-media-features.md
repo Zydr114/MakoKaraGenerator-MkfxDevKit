@@ -1,14 +1,16 @@
-# SDK v2 音频分析与背景媒体特征
+# 音频与背景媒体特征
 
-> 本文档由 `scripts/sync-sdk-docs.py` 自动从 `deps/MakoKaraGenerator-App/docs/style-reference/script-sdk-v2.md` 按专题同步切分。
+[SDK v2 首页](README.md) · [章节目录](script-sdk-v2.md) · [签名速查](08-api-signature-index.md)
 
----
+读取主音轨频谱和节拍，查询背景区域的颜色与亮度。
+
+[音频](#171-音频) · [声明背景媒体查询](#172-声明背景媒体查询) · [查询坐标与时间](#173-查询坐标与时间) · [状态与固定输入](#174-状态与固定输入) · [统计字段](#175-统计字段)
 
 ## 17. 音频与背景媒体特征
 
 ### 17.1 音频
 
-SDK 2.7 的主音轨接口见[音画联动手测](sdk-v2-p6-manual.md)。在 Declare 中调用 `source.Audio.Mix.Band(40, 140).AttackRelease(24, 140)`，将结果保存为准备记录的 `Signal<float>`。在 Evaluate 或 EvaluateVisuals 中调用 `signal.Sample(frame.TimeUs)`。用 `frame.Audio.Rhythm.Beats(startUs, endUs)` 读取半开区间内的稳定事件。分别声明 `audio.spectrum` 和 `audio.rhythm`。GPU 图的 `AudioSpectrum` 与 `AudioSpectrogram` 输入需 `audio.gpuTexture` 和 `graph.surface.float`。
+SDK 2.7 的主音轨接口见[音画联动示例](guide-audio-reactive-particles.md)。在 Declare 中调用 `source.Audio.Mix.Band(40, 140).AttackRelease(24, 140)`，将结果保存为准备记录的 `Signal<float>`。在 Evaluate 或 EvaluateVisuals 中调用 `signal.Sample(frame.TimeUs)`。用 `frame.Audio.Rhythm.Beats(startUs, endUs)` 读取半开区间内的稳定事件。分别声明 `audio.spectrum` 和 `audio.rhythm`。GPU 图的 `AudioSpectrum` 与 `AudioSpectrogram` 输入需 `audio.gpuTexture` 和 `graph.surface.float`。
 
 旧四标量的状态与主音轨分析独立。旧接口如下。
 

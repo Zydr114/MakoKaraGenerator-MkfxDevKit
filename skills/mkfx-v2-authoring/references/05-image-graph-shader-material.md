@@ -1,8 +1,10 @@
-# SDK v2 图效果（ImageGraph）、SkSL 着色器与材质包格式
+# 图效果、SkSL 与材质
 
-> 本文档由 `scripts/sync-sdk-docs.py` 自动从 `deps/MakoKaraGenerator-App/docs/style-reference/script-sdk-v2.md` 按专题同步切分。
+[SDK v2 首页](README.md) · [章节目录](script-sdk-v2.md) · [签名速查](08-api-signature-index.md)
 
----
+编写图和着色器，选择采样空间，处理覆盖率与透明输出。
+
+[完整的材质文件组合](#161-完整的材质文件组合) · [图字段与节点](#162-图字段与节点) · [图输入](#163-图输入) · [程序、uniform 与 child](#164-程序uniform-与-child) · [合成、旁路与 fallback](#165-合成旁路与-fallback)
 
 ## 16. 图、shader 与材质包格式
 
@@ -36,7 +38,7 @@
 }
 ```
 
-清单的 `files` 分别登记 `graphs/ink.json` 为 `graph`、`shaders/ink.program.json` 为 `shaderProgram`、`shaders/ink.sksl` 为 `shader`，按第 1 节更新摘要。其余根字段沿用包格式，`emitters` 为空、`lineExit.durationUs` 为 0。
+清单的 `files` 分别登记 `graphs/ink.json` 为 `graph`、`shaders/ink.program.json` 为 `shaderProgram`、`shaders/ink.sksl` 为 `shader`，按[快速开始](01-manifest-and-basics.md#13-更新摘要并使用)更新摘要。其余根字段沿用包格式，`emitters` 为空、`lineExit.durationUs` 为 0。
 
 `graphs/ink.json`：
 
@@ -98,7 +100,7 @@ half4 main(float2 p) {
 
 ### 16.2 图字段与节点
 
-[SDK 2.6 的 20 个内置图节点](sdk-v2-p5-manual.md)给出参数、输入类型、最大偏移和分辨率限制。材质导出也可用于实例私有的临时层，按两态分别混色。
+[SDK 2.6 的 20 个内置图节点](guide-material-layers-and-lighting.md)给出参数、输入类型、最大偏移和分辨率限制。材质导出也可用于实例私有的临时层，按两态分别混色。
 
 把上一节图用于独立的整行图效果时，可在 `exports` 加入以下对象，并在包级 `requires` 加入 `image.graph`：
 
@@ -182,7 +184,7 @@ half4 main(float2 p) {
 
 ### 16.4 程序、uniform 与 child
 
-[SDK 2.4 的模块、自动输入与类型化槽](sdk-v2-p3-manual.md)按实际目标绑定，自动输入无需手写 uniform。[SDK 2.6 字形距离场](sdk-v2-p5-manual.md)以唯一的 GlyphCoverage 为源。
+[SDK 2.4 的模块、自动输入与类型化槽](guide-local-textures-and-uniforms.md)按实际目标绑定，自动输入无需手写 uniform。[SDK 2.6 字形距离场](guide-material-layers-and-lighting.md)以唯一的 GlyphCoverage 为源。
 
 程序 JSON 有 `programVersion: 1`、`source`、`profile`、`uniforms`、`children` 五个根字段。uniform 名和 child 名共用唯一名字集合，使用 ASCII 标识符。每个 uniform 写 `name`、`type`，定长数组另写正整数 `arrayLength`。
 
@@ -226,4 +228,4 @@ half4 main(float2 p) {
 }
 ```
 
-渐变选项与第 9 节一致，JSON 枚举按示例大小写填写。
+渐变选项与[文字样式](03-text-geometry-style-and-exit.md#94-渐变)一致，JSON 枚举按示例大小写填写。
