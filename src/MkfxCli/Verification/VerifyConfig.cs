@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using MakoKaraGenerator.Core.Effects;
 using MakoKaraGenerator.Core.Projects;
 using MakoKaraGenerator.MkfxCli.Cli;
+using MakoKaraGenerator.Runtime.Hosting.Authoring;
 
 namespace MakoKaraGenerator.MkfxCli.Verification;
 
@@ -43,9 +44,7 @@ internal sealed record VariantConfig(
     string ExportId,
     string Mount,
     string Binding,
-    bool MaterialUnsungFill,
-    bool MaterialSungFill,
-    bool MaterialStroke,
+    IReadOnlyList<TemplateMaterialSlot> MaterialSlots,
     string OverridesJson,
     long[] TimesUs,
     bool Ruby,
@@ -152,20 +151,9 @@ internal static class VerifyConfigLoader
                 string mount = vo["mount"]?.GetValue<string>() ?? defaultMount;
                 string binding = vo["binding"]?.GetValue<string>() ?? "project";
 
-                bool matUnsung = true, matSung = true, matStroke = true;
-                if (export is EffectMaterialDefinition matDef)
-                {
-                    matUnsung = matDef.Regions.Contains("fill");
-                    matSung = matDef.Regions.Contains("fill");
-                    matStroke = matDef.Regions.Contains("stroke");
-                }
-                if (vo["materialSlots"] is JsonArray slotsArr)
-                {
-                    var slots = slotsArr.Select(s => s?.GetValue<string>()?.ToLowerInvariant()).ToHashSet();
-                    matUnsung = slots.Contains("unsungfill") || slots.Contains("fill");
-                    matSung = slots.Contains("sungfill") || slots.Contains("fill");
-                    matStroke = slots.Contains("stroke");
-                }
+                if (!mount.Equals(defaultMount, StringComparison.OrdinalIgnoreCase))
+                    throw new CliUsageException($"variant '{name}' 的导出 '{exportId}' 需要 mount={defaultMount}。");
+                var materialSlots = MaterialSlotSelection.Scenario(export, vo);
 
                 string overridesJson = vo["overrides"] is JsonObject ov ? ov.ToJsonString() : "{}";
 
@@ -216,9 +204,7 @@ internal static class VerifyConfigLoader
                     ExportId: exportId,
                     Mount: mount,
                     Binding: binding,
-                    MaterialUnsungFill: matUnsung,
-                    MaterialSungFill: matSung,
-                    MaterialStroke: matStroke,
+                    MaterialSlots: materialSlots,
                     OverridesJson: overridesJson,
                     TimesUs: timesUs,
                     Ruby: ruby,
@@ -291,17 +277,14 @@ internal static class VerifyConfigLoader
             throw new InvalidOperationException("效果包未声明任何 exports，无法自动构建验证场景。");
 
         string primaryMount = primary is EffectMaterialDefinition ? "material" : "instance";
-        bool primaryMatFill = primary is EffectMaterialDefinition pm && pm.Regions.Contains("fill");
-        bool primaryMatStroke = primary is EffectMaterialDefinition pm2 && pm2.Regions.Contains("stroke");
+        var primarySlots = MaterialSlotSelection.Scenario(primary);
 
         variants.Add(new VariantConfig(
             Name: "default",
             ExportId: primary.Id,
             Mount: primaryMount,
             Binding: "project",
-            MaterialUnsungFill: primaryMatFill,
-            MaterialSungFill: primaryMatFill,
-            MaterialStroke: primaryMatStroke,
+            MaterialSlots: primarySlots,
             OverridesJson: "{}",
             TimesUs: baseTimes,
             Ruby: false,
@@ -320,9 +303,7 @@ internal static class VerifyConfigLoader
                 ExportId: primary.Id,
                 Mount: primaryMount,
                 Binding: "project",
-                MaterialUnsungFill: primaryMatFill,
-                MaterialSungFill: primaryMatFill,
-                MaterialStroke: primaryMatStroke,
+                MaterialSlots: primarySlots,
                 OverridesJson: "{}",
                 TimesUs: hasLineExit ? ExitTimesUs : RubyTimesUs,
                 Ruby: true,
@@ -340,9 +321,7 @@ internal static class VerifyConfigLoader
                 ExportId: primary.Id,
                 Mount: primaryMount,
                 Binding: "project",
-                MaterialUnsungFill: primaryMatFill,
-                MaterialSungFill: primaryMatFill,
-                MaterialStroke: primaryMatStroke,
+                MaterialSlots: primarySlots,
                 OverridesJson: "{}",
                 TimesUs: baseTimes,
                 Ruby: false,
@@ -362,9 +341,7 @@ internal static class VerifyConfigLoader
                 ExportId: mat.Id,
                 Mount: "material",
                 Binding: "project",
-                MaterialUnsungFill: mat.Regions.Contains("fill"),
-                MaterialSungFill: mat.Regions.Contains("fill"),
-                MaterialStroke: mat.Regions.Contains("stroke"),
+                MaterialSlots: MaterialSlotSelection.Scenario(mat),
                 OverridesJson: "{}",
                 TimesUs: DefaultTimesUs,
                 Ruby: false,

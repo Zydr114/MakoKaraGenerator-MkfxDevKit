@@ -56,6 +56,10 @@ internal static class VerifyCommand
                   -o, --output <目录>       验证图片输出目录（默认 ./out/<包名>）
                   --json                    输出结构化 JSON 报告
 
+                场景材质槽位（verify.json 中 variants[].materialSlots）：
+                  材质变体同时挂载所列槽位。为兼容已有场景，stroke 覆盖两态首层，unsungStroke 仅未唱首层。
+                  stroke2 至 stroke4 指未唱第 2 至 4 层，sungStroke 至 sungStroke4 指已唱第 1 至 4 层。
+
                 内置测试预设（verify.json 中 fixture.preset）：
                   ja-standard      默认 6 行日语（line-0 2000..5000ms 每字 500ms，line-1 5000..8000ms，Reveal=起点 / Hide=终点）
                   ja-ruby          在 ja-standard 基础上附带分段/未分段/单段日语注音（也可在任意变体设 "ruby": true）
@@ -276,6 +280,7 @@ internal static class VerifyCommand
                 name = variant.Name,
                 exportId = variant.ExportId,
                 mount = variant.Mount,
+                materialSlots = variant.MaterialSlots.Count == 0 ? null : variant.MaterialSlots.Select(MaterialSlotSelection.ScenarioName),
                 ok = variantOk,
                 normalChangedPixels = normalDiffTotal,
                 transparentChangedPixels = transparentDiffTotal,

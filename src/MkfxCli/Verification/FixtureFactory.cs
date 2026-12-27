@@ -10,6 +10,7 @@ using MakoKaraGenerator.MkfxCli.Runtime;
 using MakoKaraGenerator.Rendering;
 using MakoKaraGenerator.Rendering.Abstractions;
 using MakoKaraGenerator.Runtime.Hosting;
+using MakoKaraGenerator.Runtime.Hosting.Authoring;
 using MakoKaraGenerator.Scripting;
 using MakoKaraGenerator.Scripting.Compilation;
 using SkiaSharp;
@@ -87,6 +88,20 @@ internal static class FixtureFactory
             : Math.Max(28, (int)Math.Round(config.Fixture.FontSizePx * (width / (double)config.Canvas.Width)));
         float strokeWidth = Math.Max(2f, (float)(4.0 * width / 1280.0));
 
+        // 基准图与挂载图共用相同的描边层数、宽度，防止仅因轮廓变粗就通过像素差异检查。
+        StrokeLayers BaselineStrokes(bool sung)
+        {
+            var indices = variant.MaterialSlots.Where(slot => TemplateMaterialSlots.IsStroke(slot)
+                    && TemplateMaterialSlots.IsSung(slot) == sung)
+                .Select(TemplateMaterialSlots.StrokeIndex).ToHashSet();
+            int count = indices.Count == 0 ? 1 : indices.Max() + 1;
+            return StrokeLayers.From(Enumerable.Range(0, count).Select(i => new StrokeSpec
+            {
+                Color = new(26, 28, 38, 255),
+                WidthPx = indices.Contains(i) ? Math.Max(4f, strokeWidth * 1.5f) : strokeWidth,
+            }));
+        }
+
         var frameRate = fps switch
         {
             24 => FrameRate.Fps24,
@@ -100,14 +115,13 @@ internal static class FixtureFactory
             Composition.Create(width, height, frameRate, backgroundColor: new(20, 26, 44), outputDurationUs: totalDurationUs)
                 with { MotionBlur = config.Canvas.MotionBlur },
             LyricsDocument.Create(lines),
-            styleOverride: LyricStyleOverride.FromStyle(LyricStyle.Default with
+            styleOverride: LyricStyleOverride.FromStyle(WithStrokes(LyricStyle.Default with
             {
                 FontFamilyName = fontFamilyName,
                 FontSizePx = fontSizePx,
                 UnsungFill = new() { Color = new(242, 244, 248, 255) },
                 SungFill = new() { Color = new(255, 120, 170, 255) },
-                Stroke = new() { Color = new(26, 28, 38, 255), WidthPx = strokeWidth },
-            }),
+            }, BaselineStrokes(false), BaselineStrokes(true))),
             background: bgSource);
 
         if (variant.Ruby || string.Equals(preset, "ja-ruby", StringComparison.OrdinalIgnoreCase))
@@ -134,6 +148,12 @@ internal static class FixtureFactory
         return project;
     }
 
+    private static LyricStyle WithStrokes(LyricStyle style, StrokeLayers unsung, StrokeLayers sung) => style with
+    {
+        Unsung = style.Unsung with { Strokes = unsung },
+        Sung = style.Sung with { Strokes = sung == unsung ? Followable.Follow<StrokeLayers>() : Followable.Set(sung) },
+    };
+
     internal static Project ApplyVariant(Project baseline, EffectPackageContents package, VariantConfig variant)
     {
         if (string.Equals(variant.Mount, "material", StringComparison.OrdinalIgnoreCase))
@@ -144,9 +164,14 @@ internal static class FixtureFactory
                 variant.ExportId,
                 EffectParameterOverrides.Parse(variant.OverridesJson));
             var style = baseline.LyricStyle;
-            if (variant.MaterialUnsungFill) style = style with { UnsungFill = new() { Material = material } };
-            if (variant.MaterialSungFill) style = style with { SungFill = new() { Material = material } };
-            if (variant.MaterialStroke) style = style with { Stroke = new() { Material = material, WidthPx = Math.Max(4f, (style.Stroke?.WidthPx ?? 4f) * 1.5f) } };
+            var slots = variant.MaterialSlots;
+            if (slots.Contains(TemplateMaterialSlot.UnsungFill)) style = style with { UnsungFill = new() { Material = material } };
+            if (slots.Contains(TemplateMaterialSlot.SungFill)) style = style with { SungFill = new() { Material = material } };
+
+            StrokeLayers ReplaceStrokes(bool sung) => StrokeLayers.From(style.Appearance(sung).Strokes.Select((layer, index) =>
+                slots.Contains(TemplateMaterialSlots.ForStroke(sung, index)) ? layer with { Material = material } : layer));
+            if (slots.Any(TemplateMaterialSlots.IsStroke))
+                style = WithStrokes(style, ReplaceStrokes(false), ReplaceStrokes(true));
             return baseline with { StyleOverride = LyricStyleOverride.FromStyle(style), Effects = new([package]) };
         }
 

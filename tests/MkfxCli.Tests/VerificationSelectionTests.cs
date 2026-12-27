@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using MakoKaraGenerator.Core.Effects;
 using MakoKaraGenerator.Core.Persistence;
+using MakoKaraGenerator.Core.Projects;
 using MakoKaraGenerator.MkfxCli.Cli;
 using MakoKaraGenerator.MkfxCli.Commands;
 using MakoKaraGenerator.MkfxCli.Verification;
@@ -78,5 +79,64 @@ public sealed class VerificationSelectionTests : IDisposable
         foreach (string option in new[] { "--all-exports", "--all-material-slots", "--material-slot=stroke" })
             await Assert.ThrowsAsync<CliUsageException>(() =>
                 VerifyCommand.RunAsync([Path.Combine(_root, "Sample"), option], CancellationToken.None));
+    }
+
+    private VerifyConfig LoadVariant(EffectPackageDefinition definition, string variant)
+    {
+        string path = Path.Combine(_root, "verify.json");
+        File.WriteAllText(path, """{"fixture":{"background":"solid"},"variants":[""" + variant + "]}");
+        return VerifyConfigLoader.LoadFromFile(path, definition);
+    }
+
+    [Theory]
+    [InlineData("{}", "unsungFill,sungFill,unsungStroke,sungStroke")]
+    [InlineData("""{"materialSlots":["fill","stroke"]}""", "unsungFill,sungFill,unsungStroke,sungStroke")]
+    [InlineData("""{"materialSlots":["UnsungStroke"]}""", "unsungStroke")]
+    [InlineData("""{"materialSlots":["sungFill","sungStroke"]}""", "sungFill,sungStroke")]
+    [InlineData("""{"materialSlots":["stroke2","sungStroke3","stroke4"]}""", "stroke2,sungStroke3,stroke4")]
+    [InlineData("""{"materialSlots":["sungStroke4"]}""", "sungStroke4")]
+    public async Task ScenarioUsesOnlyRequestedMaterialLayersAndMatchesBaselineGeometry(string variant, string expected)
+    {
+        var definition = await CreatePackage();
+        var config = LoadVariant(definition, variant);
+        var v = Assert.Single(config.Variants);
+        Assert.Equal(expected.Split(','), v.MaterialSlots.Select(MaterialSlotSelection.ScenarioName));
+        var baseline = FixtureFactory.CreateBaselineProject(config, v, "test");
+        var project = FixtureFactory.ApplyVariant(baseline, definition.Contents, v);
+        foreach (bool sung in new[] { false, true })
+        {
+            var style = project.LyricStyle.Appearance(sung);
+            var reference = baseline.LyricStyle.Appearance(sung);
+            Assert.Equal(v.MaterialSlots.Contains(sung ? TemplateMaterialSlot.SungFill : TemplateMaterialSlot.UnsungFill),
+                style.Fill.Material is MaterialSpec.PackageMaterial);
+            int count = v.MaterialSlots.Where(s => TemplateMaterialSlots.IsStroke(s) && TemplateMaterialSlots.IsSung(s) == sung)
+                .Select(TemplateMaterialSlots.StrokeIndex).DefaultIfEmpty(0).Max() + 1;
+            Assert.Equal(count, style.Strokes.Count);
+            Assert.Equal(style.Strokes.Select(layer => layer.WidthPx), reference.Strokes.Select(layer => layer.WidthPx));
+            for (int i = 0; i < count; i++)
+            {
+                Assert.IsNotType<MaterialSpec.PackageMaterial>(reference.Strokes[i].Material);
+                Assert.Equal(v.MaterialSlots.Contains(TemplateMaterialSlots.ForStroke(sung, i)),
+                    style.Strokes[i].Material is MaterialSpec.PackageMaterial);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ScenarioRejectsUnknownSlotsAndMismatchedRegionsEvenWhenAnotherSlotIsValid()
+    {
+        var definition = await CreatePackage(region: "fill");
+        foreach (string slots in new[] { "[]", "null", "false", "[null]", "[5]", "\"fill\"",
+                     """["sungFill","stroke"]""", """["fill","sungStrke"]""", """["sungStroke5"]""" })
+            Assert.Contains("materialSlots", Assert.Throws<CliUsageException>(() =>
+                LoadVariant(definition, """{"materialSlots":""" + slots + "}")).Message);
+        Assert.Throws<CliUsageException>(() => LoadVariant(definition, """{"mount":"instance"}"""));
+    }
+
+    [Fact]
+    public async Task ScenarioRejectsSlotsOnNonMaterialExports()
+    {
+        var definition = await CreatePackage("controller");
+        Assert.Throws<CliUsageException>(() => LoadVariant(definition, """{"materialSlots":["fill"]}"""));
     }
 }
