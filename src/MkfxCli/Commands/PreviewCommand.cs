@@ -44,7 +44,7 @@ internal static class PreviewCommand
                   --background <预设|图片路径>     背景（默认 dark-stage；可选 neon-stage / sunset-stage / aurora-stage / sakura-stage / prism-studio / daylight-paper / checkerboard / solid / 图片路径）
                   --transparent                  透明背景渲染（视频仅 webm 支持 yuva420p，自动做反预乘）
                   --backend <vulkan|cpu>         渲染后端（默认 vulkan）
-                  --font <路径|字体族名>          指定字体文件或系统族名（默认使用内嵌 Noto Serif CJK）
+                  --font <路径|字体族名>          文件路径相对当前目录，或填系统族名、embedded
                   --ffmpeg <路径>                 指定 ffmpeg 可执行文件路径
                   -o, --output <目录>             输出目录（默认 ./out/<包名>/preview）
                   --json                         输出结构化 JSON 结果
@@ -103,11 +103,14 @@ internal static class PreviewCommand
         if (durationMs <= 0)
             throw new CliUsageException($"预览时长必须大于 0：{durationMs}ms");
         long coverMs = parsed.GetDurationMs("cover-time") ?? variant.Preview?.CoverMs ?? (startMs + durationMs / 2);
-        string bgSpec = parsed.GetOption("background") ?? variant.Preview?.Background ?? "dark-stage";
+        string bgSpec = EmbeddedResources.ResolveBackgroundOption(parsed.GetOption("background"), config.BaseDirectory, output) ?? variant.Preview?.Background ?? "dark-stage";
 
         string preset = variant.PresetOverride ?? config.Fixture.Preset;
-        string? fontOpt = parsed.GetOption("font") ?? config.Fixture.Font;
-        var (fontFamily, extraFonts) = EmbeddedResources.ResolveFont(fontOpt, preset);
+        string? cliFont = parsed.GetOption("font");
+        string? fontOpt = cliFont ?? config.Fixture.Font;
+        var font = EmbeddedResources.ResolveFont(fontOpt, preset, cliFont is null ? config.BaseDirectory : null);
+        EmbeddedResources.ReportFont(font, output);
+        var (fontFamily, extraFonts) = font;
 
         var baseline = FixtureFactory.CreateBaselineProject(config, variant, fontFamily,
             backgroundOverride: bgSpec, widthOverride: width, heightOverride: height, fpsOverride: fps);
@@ -244,6 +247,8 @@ internal static class PreviewCommand
                 ok = !hadRuntimeError,
                 packageId = contents.PackageId,
                 variant = variant.Name,
+                font = fontFamily,
+                fontSource = font.Source,
                 format,
                 width,
                 height,

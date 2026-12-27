@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Security.Cryptography;
 using MakoKaraGenerator.Rendering.Skia;
+using MakoKaraGenerator.MkfxCli.Cli;
 
 namespace MakoKaraGenerator.MkfxCli.Runtime;
 
@@ -197,25 +198,69 @@ internal static class EmbeddedResources
         return false;
     }
 
-    internal static (string FamilyName, IReadOnlyList<ReadOnlyMemory<byte>> ExtraFonts) ResolveFont(string? fontOption, string fixturePreset)
+    internal sealed record FontSource(string Kind, string? Path = null, IReadOnlyList<string>? Families = null, string? Warning = null);
+    internal sealed record ResolvedFont(string FamilyName, IReadOnlyList<ReadOnlyMemory<byte>> ExtraFonts, FontSource Source)
     {
-        ReadOnlyMemory<byte> embedded = GetEmbeddedFontBytes();
+        public void Deconstruct(out string familyName, out IReadOnlyList<ReadOnlyMemory<byte>> extraFonts)
+            => (familyName, extraFonts) = (FamilyName, ExtraFonts);
+    }
+
+    // 场景字体优先以配置目录为基准，旧场景依赖工作目录时给出可追溯的兼容提示。
+    internal static ResolvedFont ResolveFont(string? fontOption, string fixturePreset, string? scenarioDirectory = null)
+    {
         if (string.IsNullOrWhiteSpace(fontOption) || string.Equals(fontOption, "embedded", StringComparison.OrdinalIgnoreCase))
+            return new(GetDefaultEmbeddedFontFamily(fixturePreset), [GetEmbeddedFontBytes()], new("embedded"));
+
+        var (path, warning) = ResolveFile(fontOption, scenarioDirectory, Directory.GetCurrentDirectory());
+        if (!File.Exists(path))
         {
-            return (GetDefaultEmbeddedFontFamily(fixturePreset), [embedded]);
+            if (Path.IsPathRooted(fontOption) || fontOption.IndexOfAny(['/', '\\']) >= 0
+                || Path.GetExtension(fontOption).ToLowerInvariant() is ".otf" or ".ttf" or ".ttc" or ".otc" or ".woff" or ".woff2")
+                throw new CliUsageException($"找不到字体文件 {path}。请检查配置目录和当前目录，或使用绝对路径。");
+            return new(fontOption, [GetEmbeddedFontBytes()], new("family"));
         }
 
-        if (File.Exists(fontOption))
+        try
         {
-            byte[] customBytes = File.ReadAllBytes(fontOption);
+            byte[] customBytes = File.ReadAllBytes(path);
             var families = SkiaTextLayoutEngine.ReadFixedFontFamilies(customBytes);
-            string family = families.FirstOrDefault()
-                ?? throw new InvalidDataException($"无法从字体文件读取字体族名：{fontOption}");
-            // 用户指定字体优先，内嵌 Noto Serif CJK 作为兜底
-            return (family, [customBytes, embedded]);
+            string family = families.FirstOrDefault() ?? throw new InvalidDataException("没有可用字体族。");
+            return new(family, [customBytes, GetEmbeddedFontBytes()], new("file", path, families, warning));
         }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            throw new CliUsageException($"无法加载字体文件 {path}。{error.Message}");
+        }
+    }
 
-        // 作为系统字体族名，仍携带内嵌字体兜底防止缺字
-        return (fontOption, [embedded]);
+    internal static void ReportFont(ResolvedFont font, CliOutput output)
+    {
+        if (font.Source.Warning is { } warning) output.Error(warning);
+        output.Info($"字体 {font.FamilyName}（{font.Source.Kind} {font.Source.Path}）");
+        if (font.Source.Families is { Count: > 1 } families)
+            output.Info($"字体集合默认采用首个字体族。可用字体族 {string.Join(", ", families)}");
+    }
+
+    // --background 与 --font 的显式相对路径都从当前目录开始。保留旧版相对配置目录的背景图。
+    internal static string? ResolveBackgroundOption(string? option, string? scenarioDirectory, CliOutput output)
+    {
+        if (string.IsNullOrWhiteSpace(option) || option.ToLowerInvariant() is "none" or "solid" or "checkerboard"
+            || BackgroundPresetRenderer.TryNormalizePresetName(option, out _)) return option;
+        var (path, warning) = ResolveFile(option, Directory.GetCurrentDirectory(), scenarioDirectory);
+        if (warning != null) output.Error(warning);
+        if (!File.Exists(path)) throw new CliUsageException($"找不到背景图片 {path}");
+        return path;
+    }
+
+    private static (string Path, string? Warning) ResolveFile(string input, string? preferred, string? legacy)
+    {
+        string path = Path.GetFullPath(input, preferred ?? Directory.GetCurrentDirectory());
+        if (Path.IsPathRooted(input) || preferred == null || legacy == null) return (path, null);
+        string fallback = Path.GetFullPath(input, legacy);
+        if (string.Equals(path, fallback, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
+            || !File.Exists(fallback)) return (path, null);
+        return File.Exists(path)
+            ? (path, $"警告：两个目录存在同名资源，采用 {path}，忽略 {fallback}。")
+            : (fallback, $"警告：未找到 {path}，按旧版路径规则采用 {fallback}。请更新配置或使用绝对路径。");
     }
 }

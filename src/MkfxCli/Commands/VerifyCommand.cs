@@ -39,7 +39,7 @@ internal static class VerifyCommand
                   --variant <名称,...>       仅运行指定变体（逗号分隔）
                   --backend <vulkan|cpu>    渲染后端（默认 vulkan）
                   --background <预设|路径>  临时覆盖背景（dark-stage / neon-stage / sunset-stage / aurora-stage / sakura-stage / prism-studio / daylight-paper / checkerboard / solid / 图片路径）
-                  --font <路径|字体族名>     指定字体文件或系统族名（默认使用内嵌完整 Noto Serif CJK）
+                  --font <路径|字体族名>     文件路径相对当前目录，或填系统族名、embedded
                   --contact-sheet           生成 normal+transparent 关键帧拼图（默认开启）
                   --no-contact-sheet        关闭关键帧拼图
                   --focus-sheet             额外生成深底自动裁切放大特写拼图（*-focus-sheet.png，便于检视辉光/波纹/Ruby 细节）
@@ -98,7 +98,6 @@ internal static class VerifyCommand
         bool writeContactSheet = !noImages && !parsed.HasFlag("no-contact-sheet");
         bool writeFocusSheet = !noImages && parsed.HasFlag("focus-sheet");
         bool writeIndividualFrames = !noImages && !parsed.HasFlag("only-contact-sheet");
-        string? backgroundOpt = parsed.GetOption("background");
         bool runWorkshop = parsed.HasFlag("workshop");
         bool allExports = parsed.HasFlag("all-exports");
         bool allMaterialSlots = parsed.HasFlag("all-material-slots");
@@ -174,8 +173,13 @@ internal static class VerifyCommand
         if (selectedVariants.Length == 0)
             throw new CliUsageException($"没有匹配到任何验证变体（可用：{string.Join(", ", config.Variants.Select(v => v.Name))}）。");
 
-        string? fontOpt = parsed.GetOption("font") ?? config.Fixture.Font;
-        var (defaultFontFamily, extraFonts) = EmbeddedResources.ResolveFont(fontOpt, config.Fixture.Preset);
+        string? cliFont = parsed.GetOption("font");
+        string? fontOpt = cliFont ?? config.Fixture.Font;
+        var font = EmbeddedResources.ResolveFont(fontOpt, config.Fixture.Preset, cliFont is null ? config.BaseDirectory : null);
+        EmbeddedResources.ReportFont(font, output);
+        var (defaultFontFamily, extraFonts) = font;
+
+        string? backgroundOpt = EmbeddedResources.ResolveBackgroundOption(parsed.GetOption("background"), config.BaseDirectory, output);
 
         // 3. 逐变体渲染与像素核验
         output.Info($"[2/3 场景渲染] backend={backend}  变体={selectedVariants.Length}  字体={defaultFontFamily}");
@@ -284,6 +288,7 @@ internal static class VerifyCommand
                 name = variant.Name,
                 exportId = variant.ExportId,
                 mount = variant.Mount,
+                font = fontFamily,
                 binding = variant.Binding,
                 subscription = variant.MaterialSlots.Count == 0 ? variant.Subscription : null,
                 materialSlots = variant.MaterialSlots.Count == 0 ? null : variant.MaterialSlots.Select(MaterialSlotSelection.ScenarioName),
@@ -360,6 +365,7 @@ internal static class VerifyCommand
                 scenarioSource = resolved.ScenarioPath ?? "auto",
                 backend,
                 font = defaultFontFamily,
+                fontSource = font.Source,
                 diagnostics = check.Diagnostics,
                 variants = variantReports,
                 workshop = runWorkshop ? workshopReports : null,
