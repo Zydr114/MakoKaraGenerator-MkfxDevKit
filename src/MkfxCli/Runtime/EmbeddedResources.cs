@@ -9,10 +9,8 @@ namespace MakoKaraGenerator.MkfxCli.Runtime;
 internal static class EmbeddedResources
 {
     private const string ScriptRefsBundleResource = "MkfxCli.Assets.script-refs-bundle.zip";
-    private const string FontResource = "MkfxCli.Assets.NotoSerifCJK-Regular.ttc.br";
-    private static readonly object FontLock = new();
-    private static ReadOnlyMemory<byte>? _cachedFontBytes;
-    private static IReadOnlyList<string>? _cachedFontFamilies;
+    internal static readonly EmbeddedFont Regular = new("NotoSerifCJK-Regular.ttc.br");
+    internal static readonly EmbeddedFont ZenMaru = new("ZenMaruGothic-Bold.ttf.br");
     private static string? _cacheRootOverride;
 
     internal static void SetCacheRootOverride(string path)
@@ -114,36 +112,35 @@ internal static class EmbeddedResources
         return net10Dir;
     }
 
-    /// <summary>获取内嵌的完整 Noto Serif CJK 字体字节（懒加载 + 进程内缓存）。</summary>
-    internal static ReadOnlyMemory<byte> GetEmbeddedFontBytes()
+    // 字库各自延迟解压，verify 无需加载预览字体。
+    internal sealed class EmbeddedFont
     {
-        lock (FontLock)
-        {
-            if (_cachedFontBytes is { } existing)
-                return existing;
+        private readonly Lazy<ReadOnlyMemory<byte>> _bytes;
+        private readonly Lazy<IReadOnlyList<string>> _families;
+        internal ReadOnlyMemory<byte> Bytes => _bytes.Value;
+        internal IReadOnlyList<string> Families => _families.Value;
 
-            using Stream? compressed = Assembly.GetExecutingAssembly().GetManifestResourceStream(FontResource);
+        internal EmbeddedFont(string name)
+        {
+            _bytes = new(() => Load($"MkfxCli.Assets.{name}"));
+            _families = new(() => SkiaTextLayoutEngine.ReadFixedFontFamilies(Bytes));
+        }
+
+        private static ReadOnlyMemory<byte> Load(string resource)
+        {
+            using Stream? compressed = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource);
             if (compressed is null)
-                throw new InvalidOperationException($"内嵌字体资源缺失：{FontResource}");
+                throw new InvalidOperationException($"内嵌字体资源缺失：{resource}");
 
             using BrotliStream brotli = new(compressed, CompressionMode.Decompress);
             using MemoryStream output = new();
             brotli.CopyTo(output);
-            _cachedFontBytes = output.ToArray();
-            return _cachedFontBytes.Value;
+            return output.ToArray();
         }
     }
 
-    internal static IReadOnlyList<string> GetEmbeddedFontFamilies()
-    {
-        lock (FontLock)
-        {
-            if (_cachedFontFamilies is not null)
-                return _cachedFontFamilies;
-            _cachedFontFamilies = SkiaTextLayoutEngine.ReadFixedFontFamilies(GetEmbeddedFontBytes());
-            return _cachedFontFamilies;
-        }
-    }
+    internal static ReadOnlyMemory<byte> GetEmbeddedFontBytes() => Regular.Bytes;
+    internal static IReadOnlyList<string> GetEmbeddedFontFamilies() => Regular.Families;
 
     internal static string GetDefaultEmbeddedFontFamily(string preset)
     {
@@ -168,17 +165,24 @@ internal static class EmbeddedResources
     }
 
     internal sealed record FontSource(string Kind, string? Path = null, IReadOnlyList<string>? Families = null, string? Warning = null);
-    internal sealed record ResolvedFont(string FamilyName, IReadOnlyList<ReadOnlyMemory<byte>> ExtraFonts, FontSource Source)
+    internal sealed record ResolvedFont(string FamilyName, IReadOnlyList<ReadOnlyMemory<byte>> ExtraFonts,
+        FontSource Source, int Weight = 400, string? FallbackFamily = null)
     {
         public void Deconstruct(out string familyName, out IReadOnlyList<ReadOnlyMemory<byte>> extraFonts)
             => (familyName, extraFonts) = (FamilyName, ExtraFonts);
     }
 
     // 场景字体优先以配置目录为基准，旧场景依赖工作目录时给出可追溯的兼容提示。
-    internal static ResolvedFont ResolveFont(string? fontOption, string fixturePreset, string? scenarioDirectory = null)
+    internal static ResolvedFont ResolveFont(string? fontOption, string fixturePreset, string? scenarioDirectory = null,
+        bool preview = false)
     {
         if (string.IsNullOrWhiteSpace(fontOption) || string.Equals(fontOption, "embedded", StringComparison.OrdinalIgnoreCase))
-            return new(GetDefaultEmbeddedFontFamily(fixturePreset), [GetEmbeddedFontBytes()], new("embedded"));
+        {
+            string family = GetDefaultEmbeddedFontFamily(fixturePreset);
+            return preview
+                ? new(ZenMaru.Families.Single(), [ZenMaru.Bytes, Regular.Bytes], new("embedded"), 700, family)
+                : new(family, [Regular.Bytes], new("embedded"));
+        }
 
         var (path, warning) = ResolveFile(fontOption, scenarioDirectory, Directory.GetCurrentDirectory());
         if (!File.Exists(path))

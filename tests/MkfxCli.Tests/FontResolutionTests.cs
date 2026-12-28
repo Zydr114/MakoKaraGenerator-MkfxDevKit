@@ -1,5 +1,7 @@
 using MakoKaraGenerator.MkfxCli.Cli;
 using MakoKaraGenerator.MkfxCli.Runtime;
+using MakoKaraGenerator.Rendering.Skia;
+using SkiaSharp;
 
 namespace MakoKaraGenerator.MkfxCli.Tests;
 
@@ -7,6 +9,31 @@ public sealed class FontResolutionTests : IDisposable
 {
     private readonly string _scenario = Directory.CreateTempSubdirectory("mkfx-font-").FullName;
     public void Dispose() => Directory.Delete(_scenario, recursive: true);
+
+    [Theory]
+    [InlineData("tori", "Noto Serif CJK JP")]
+    [InlineData("zh-workshop", "Noto Serif CJK SC")]
+    public void EmbeddedPreviewAndVerificationUseRealFontWeights(string preset, string family)
+    {
+        var verify = EmbeddedResources.ResolveFont(null, preset);
+        var preview = EmbeddedResources.ResolveFont("embedded", preset, preview: true);
+        AssertFace(verify, family, 400);
+        AssertFace(preview, "Zen Maru Gothic", 700);
+        Assert.Equal(family, preview.FallbackFamily);
+        Assert.Equal(Assert.Single(verify.ExtraFonts), preview.ExtraFonts[1]);
+
+        static void AssertFace(EmbeddedResources.ResolvedFont font, string expected, int weight)
+        {
+            Assert.Equal(expected, font.FamilyName);
+            Assert.Equal(weight, font.Weight);
+            var bytes = font.ExtraFonts[0];
+            int index = SkiaTextLayoutEngine.ReadFixedFontFamilies(bytes).ToList().IndexOf(expected);
+            using var data = SKData.CreateCopy(bytes.Span);
+            using var face = SKTypeface.FromData(data, index);
+            Assert.Equal(expected, face.FamilyName);
+            Assert.Equal(weight, face.FontWeight);
+        }
+    }
 
     [Fact]
     public void ScenarioResolvesCollectionLocallyAndReportsChosenFamily()
@@ -21,6 +48,10 @@ public sealed class FontResolutionTests : IDisposable
         Assert.Equal(font.Source.Families![0], font.FamilyName);
         Assert.Equal(2, font.ExtraFonts.Count);
         Assert.Equal(font.FamilyName, EmbeddedResources.ResolveFont(file, "ja-standard").FamilyName);
+        var preview = EmbeddedResources.ResolveFont(file, "ja-standard", preview: true);
+        Assert.Equal("file", preview.Source.Kind);
+        Assert.Equal(400, preview.Weight);
+        Assert.True(preview.ExtraFonts[0].Span.SequenceEqual(EmbeddedResources.Regular.Bytes.Span));
     }
 
     [Fact]

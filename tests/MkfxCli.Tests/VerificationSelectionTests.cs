@@ -4,6 +4,8 @@ using MakoKaraGenerator.Core.Persistence;
 using MakoKaraGenerator.Core.Projects;
 using MakoKaraGenerator.MkfxCli.Cli;
 using MakoKaraGenerator.MkfxCli.Commands;
+using MakoKaraGenerator.MkfxCli.Preview;
+using MakoKaraGenerator.MkfxCli.Runtime;
 using MakoKaraGenerator.MkfxCli.Verification;
 using MakoKaraGenerator.Runtime.Hosting.Authoring;
 
@@ -86,6 +88,45 @@ public sealed class VerificationSelectionTests : IDisposable
         string path = Path.Combine(_root, "verify.json");
         File.WriteAllText(path, """{"fixture":{"background":"solid"},"variants":[""" + variant + "]}");
         return VerifyConfigLoader.LoadFromFile(path, definition);
+    }
+
+    [Fact]
+    public async Task PreviewSwapsBothOutlinesBeforeApplyingSelectedPackageMaterials()
+    {
+        var definition = await CreatePackage();
+        var config = LoadVariant(definition, """{"materialSlots":["sungFill","stroke2","sungStroke4"]}""");
+        var variant = Assert.Single(config.Variants);
+        var font = EmbeddedResources.ResolveFont(null, config.Fixture.Preset, preview: true);
+        var baseline = FixtureFactory.CreateBaselineProject(config, variant, font.FamilyName);
+        var preview = PreviewLyricStyle.Apply(baseline, font);
+        var style = preview.LyricStyle;
+        Assert.True(style.IsValid);
+        Assert.Equal(700, style.FontWeight);
+        Assert.Equal(font.FallbackFamily, Assert.Single(style.FallbackFamilyNames));
+        var white = Assert.IsType<MaterialSpec.Solid>(style.Unsung.Fill.Material);
+        var pink = Assert.IsType<MaterialSpec.Gradient>(style.Sung.Fill.Material);
+        Assert.Equal(RgbaColor.White, white.Color);
+        Assert.Equal(GradientKind.Linear, pink.Value.Kind);
+        Assert.Equal(GradientCoordinateSpace.Glyph, pink.Value.CoordinateSpace);
+        Assert.Equal(90, pink.Value.AngleDegrees);
+        Assert.NotEqual(pink.Value.Stops[0].Color, pink.Value.Stops[^1].Color);
+        Assert.Equal(pink, style.Unsung.Strokes[0].Material);
+        Assert.Equal(white, style.Unsung.Strokes[1].Material);
+        Assert.Equal(white, style.ResolveSung().Strokes[0].Material);
+        Assert.Equal(pink, style.ResolveSung().Strokes[1].Material);
+        Assert.Null(style.Unsung.Glow);
+        Assert.Null(style.ResolveSung().Glow);
+
+        var mounted = FixtureFactory.ApplyVariant(preview, definition.Contents, variant).LyricStyle;
+        Assert.IsType<MaterialSpec.PackageMaterial>(mounted.Sung.Fill.Material);
+        Assert.IsType<MaterialSpec.PackageMaterial>(mounted.Unsung.Strokes[1].Material);
+        Assert.IsType<MaterialSpec.PackageMaterial>(mounted.ResolveSung().Strokes[3].Material);
+        Assert.Equal(white, mounted.Unsung.Fill.Material);
+        Assert.Equal(pink, mounted.Unsung.Strokes[0].Material);
+        Assert.Equal(400, baseline.LyricStyle.FontWeight);
+        Assert.Equal(new RgbaColor(242, 244, 248), baseline.LyricStyle.UnsungFill.Color);
+        Assert.Equal(new RgbaColor(255, 120, 170), baseline.LyricStyle.SungFill.Color);
+        Assert.Null(baseline.LyricStyle.UnsungFill.Gradient);
     }
 
     [Theory]

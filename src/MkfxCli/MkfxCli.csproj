@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets/NotoSerifCJK-Regular.ttc.br" LogicalName="MkfxCli.Assets.NotoSerifCJK-Regular.ttc.br" />
+    <EmbeddedResource Include="Assets/ZenMaruGothic-Bold.ttf.br" LogicalName="MkfxCli.Assets.ZenMaruGothic-Bold.ttf.br" />
+    <None Include="../../third-party/zen-maru-gothic/OFL.txt" Link="third-party/ZenMaruGothic-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Assets/tori.kasuga.txt" LogicalName="MkfxCli.Assets.tori.kasuga.txt" />
     <EmbeddedResource Include="Assets/Backgrounds/*.webp" LogicalName="MkfxCli.Assets.Backgrounds.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../skills/mkfx-v2-authoring/references/08-api-signature-index.md" LogicalName="MkfxCli.Assets.api-index.md" />

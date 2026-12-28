@@ -49,9 +49,9 @@ internal static class DoctorCommand
         FontDoctorInfo fontInfo;
         try
         {
-            var families = EmbeddedResources.GetEmbeddedFontFamilies();
-            var bytes = EmbeddedResources.GetEmbeddedFontBytes();
-            fontInfo = new(true, bytes.Length, families, null);
+            var regular = EmbeddedResources.Regular;
+            var preview = EmbeddedResources.ZenMaru;
+            fontInfo = new(true, regular.Bytes.Length + preview.Bytes.Length, [.. regular.Families, preview.Families.Single()], null);
         }
         catch (Exception ex)
         {

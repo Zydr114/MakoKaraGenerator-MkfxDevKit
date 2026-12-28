@@ -47,7 +47,7 @@ internal static class PreviewCommand
                   --background <预设|图片路径>     背景（见下方列表）
                   --transparent                  透明背景渲染（视频仅 webm 支持 yuva420p，自动做反预乘）
                   --backend <vulkan|cpu>         渲染后端（默认 vulkan，SDK v2 效果要求 Vulkan）
-                  --font <路径|字体族名>          文件路径相对当前目录，或填系统族名、embedded
+                  --font <路径|字体族名>          文件路径相对当前目录，或填系统族名、embedded（默认 Zen Maru Gothic 700）
                   --ffmpeg <路径>                 指定 ffmpeg 可执行文件路径
                   -o, --output <目录>             输出目录（默认 ./out/<包名>/preview）
                   --json                         输出结构化 JSON 结果
@@ -103,7 +103,8 @@ internal static class PreviewCommand
         string preset = variant.PresetOverride ?? config.Fixture.Preset;
         string? cliFont = parsed.GetOption("font");
         string? fontOpt = cliFont ?? config.Fixture.Font;
-        var font = EmbeddedResources.ResolveFont(fontOpt, preset, cliFont is null ? config.BaseDirectory : null);
+        var font = EmbeddedResources.ResolveFont(fontOpt, preset, cliFont is null ? config.BaseDirectory : null,
+            preview: true);
         EmbeddedResources.ReportFont(font, output);
         var (fontFamily, extraFonts) = font;
 
@@ -143,7 +144,8 @@ internal static class PreviewCommand
             Directory.CreateDirectory(directory);
             var baseline = FixtureFactory.CreateBaselineProject(config, scene, fontFamily,
                 backgroundOverride: bgSpec, widthOverride: width, heightOverride: height, fpsOverride: fps);
-            var project = FixtureFactory.ApplyVariant(baseline, contents, scene);
+            var styled = PreviewLyricStyle.Apply(baseline, font);
+            var project = FixtureFactory.ApplyVariant(styled, contents, scene);
 
             using var spectrum = FixtureFactory.CreateSyntheticSpectrum(project);
             var snapshot = ProjectSnapshot.FromProject(project) with { AudioSpectrum = spectrum };
@@ -244,7 +246,8 @@ internal static class PreviewCommand
             {
                 ok = !hadRuntimeError, packageId = contents.PackageId, variant = scene.Name,
                 layout = scene.Layout, background = bgSpec, debugLayers = overlay?.Selected,
-                font = fontFamily, fontSource = font.Source, format, width, height, fps, startMs, durationMs,
+                font = fontFamily, fontSource = font.Source, fontWeight = font.Weight,
+                format, width, height, fps, startMs, durationMs,
                 coverTimeMs = coverPath == null ? (long?)null : format == "webp" ? coverMs : startMs + coverIndex * 1000L / fps,
                 transparent, renderedFrames, hadRuntimeError, videoPath, videoSizeBytes = videoSize,
                 coverPath, coverSizeBytes = coverSize, sequenceDir,

@@ -36,6 +36,7 @@ public sealed class CliEndToEndTests : IDisposable
             .EnumerateArray().Select(e => e.GetString()).ToArray();
         Assert.Contains("Noto Serif CJK JP", families);
         Assert.Contains("Noto Serif CJK SC", families);
+        Assert.Contains("Zen Maru Gothic", families);
     }
 
     [Fact]
@@ -178,6 +179,8 @@ public sealed class CliEndToEndTests : IDisposable
         Assert.True(File.Exists(Path.Combine(previewOut, "cover.webp")));
         using var starter = JsonDocument.Parse(File.ReadAllText(Path.Combine(target, "verify.json")));
         using var rendered = JsonDocument.Parse(preview.Stdout);
+        Assert.Equal("Zen Maru Gothic", rendered.RootElement.GetProperty("font").GetString());
+        Assert.Equal(700, rendered.RootElement.GetProperty("fontWeight").GetInt32());
         Assert.Equal(starter.RootElement.GetProperty("variants")[0].GetProperty("preview").GetProperty("background").GetString(),
             rendered.RootElement.GetProperty("background").GetString());
     }
