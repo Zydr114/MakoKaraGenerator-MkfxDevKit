@@ -5,6 +5,8 @@ using MakoKaraGenerator.MkfxCli.Cli;
 using MakoKaraGenerator.MkfxCli.Commands;
 using MakoKaraGenerator.MkfxCli.Runtime;
 using MakoKaraGenerator.MkfxCli.Verification;
+using MakoKaraGenerator.Rendering.Skia;
+using MakoKaraGenerator.Runtime.Hosting.Authoring;
 
 namespace MakoKaraGenerator.MkfxCli.Tests;
 
@@ -107,7 +109,7 @@ public sealed class DemoSceneTests : IDisposable
             Assert.Equal(["double", "single"], scenes.Select(s => s.Layout));
             foreach (var scene in scenes)
             {
-                var project = FixtureFactory.CreateBaselineProject(config, scene, "test", "solid");
+                var project = FixtureFactory.CreateBaselineProject(config, scene, "solid");
                 var lines = project.Lyrics.Branches[0].Lines;
                 var profile = Assert.IsType<SlotSequenceAnimationProfile>(project.LyricPresentation.Branches[0].SlotSequenceProfile);
                 long end = lines[^1].Time!.Value.EndUs;
@@ -148,6 +150,54 @@ public sealed class DemoSceneTests : IDisposable
     }
 
     [Fact]
+    public async Task EmbeddedFontCoversAllSampleLyricsAndRubyWithoutSystemFallback()
+    {
+        var config = VerifyConfigLoader.BuildAutomatic(await Init());
+        using var japanese = DevKitFont.OpenFace(DevKitFont.Japanese);
+        using var chinese = DevKitFont.OpenFace(DevKitFont.Chinese);
+        foreach (var preset in new[] { "tori", "ja-standard", "ja-ruby", "zh-workshop", "repeated-chorus" })
+        {
+            var variant = config.Variants[0] with { PresetOverride = preset, Ruby = true };
+            foreach (var scene in DemoScene.Expand(config.Fixture, variant, "both", 0))
+                Check(FixtureFactory.CreateBaselineProject(config, scene, "solid"), preset == "zh-workshop");
+        }
+        Check(TemplateSampleScene.WorkshopScene(multiLine: true, resources: null), false);
+
+        void Check(Project project, bool isChinese)
+        {
+            var face = isChinese ? chinese : japanese;
+            foreach (var line in project.Lyrics.Lines)
+            {
+                Assert.True(SkiaTypefaceCoverage.IsElementCoveredBy(face, line.Text), line.Text);
+                foreach (var ruby in line.RubyAnnotations)
+                    Assert.True(SkiaTypefaceCoverage.IsElementCoveredBy(face, ruby.Text), ruby.Text);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task MissingGlyphsTakeOneTimeSlotPerTextElementAndUseTheEmbeddedSquare()
+    {
+        var config = VerifyConfigLoader.BuildAutomatic(await Init());
+        var custom = config.Variants[0] with
+        {
+            PresetOverride = "zh-workshop",
+            HasCustomLinesOverride = true,
+            CustomLinesOverride = [new("春\U0001F469\u200D\U0001F680日\U0001F680", 2000, 6000)],
+        };
+        List<string> warnings = [];
+        var project = FixtureFactory.CreateBaselineProject(config, custom, "solid", warn: warnings.Add);
+        Assert.Equal("Resource Han Rounded SC", project.LyricStyle.FontFamilyName);
+        Assert.Equal(700, project.LyricStyle.FontWeight);
+        Assert.Empty(project.LyricStyle.FallbackFamilyNames);
+        var line = Assert.Single(project.Lyrics.Lines);
+        Assert.Equal("春□日□", line.Text);
+        Assert.Equal(["春", "□", "日", "□"], line.Tokens.Select(token => token.Text));
+        Assert.Equal([3_000_000L, 4_000_000L, 5_000_000L, 6_000_000L], line.Tokens.Select(t => t.Time!.Value.EndUs));
+        Assert.Contains("U+1F469 U+200D U+1F680", Assert.Single(warnings));
+    }
+
+    [Fact]
     public async Task SceneOverridesKeepExplicitTimingAndCustomOrLegacyLyrics()
     {
         var definition = await Init();
@@ -168,12 +218,12 @@ public sealed class DemoSceneTests : IDisposable
         var config = VerifyConfigLoader.LoadFromFile(path, definition);
         var custom = Assert.Single(DemoScene.Expand(config.Fixture, config.Variants[0], null, 0));
         Assert.Equal("single", custom.Layout);
-        var line = Assert.Single(FixtureFactory.CreateBaselineProject(config, custom, "test").Lyrics.Lines);
+        var line = Assert.Single(FixtureFactory.CreateBaselineProject(config, custom).Lyrics.Lines);
         Assert.Equal("自定义", line.Text);
         Assert.Equal(13_000_000, line.Time!.Value.StartUs);
         Assert.Equal(14_800_000, Assert.Single(custom.TimesUs));
         var legacy = Assert.Single(DemoScene.Expand(config.Fixture, config.Variants[1], null, 0));
-        var oldLyrics = FixtureFactory.CreateBaselineProject(config, legacy, "test").Lyrics.Lines;
+        var oldLyrics = FixtureFactory.CreateBaselineProject(config, legacy).Lyrics.Lines;
         Assert.Equal("朝の光浴びて", oldLyrics[0].Text);
         Assert.Equal(6, oldLyrics.Length);
         var demo = config.Variants[2];
@@ -181,7 +231,7 @@ public sealed class DemoSceneTests : IDisposable
         var selected = Assert.Single(DemoScene.Expand(config.Fixture, demo, "double", 0));
         Assert.Equal(3_500_000, Assert.Single(selected.TimesUs));
         Assert.Equal(new PreviewSegmentConfig(3000, 1000, 3600, null), selected.Preview);
-        Assert.All(FixtureFactory.CreateBaselineProject(config, selected, "test").Lyrics.Lines,
+        Assert.All(FixtureFactory.CreateBaselineProject(config, selected).Lyrics.Lines,
             l => Assert.Empty(l.RubyAnnotations));
     }
 

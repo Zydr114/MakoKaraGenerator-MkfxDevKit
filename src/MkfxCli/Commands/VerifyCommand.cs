@@ -42,7 +42,7 @@ internal static class VerifyCommand
                   --debug-layers <列表>      只画指定层，逗号分隔 clusters,ruby,cursors,particles,effects
                   --backend <vulkan|cpu>    渲染后端（默认 vulkan，SDK v2 效果要求 Vulkan）
                   --background <预设|路径>  临时覆盖背景（见下方列表）
-                  --font <路径|字体族名>     文件路径相对当前目录，或填系统族名、embedded
+                  --font <旧值>              仅为兼容保留，统一使用内置 Resource Han Rounded 700
                   --contact-sheet           生成 normal+transparent 关键帧拼图（默认开启）
                   --no-contact-sheet        关闭关键帧拼图
                   --focus-sheet             额外生成深底自动裁切放大特写拼图（*-focus-sheet.png，便于检视辉光/波纹/Ruby 细节）
@@ -71,7 +71,7 @@ internal static class VerifyCommand
                   tori             默认春日向逐字注音，交错双行用第 1、2 行，居中单行用第 3 行
                   ja-standard      旧版 6 行日语（line-0 2000..5000ms 每字 500ms，line-1 5000..8000ms，Reveal=起点 / Hide=终点）
                   ja-ruby          在 ja-standard 基础上附带分段/未分段/单段日语注音（也可在任意变体设 "ruby": true）
-                  zh-workshop      6 行简体中文歌词（2000..20000ms，自动切 Noto Serif CJK SC，支持拼音 Ruby）
+                  zh-workshop      6 行简体中文歌词（2000..20000ms，使用资源圆体 SC，支持拼音 Ruby）
                   repeated-chorus  跨 5 行重复词素「光」，用于测试时间线重复计数效果
 
                 内置背景（variants[].background 优先于 fixture.background，验证忽略 preview.background）
@@ -175,11 +175,8 @@ internal static class VerifyCommand
         if (selectedVariants.Length == 0)
             throw new CliUsageException($"没有匹配到任何验证变体（可用：{string.Join(", ", config.Variants.Select(v => v.Name))}）。");
 
-        string? cliFont = parsed.GetOption("font");
-        string? fontOpt = cliFont ?? config.Fixture.Font;
-        var font = EmbeddedResources.ResolveFont(fontOpt, config.Fixture.Preset, cliFont is null ? config.BaseDirectory : null);
-        EmbeddedResources.ReportFont(font, output);
-        var (defaultFontFamily, extraFonts) = font;
+        var fontSource = DevKitFont.ReportOptions(parsed.GetOption("font"), config.Fixture.Font, output);
+        string defaultFontFamily = DevKitFont.FamilyFor(config.Fixture.Preset);
 
         string? backgroundOpt = EmbeddedResources.ResolveBackgroundOption(parsed.GetOption("background"), config.BaseDirectory, output);
 
@@ -199,9 +196,7 @@ internal static class VerifyCommand
             if (overlay != null) label += " · DEBUG";
             string background = BackgroundPresetRenderer.Canonical(backgroundOpt ?? variant.BackgroundOverride ?? config.Fixture.Background);
             string preset = variant.PresetOverride ?? config.Fixture.Preset;
-            string fontFamily = string.IsNullOrWhiteSpace(fontOpt) || string.Equals(fontOpt, "embedded", StringComparison.OrdinalIgnoreCase)
-                ? EmbeddedResources.GetDefaultEmbeddedFontFamily(preset)
-                : defaultFontFamily;
+            string fontFamily = DevKitFont.FamilyFor(preset);
 
             output.Info($"== 渲染 {label} ({variant.Mount}:{variant.ExportId})");
             List<string> variantErrors = [];
@@ -215,16 +210,16 @@ internal static class VerifyCommand
 
             try
             {
-                var baseline = FixtureFactory.CreateBaselineProject(config, variant, fontFamily, backgroundOverride: background);
+                var baseline = FixtureFactory.CreateBaselineProject(config, variant, backgroundOverride: background, warn: output.Error);
                 var project = FixtureFactory.ApplyVariant(baseline, contents, variant);
 
                 foreach (bool transparent in new[] { false, true })
                 {
                     string mode = transparent ? "transparent" : "normal";
                     var effectFrames = await FixtureFactory.RenderFramesAsync(
-                        compiler, videos, backend, extraFonts, project, variant.TimesUs, transparent, graphPixelChecks: true, cancellationToken, inspect: overlay != null).ConfigureAwait(false);
+                        compiler, videos, backend, project, variant.TimesUs, transparent, graphPixelChecks: true, cancellationToken, inspect: overlay != null).ConfigureAwait(false);
                     var refFrames = await FixtureFactory.RenderFramesAsync(
-                        compiler, videos, backend, extraFonts, baseline, variant.TimesUs, transparent, graphPixelChecks: true, cancellationToken).ConfigureAwait(false);
+                        compiler, videos, backend, baseline, variant.TimesUs, transparent, graphPixelChecks: true, cancellationToken).ConfigureAwait(false);
 
                     long modeDiff = 0;
                     for (int idx = 0; idx < effectFrames.Count; idx++)
@@ -311,6 +306,7 @@ internal static class VerifyCommand
                 exportId = variant.ExportId,
                 mount = variant.Mount,
                 font = fontFamily,
+                fontWeight = DevKitFont.Weight,
                 binding = variant.Binding,
                 subscription = variant.MaterialSlots.Count == 0 ? variant.Subscription : null,
                 materialSlots = variant.MaterialSlots.Count == 0 ? null : variant.MaterialSlots.Select(MaterialSlotSelection.ScenarioName),
@@ -347,7 +343,6 @@ internal static class VerifyCommand
                         compiler,
                         videos,
                         backend,
-                        extraFonts,
                         new ScriptSampleRequest(cfg, sampleTarget, slot, MultiLine: true),
                         cancellationToken).ConfigureAwait(false);
 
@@ -358,6 +353,8 @@ internal static class VerifyCommand
                         exportId = cfg.ExportId,
                         materialSlot,
                         target = sampleTarget.Key,
+                        font = DevKitFont.Japanese,
+                        fontWeight = DevKitFont.Weight,
                         ok = wOk,
                         opaqueFrames = res.OpaqueFrames,
                         transparentFrames = res.TransparentFrames,
@@ -387,7 +384,8 @@ internal static class VerifyCommand
                 scenarioSource = resolved.ScenarioPath ?? "auto",
                 backend,
                 font = defaultFontFamily,
-                fontSource = font.Source,
+                fontWeight = DevKitFont.Weight,
+                fontSource,
                 diagnostics = check.Diagnostics,
                 variants = variantReports,
                 workshop = runWorkshop ? workshopReports : null,
@@ -405,7 +403,6 @@ internal static class VerifyCommand
         IScriptCompilationService compiler,
         IVideoFrameProvider videos,
         string backend,
-        IReadOnlyList<ReadOnlyMemory<byte>> extraFonts,
         ScriptSampleRequest request,
         CancellationToken cancellationToken)
     {
@@ -413,7 +410,8 @@ internal static class VerifyCommand
         try
         {
             var resources = await mediaLease.LoadAsync(cancellationToken).ConfigureAwait(false);
-            var baseSnapshot = ScriptSampleBuilder.Build(request, resources);
+            var sample = ScriptSampleBuilder.Build(request, resources);
+            var baseSnapshot = sample with { StyleOverride = DevKitFont.Apply(sample.StyleOverride, DevKitFont.Japanese) };
             var mediaPlan = ProjectMediaDependencyResolver.Resolve(
                 baseSnapshot.Effects,
                 baseSnapshot.StyleOverride,
@@ -438,7 +436,7 @@ internal static class VerifyCommand
                 renderBackend: backend,
                 mediaBinding: normalMedia?.Binding,
                 graphPixelChecks: true,
-                extraFonts: extraFonts);
+                extraFonts: [DevKitFont.Bytes]);
 
             RuntimeTransparentOutput? transparentOutput = null;
             if (transparentMedia is not null)
@@ -450,7 +448,7 @@ internal static class VerifyCommand
                     renderBackend: backend,
                     mediaBinding: transparentMedia.Binding,
                     graphPixelChecks: true,
-                    extraFonts: extraFonts);
+                    extraFonts: [DevKitFont.Bytes]);
                 transparentOutput = new RuntimeTransparentOutput(transparentSnapshot, transparentFactory);
             }
 

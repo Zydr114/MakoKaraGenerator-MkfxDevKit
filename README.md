@@ -2,7 +2,7 @@
 
 MakoKaraGenerator SDK v2（`.mkfx` / `packageVersion: 3`）独立开发者工具链：包含自包含单文件无头 CLI（`mkfx`）与面向 AI Agent 的 [`mkfx-v2-authoring`](skills/mkfx-v2-authoring/SKILL.md) Skill。
 
-- 支持 **Linux x64** 与 **Windows x64**，免装 .NET SDK，内置完整 **Noto Serif CJK** 字库与 `.NET 10` 脚本编译参考集。
+- 支持 **Linux x64** 与 **Windows x64**，免装 .NET SDK，内置 **资源圆体（Resource Han Rounded）700** 与 `.NET 10` 脚本编译参考集。
 - 后端编译器与渲染引擎通过 Git Submodule 直接复用 [`MakoKaraGenerator-App`](https://github.com/Zydr114/MakoKaraGenerator-App)。
 
 当前内置 **SDK 2.10.0**，只接收包格式 3、SDK `2.10.x` 的清单。五种 `mkfx init` 模板均从引擎读取 SDK 版本。用 `mkfx --version` 查看安装版本，用 `mkfx api RequestReplacement --json` 离线查询方法签名、参数类型和清单声明。更多示例见 [SDK 专题与示例](skills/mkfx-v2-authoring/references/README.md)。
@@ -63,13 +63,16 @@ mkfx inspect dist/MyFx.mkfx --json                        # 导出归档结构�
 渲染 SDK v2 效果需要 Vulkan。请确认 `mkfx doctor --json` 返回 `vulkanReady: true`。没有 Vulkan 时仍可离线查询 API、编译检查和打包。
 
 - **布局**　`preview` 和 `verify` 默认使用 `tori` 场景，内置《鳥よ》前三行的逐字时间和分段注音。`--layout double` 用前两行左上、右下交错展示，`--layout single` 将第三行居中，`--layout both` 在 `double/` 与 `single/` 分别输出。两种布局均从 2 秒开始演唱。已有的显式歌词预设和自定义歌词继续可用。
+- **字体**　预览、验证、工坊、拼图和调试标注统一使用资源圆体 700。日语场景用 J 字形，`zh-workshop` 和拼图标注用 SC 字形。预览保留粉白渐变、唱前唱后换色和双层描边。验证沿用原有配色，更换字体后请重新生成像素对照图。
 - **纹理**　`--background` 可选 `midnight-silk`（默认深蓝绸缎）、`tide`（水纹）、`ember`（铜箔）、`halftone`（网点）、`washi`（亮底和纸）或 `optics`（折射测试网格）。旧背景名自动映射至新纹理，仍可用 `solid` 或本地图片。
 - **调试**　`--debug-overlay` 绘制工坊的字簇、注音归属、播放头、粒子出生点与效果范围。`--debug-layers ruby,cursors` 可单独选层。`verify` 在绘制标记前计算像素差异，逐帧 PNG 另附 `.inspection.json`。默认调试输出写入各自的 `debug/` 子目录。显式指定 `-o` 时，请为调试和干净画面选择不同目录。
 - **自动化**　使用 `--json` 获取结果，双布局时按 `variants[].layout`（验证）或 `previews[].layout`（预览）读取实际文件路径。沙盒或 CI 可用 `--cache-dir <目录>` 或 `MKFX_CACHE_DIR` 指定缓存目录。
 
 ### 配置与工坊验收
 
-在 `verify.json` 的 `canvas` 中设置 `"motionBlur": {"enabled": true}`，即可让 `verify` 和 `preview` 采用居中 180°、8 个均匀子样本的工程快门。省略时默认关闭。字体和背景图文件在配置中相对于场景目录，在命令行优先相对于当前目录。缺失的显式字体文件将报错。
+在 `verify.json` 的 `canvas` 中设置 `"motionBlur": {"enabled": true}`，即可让 `verify` 和 `preview` 采用居中 180°、8 个均匀子样本的工程快门。省略时默认关闭。背景图文件在配置中相对于场景目录，在命令行优先相对于当前目录。
+
+旧版 `--font` 和 `fixture.font` 仍可传入。指定外部字体文件或系统字体族时，CLI 会提示已忽略该设置。自定义歌词缺字时会显示 `□`，并在标准错误中列出原字符和 Unicode 编号。
 
 `--workshop` 使用 App 的固定验收场景。材质默认只验首个槽位，用 `workshop[].materialSlot` 核对实际选择。完整配置、时间轴和调试输出示例见 [CLI 与场景参考](skills/mkfx-v2-authoring/references/10-cli-and-verify-schema.md)。
 
@@ -92,4 +95,4 @@ App 子模块的 `docs/style-reference/` 是 SDK 专题与示例的来源。更�
 
 ## 许可
 
-本仓库代码采用 [GNU AGPL v3.0](LICENSE)；内嵌 Noto Serif CJK 字库采用 [SIL OFL 1.1](third-party/noto-serif-cjk/OFL-1.1.txt)。
+本仓库代码采用 [GNU AGPL v3.0](LICENSE)。内置字体来自 [Resource Han Rounded v0.990](https://github.com/CyanoHao/Resource-Han-Rounded/releases/tag/v0.990) 的 `RHR-TTC-0.990.7z`，仅收录 `ResourceHanRounded-Bold.ttc`，使用 Brotli 无损压缩。字体采用 [SIL OFL 1.1](third-party/resource-han-rounded/LICENSE.txt)。

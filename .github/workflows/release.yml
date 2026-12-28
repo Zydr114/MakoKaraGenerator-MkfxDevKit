@@ -108,15 +108,15 @@ jobs:
         shell: bash
         run: |
           mkdir -p release/stage-linux
-          cp release/linux-x64/mkfx LICENSE third-party/noto-serif-cjk/OFL-1.1.txt release/linux-x64/third-party/ZenMaruGothic-OFL.txt release/stage-linux/
-          tar -czf release/mkfx-linux-x64.tar.gz -C release/stage-linux mkfx LICENSE OFL-1.1.txt ZenMaruGothic-OFL.txt
+          cp release/linux-x64/mkfx LICENSE release/linux-x64/third-party/ResourceHanRounded-OFL.txt release/stage-linux/
+          tar -czf release/mkfx-linux-x64.tar.gz -C release/stage-linux mkfx LICENSE ResourceHanRounded-OFL.txt
 
       - name: Package release archive (Windows)
         if: matrix.rid == 'win-x64'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path release/stage-win -Force | Out-Null
-          Copy-Item release/win-x64/mkfx.exe, LICENSE, third-party/noto-serif-cjk/OFL-1.1.txt, release/win-x64/third-party/ZenMaruGothic-OFL.txt release/stage-win/
+          Copy-Item release/win-x64/mkfx.exe, LICENSE, release/win-x64/third-party/ResourceHanRounded-OFL.txt release/stage-win/
           Compress-Archive -Path release/stage-win/* -DestinationPath release/mkfx-win-x64.zip -Force
 
       - name: Upload artifact

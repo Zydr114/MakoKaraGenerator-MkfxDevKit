@@ -47,7 +47,7 @@ internal static class PreviewCommand
                   --background <预设|图片路径>     背景（见下方列表）
                   --transparent                  透明背景渲染（视频仅 webm 支持 yuva420p，自动做反预乘）
                   --backend <vulkan|cpu>         渲染后端（默认 vulkan，SDK v2 效果要求 Vulkan）
-                  --font <路径|字体族名>          文件路径相对当前目录，或填系统族名、embedded（默认 Zen Maru Gothic 700）
+                  --font <旧值>                  仅为兼容保留，统一使用内置 Resource Han Rounded 700
                   --ffmpeg <路径>                 指定 ffmpeg 可执行文件路径
                   -o, --output <目录>             输出目录（默认 ./out/<包名>/preview）
                   --json                         输出结构化 JSON 结果
@@ -100,13 +100,7 @@ internal static class PreviewCommand
 
         var scenes = DemoScene.Expand(config.Fixture, variant, layout, contents.LineExitDurationUs);
         string? background = EmbeddedResources.ResolveBackgroundOption(parsed.GetOption("background"), config.BaseDirectory, output);
-        string preset = variant.PresetOverride ?? config.Fixture.Preset;
-        string? cliFont = parsed.GetOption("font");
-        string? fontOpt = cliFont ?? config.Fixture.Font;
-        var font = EmbeddedResources.ResolveFont(fontOpt, preset, cliFont is null ? config.BaseDirectory : null,
-            preview: true);
-        EmbeddedResources.ReportFont(font, output);
-        var (fontFamily, extraFonts) = font;
+        var fontSource = DevKitFont.ReportOptions(parsed.GetOption("font"), config.Fixture.Font, output);
 
         string refsDir = EmbeddedResources.EnsureScriptRefsDirectory();
         string cacheDir = Path.Combine(EmbeddedResources.GetUserCacheRoot(), "script-cache");
@@ -142,9 +136,9 @@ internal static class PreviewCommand
             string bgSpec = BackgroundPresetRenderer.Canonical(background ?? scene.Preview?.Background
                 ?? scene.BackgroundOverride ?? config.Fixture.Background);
             Directory.CreateDirectory(directory);
-            var baseline = FixtureFactory.CreateBaselineProject(config, scene, fontFamily,
-                backgroundOverride: bgSpec, widthOverride: width, heightOverride: height, fpsOverride: fps);
-            var styled = PreviewLyricStyle.Apply(baseline, font);
+            var baseline = FixtureFactory.CreateBaselineProject(config, scene, backgroundOverride: bgSpec,
+                widthOverride: width, heightOverride: height, fpsOverride: fps, warn: output.Error);
+            var styled = PreviewLyricStyle.Apply(baseline);
             var project = FixtureFactory.ApplyVariant(styled, contents, scene);
 
             using var spectrum = FixtureFactory.CreateSyntheticSpectrum(project);
@@ -160,7 +154,7 @@ internal static class PreviewCommand
 
             var factory = new ProjectRenderSessionFactory(
                 compiler, videos, renderBackend: backend, mediaBinding: media?.Binding,
-                graphPixelChecks: false, extraFonts: extraFonts);
+                graphPixelChecks: false, extraFonts: [DevKitFont.Bytes]);
 
             await using var session = await factory.CreateAsync(snapshot, cancellationToken).ConfigureAwait(false);
 
@@ -246,7 +240,7 @@ internal static class PreviewCommand
             {
                 ok = !hadRuntimeError, packageId = contents.PackageId, variant = scene.Name,
                 layout = scene.Layout, background = bgSpec, debugLayers = overlay?.Selected,
-                font = fontFamily, fontSource = font.Source, fontWeight = font.Weight,
+                font = project.LyricStyle.FontFamilyName, fontSource, fontWeight = project.LyricStyle.FontWeight,
                 format, width, height, fps, startMs, durationMs,
                 coverTimeMs = coverPath == null ? (long?)null : format == "webp" ? coverMs : startMs + coverIndex * 1000L / fps,
                 transparent, renderedFrames, hadRuntimeError, videoPath, videoSizeBytes = videoSize,

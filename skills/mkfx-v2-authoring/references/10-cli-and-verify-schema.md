@@ -43,7 +43,9 @@ mkfx api Mesh.FragmentsPadded --json
 
 ## 2. 内置测试工程预设（`fixture.preset`）与精确时间轴
 
-`verify` 默认使用 1280×720、30 fps，默认字号为 104 px。内嵌 Noto Serif CJK，日语预设使用 JP，中文预设使用 SC。`preview` 默认输出 640×360、30 fps，可用 `--size` 和 `--fps` 调整。
+`verify` 默认使用 1280×720、30 fps，默认字号为 104 px。`preview` 默认输出 640×360、30 fps，可用 `--size` 和 `--fps` 调整。两者固定使用同一份资源圆体 700。日语预设采用 `Resource Han Rounded J`，中文预设采用 `Resource Han Rounded SC`。
+
+预览默认让白色与逐字上下粉紫渐变在唱前、唱后互换，保留两层描边，不加辉光。验证使用独立的基准配色。测试材质包时请检查挂载的槽位，避免将预览自带的描边或渐变误判为包的效果。
 
 ### 2.1 默认 `tori` 场景
 
@@ -85,7 +87,7 @@ mkfx api Mesh.FragmentsPadded --json
 | `preset` 名称 | 歌词与特性 |
 | :--- | :--- |
 | `ja-ruby` | 基于 `ja-standard`，为 `line-0` 自动附加 3 种 Ruby：`朝`→分段 `あ`(2000-2250)+`さ`(2250-2500)、`光`→未分段 `ひかり`（测兜底切片）、`浴`→单段 `あ`(3500-4000)。也可在 `ja-standard` 变体设 `"ruby": true` 叠加 |
-| `zh-workshop` | 6 行中文歌词（`晨光照亮天际`、`微风拂过耳畔`…，时间同上 `2000..20000ms`），自动切换 `Noto Serif CJK SC`；开启 `"ruby": true` 时附加拼音注音 `chén` / `guāng` |
+| `zh-workshop` | 6 行中文歌词（`晨光照亮天际`、`微风拂过耳畔`…，时间同上 `2000..20000ms`），使用资源圆体 SC。开启 `"ruby": true` 时附加拼音注音 `chén` / `guāng` |
 | `repeated-chorus` | 基于 `ja-standard`，将第 0~4 行第 2 字统一替换为 `光`（分别在 `2500/5500/8500/11500/14500ms` 达到第 1~5 次重复），专用于验证 `TimelineIndex` 重复词素递进效果 |
 
 ### 2.4 官方工坊 300 帧准入场景（`mkfx verify --workshop`）
@@ -94,7 +96,7 @@ mkfx api Mesh.FragmentsPadded --json
 - 2 行日文歌词（含注音）：`桜舞う夜空`（`1200..2700ms`，含 `800ms` 前奏 LeadIn）与 `光る未来`（`2700..4200ms`），附带真实 `AudioFeatureAnalyzer` 分析音频与棋盘格背景。
 - 编写效果时务必确保 `0ms` 起点、前奏提前揭示、`1200..4200ms` 演唱交错与 `4200..5000ms` 退场缓冲均零异常、零 Error 诊断。
 
-场景变体与工坊分两步执行。`--layout both` 会展开验证场景，工坊的固定试样仍按选定导出与槽位执行一次。工坊沿用 App 试样工程的歌词、样式、字体族和背景。命令行或场景提供的字体文件会加入可用字库，顶层 `font` 记录场景选择的字体族，不能据此断定工坊中的每个字形都使用该字体。
+场景变体与工坊分两步执行。`--layout both` 会展开验证场景，工坊的固定试样仍按选定导出与槽位执行一次。DevKit 的 `--workshop` 沿用 App 试样的歌词、配色和背景，固定使用资源圆体 J 700。可分别查看 `variants[].font` 和 `workshop[].font` 确认地区字形。
 
 工坊默认选择首个导出，材质选择首个兼容槽位。`--all-exports` 遍历导出。`--all-material-slots` 在每个选定的材质导出上分别验证所有兼容槽位。也可重复使用 `--material-slot` 或传逗号列表，指定每个选定材质都支持的槽位。两种选槽模式互斥，均需 `--workshop` 并至少选中一个材质导出。未知名称、空项或不兼容的槽位会报错。
 
@@ -164,7 +166,7 @@ mkfx verify MyPack --workshop --all-exports --all-material-slots --strict --no-i
 | `fixture.fontSizePx` | 验证字号，默认 104。预览宽度变化时按画布宽度缩放 |
 | `variants[].name` / `variants[].exportId` | 变体名供 `--variant` 选择。`exportId` 使用清单内实际导出的 ID |
 | `variants[].seed` | 无符号整数，默认 7。对照实验保持一致 |
-| `fixture.font` | `"embedded"`（默认内置完整 Noto Serif CJK）、本地 `.ttf/.otf/.ttc` 路径、或系统字体族名 |
+| `fixture.font` | 兼容旧配置。可省略或写 `"embedded"`，其他非空值会提示并忽略 |
 | `canvas.motionBlur` | 可选。verify 与 preview 均继承。默认关闭，角度 180°（0 到 360），8 个均匀样本（1 到 16），只支持 `Uniform`。若设置，使用上方 JSON 中的字段名。 |
 | `fixture.audioAnalysis` / `variants[].audioAnalysis` | `"none"`（无音频分析，测 `fallbackBpm`）或 `"synthetic-120bpm"`（120 BPM 合成低频/脉冲音频分析） |
 | `fixture.customLines` / `variants[].customLines` | 可选歌词数组（每项 `{text, startMs, endMs}`，按字均分单字时间）。**优先级**：变体显式 `customLines`（含显式 `null` 清空） > 变体显式 `preset`（自动忽略根 `fixture.customLines`，避免与 `ja-ruby` 等内置预设串行） > 根 `fixture.customLines` > 内置 `preset` |
@@ -176,11 +178,13 @@ mkfx verify MyPack --workshop --all-exports --all-material-slots --strict --no-i
 | `variants[].timesMs` | 整数毫秒数组，决定 `mkfx verify` 渲染并拼进 Contact Sheet 的采样帧时刻 |
 | `variants[].preview` | `startMs`、`durationMs`、`coverMs` 为起点、时长和绝对封面时刻，`background` 只影响预览 |
 
-场景的 `fixture.font` 文件优先按 `verify.json` 所在目录解析。`--font` 的显式文件优先按当前工作目录解析。命令行 `--background` 同样优先按工作目录解析。配置字体和命令行背景支持旧路径回退，回退或重名会提示采用的路径。跨机器复现时请携带同一字体文件并核对 `fontSource.kind`、`fontSource.path` 和 `font`。TTC 选择首个可用字体族，`fontSource.families` 列出候选。指定路径或字体扩展名的文件缺失时明确失败。纯族名仍按系统字体匹配，`embedded` 使用内置字体。`variants[].font` 反映该场景预设选定的字体族。
+旧版 `--font` 和 `fixture.font` 中的外部文件或系统字体族会被忽略，无需复制字体。命令行会在标准错误和 `fontSource.warning` 中提示。`fontSource.kind` 固定为 `embedded`，`fontWeight` 固定为 `700`。自定义歌词按文本元素均分行时长。缺字时每个受影响的文本元素显示为一个 `□`，标准错误列出原字符及 Unicode 编号，源文件保持不变。
 
 ### 3.1 内置背景与旧名称
 
 `--background` 优先级最高。预览依次读取 `variants[].preview.background`、`variants[].background`、`fixture.background`。验证跳过预览专用字段。报告的 `background` 给出实际使用的纹理名。相同纹理和尺寸可复用本地缓存。旧名称会加载新纹理，需要复现旧背景的像素时请传入原图文件。
+
+命令行 `--background` 的相对路径优先按工作目录解析，兼容旧版场景目录，回退或重名时会提示实际采用的路径。
 
 | 纹理 | 适用场景 | 接受的旧名称 |
 | --- | --- | --- |

@@ -283,16 +283,5 @@ internal static class ContactSheetRenderer
         canvas.Restore();
     }
 
-    internal static SKTypeface LoadLabelTypeface()
-    {
-        try
-        {
-            using var data = SKData.CreateCopy(EmbeddedResources.GetEmbeddedFontBytes().Span);
-            return SKTypeface.FromData(data, 0) ?? SKTypeface.Default;
-        }
-        catch
-        {
-            return SKTypeface.Default;
-        }
-    }
+    internal static SKTypeface LoadLabelTypeface() => DevKitFont.OpenFace(DevKitFont.Chinese);
 }

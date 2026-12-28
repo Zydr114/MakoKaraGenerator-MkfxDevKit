@@ -23,7 +23,7 @@ public sealed class CliEndToEndTests : IDisposable
     }
 
     [Fact]
-    public async Task DoctorReportsHealthyEnvironmentAndEmbeddedNotoSerifCjk()
+    public async Task DoctorReportsHealthyEnvironmentAndEmbeddedResourceHanRounded()
     {
         var res = await RunCliAsync("doctor", "--json");
         Assert.Equal(0, res.ExitCode);
@@ -34,9 +34,10 @@ public sealed class CliEndToEndTests : IDisposable
         Assert.True(doc.RootElement.GetProperty("embeddedFont").GetProperty("ready").GetBoolean());
         var families = doc.RootElement.GetProperty("embeddedFont").GetProperty("families")
             .EnumerateArray().Select(e => e.GetString()).ToArray();
-        Assert.Contains("Noto Serif CJK JP", families);
-        Assert.Contains("Noto Serif CJK SC", families);
-        Assert.Contains("Zen Maru Gothic", families);
+        Assert.Equal(700, doc.RootElement.GetProperty("embeddedFont").GetProperty("weight").GetInt32());
+        Assert.Contains("Resource Han Rounded J", families);
+        Assert.Contains("Resource Han Rounded SC", families);
+        Assert.All(families, family => Assert.StartsWith("Resource Han Rounded ", family));
     }
 
     [Fact]
@@ -157,6 +158,13 @@ public sealed class CliEndToEndTests : IDisposable
         Assert.Equal(0, (await RunCliAsync("init", target, "--template", template)).ExitCode);
 
         string verifyOut = Path.Combine(_tempRoot, $"verify-{template}");
+        if (template == "controller")
+        {
+            string path = Path.Combine(target, "verify.json");
+            var legacy = JsonNode.Parse(File.ReadAllText(path))!;
+            legacy["fixture"]!["font"] = "./missing.ttf";
+            File.WriteAllText(path, legacy.ToJsonString());
+        }
         string[] verifyArgs = template == "visual"
             ? ["verify", target, "--backend", "vulkan", "--background", "dark-stage", "--focus-sheet", "-o", verifyOut, "--json"]
             : ["verify", target, "--backend", "vulkan", "-o", verifyOut, "--json"];
@@ -164,6 +172,9 @@ public sealed class CliEndToEndTests : IDisposable
         Assert.True(verify.ExitCode == 0, $"verify failed for {template}:\nSTDOUT:{verify.Stdout}\nSTDERR:{verify.Stderr}");
         Assert.True(File.Exists(Path.Combine(verifyOut, "default-contact-sheet.png")));
         using var vdoc = JsonDocument.Parse(verify.Stdout);
+        Assert.Equal("Resource Han Rounded J", vdoc.RootElement.GetProperty("variants")[0].GetProperty("font").GetString());
+        Assert.Equal(700, vdoc.RootElement.GetProperty("fontWeight").GetInt32());
+        Assert.Equal("embedded", vdoc.RootElement.GetProperty("fontSource").GetProperty("kind").GetString());
         Assert.Equal("midnight-silk", vdoc.RootElement.GetProperty("variants")[0].GetProperty("background").GetString());
         if (template == "visual")
         {
@@ -173,13 +184,17 @@ public sealed class CliEndToEndTests : IDisposable
         }
 
         if (template != "controller") return;
+        Assert.Contains("已忽略 fixture.font", verify.Stderr);
         string previewOut = Path.Combine(_tempRoot, "preview-out");
-        var preview = await RunCliAsync("preview", target, "--backend", "vulkan", "--format", "webp", "-o", previewOut, "--json");
+        var preview = await RunCliAsync("preview", target, "--backend", "vulkan", "--format", "webp", "-o", previewOut,
+            "--font", "Old Family", "--json", "--quiet");
         Assert.True(preview.ExitCode == 0, $"preview failed:\nSTDOUT:{preview.Stdout}\nSTDERR:{preview.Stderr}");
         Assert.True(File.Exists(Path.Combine(previewOut, "cover.webp")));
         using var starter = JsonDocument.Parse(File.ReadAllText(Path.Combine(target, "verify.json")));
         using var rendered = JsonDocument.Parse(preview.Stdout);
-        Assert.Equal("Zen Maru Gothic", rendered.RootElement.GetProperty("font").GetString());
+        Assert.Contains("已忽略 --font 和 fixture.font", preview.Stderr);
+        Assert.Contains("已忽略 --font 和 fixture.font", rendered.RootElement.GetProperty("fontSource").GetProperty("warning").GetString());
+        Assert.Equal("Resource Han Rounded J", rendered.RootElement.GetProperty("font").GetString());
         Assert.Equal(700, rendered.RootElement.GetProperty("fontWeight").GetInt32());
         Assert.Equal(starter.RootElement.GetProperty("variants")[0].GetProperty("preview").GetProperty("background").GetString(),
             rendered.RootElement.GetProperty("background").GetString());
@@ -295,6 +310,8 @@ public sealed class CliEndToEndTests : IDisposable
         var workshop = vdoc.RootElement.GetProperty("workshop");
         Assert.Equal(1, workshop.GetArrayLength());
         Assert.True(workshop[0].GetProperty("ok").GetBoolean());
+        Assert.Equal("Resource Han Rounded J", workshop[0].GetProperty("font").GetString());
+        Assert.Equal(700, workshop[0].GetProperty("fontWeight").GetInt32());
         Assert.Equal(150, workshop[0].GetProperty("opaqueFrames").GetInt32());
         Assert.Equal(150, workshop[0].GetProperty("transparentFrames").GetInt32());
     }

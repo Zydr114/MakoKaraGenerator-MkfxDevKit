@@ -96,13 +96,13 @@ public sealed class VerificationSelectionTests : IDisposable
         var definition = await CreatePackage();
         var config = LoadVariant(definition, """{"materialSlots":["sungFill","stroke2","sungStroke4"]}""");
         var variant = Assert.Single(config.Variants);
-        var font = EmbeddedResources.ResolveFont(null, config.Fixture.Preset, preview: true);
-        var baseline = FixtureFactory.CreateBaselineProject(config, variant, font.FamilyName);
-        var preview = PreviewLyricStyle.Apply(baseline, font);
+        var baseline = FixtureFactory.CreateBaselineProject(config, variant);
+        var preview = PreviewLyricStyle.Apply(baseline);
         var style = preview.LyricStyle;
         Assert.True(style.IsValid);
         Assert.Equal(700, style.FontWeight);
-        Assert.Equal(font.FallbackFamily, Assert.Single(style.FallbackFamilyNames));
+        Assert.Equal(DevKitFont.Japanese, style.FontFamilyName);
+        Assert.Empty(style.FallbackFamilyNames);
         var white = Assert.IsType<MaterialSpec.Solid>(style.Unsung.Fill.Material);
         var pink = Assert.IsType<MaterialSpec.Gradient>(style.Sung.Fill.Material);
         Assert.Equal(RgbaColor.White, white.Color);
@@ -123,7 +123,8 @@ public sealed class VerificationSelectionTests : IDisposable
         Assert.IsType<MaterialSpec.PackageMaterial>(mounted.ResolveSung().Strokes[3].Material);
         Assert.Equal(white, mounted.Unsung.Fill.Material);
         Assert.Equal(pink, mounted.Unsung.Strokes[0].Material);
-        Assert.Equal(400, baseline.LyricStyle.FontWeight);
+        Assert.Equal(700, baseline.LyricStyle.FontWeight);
+        Assert.Equal(style.FontFamilyName, baseline.LyricStyle.FontFamilyName);
         Assert.Equal(new RgbaColor(242, 244, 248), baseline.LyricStyle.UnsungFill.Color);
         Assert.Equal(new RgbaColor(255, 120, 170), baseline.LyricStyle.SungFill.Color);
         Assert.Null(baseline.LyricStyle.UnsungFill.Gradient);
@@ -142,7 +143,7 @@ public sealed class VerificationSelectionTests : IDisposable
         var config = LoadVariant(definition, variant);
         var v = Assert.Single(config.Variants);
         Assert.Equal(expected.Split(','), v.MaterialSlots.Select(MaterialSlotSelection.ScenarioName));
-        var baseline = FixtureFactory.CreateBaselineProject(config, v, "test");
+        var baseline = FixtureFactory.CreateBaselineProject(config, v);
         var project = FixtureFactory.ApplyVariant(baseline, definition.Contents, v);
         foreach (bool sung in new[] { false, true })
         {
@@ -191,7 +192,7 @@ public sealed class VerificationSelectionTests : IDisposable
         var definition = await CreatePackage("controller");
         var config = LoadVariant(definition, variant);
         var v = Assert.Single(config.Variants);
-        var baseline = FixtureFactory.CreateBaselineProject(config, v, "test");
+        var baseline = FixtureFactory.CreateBaselineProject(config, v);
         var project = FixtureFactory.ApplyVariant(baseline, definition.Contents, v);
         var instance = Assert.Single(project.Effects.Instances);
         var branch = baseline.Lyrics.Branches[0];

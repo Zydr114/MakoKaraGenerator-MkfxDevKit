@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using MakoKaraGenerator.Core.Effects;
@@ -10,6 +11,7 @@ using MakoKaraGenerator.MkfxCli.Cli;
 using MakoKaraGenerator.MkfxCli.Runtime;
 using MakoKaraGenerator.Rendering;
 using MakoKaraGenerator.Rendering.Abstractions;
+using MakoKaraGenerator.Rendering.Skia;
 using MakoKaraGenerator.Runtime.Hosting;
 using MakoKaraGenerator.Runtime.Hosting.Authoring;
 using MakoKaraGenerator.Scripting;
@@ -38,16 +40,17 @@ internal static class FixtureFactory
     internal static Project CreateBaselineProject(
         VerifyConfig config,
         VariantConfig variant,
-        string fontFamilyName,
         string? backgroundOverride = null,
         int? widthOverride = null,
         int? heightOverride = null,
-        int? fpsOverride = null)
+        int? fpsOverride = null,
+        Action<string>? warn = null)
     {
         int width = widthOverride ?? config.Canvas.Width;
         int height = heightOverride ?? config.Canvas.Height;
         int fps = fpsOverride ?? config.Canvas.Fps;
         string preset = variant.PresetOverride ?? config.Fixture.Preset;
+        string family = DevKitFont.FamilyFor(preset);
         string bgSpec = backgroundOverride ?? variant.BackgroundOverride ?? config.Fixture.Background;
 
         LyricLine[] lines;
@@ -64,7 +67,12 @@ internal static class FixtureFactory
         }
         else if (effectiveCustomLines is { Count: > 0 } custom)
         {
-            lines = [.. custom.Select((line, row) => CreateUniformLine($"line-{row}", line.Text, line.StartMs * 1000L, line.EndMs * 1000L, $"r{row}t"))];
+            using var face = DevKitFont.OpenFace(family);
+            HashSet<string> missing = [];
+            lines = [.. custom.Select((line, row) => CreateUniformLine($"line-{row}", line.Text,
+                line.StartMs * 1000L, line.EndMs * 1000L, $"r{row}t", face, missing))];
+            if (missing.Count > 0)
+                warn?.Invoke($"警告：资源圆体缺少以下字符，已用 □ 代替：{string.Join("、", missing)}。");
             totalDurationUs = Math.Max(10_000_000L, custom.Max(l => l.EndMs) * 1000L + 3_000_000L);
         }
         else if (string.Equals(preset, "zh-workshop", StringComparison.OrdinalIgnoreCase))
@@ -116,18 +124,18 @@ internal static class FixtureFactory
             _ => new FrameRate(fps, 1),
         };
 
+        var style = WithStrokes(LyricStyle.Default with
+        {
+            FontSizePx = fontSizePx,
+            UnsungFill = new() { Color = new(242, 244, 248, 255) },
+            SungFill = new() { Color = new(255, 120, 170, 255) },
+        }, BaselineStrokes(false), BaselineStrokes(true));
         var project = Project.Create(
             "MKFX DevKit verification",
             Composition.Create(width, height, frameRate, backgroundColor: new(20, 26, 44), outputDurationUs: totalDurationUs)
                 with { MotionBlur = config.Canvas.MotionBlur },
             LyricsDocument.Create(lines),
-            styleOverride: LyricStyleOverride.FromStyle(WithStrokes(LyricStyle.Default with
-            {
-                FontFamilyName = fontFamilyName,
-                FontSizePx = fontSizePx,
-                UnsungFill = new() { Color = new(242, 244, 248, 255) },
-                SungFill = new() { Color = new(255, 120, 170, 255) },
-            }, BaselineStrokes(false), BaselineStrokes(true))),
+            styleOverride: DevKitFont.Apply(LyricStyleOverride.FromStyle(style), family),
             background: bgSource);
 
         if (!demo && (variant.Ruby == true || string.Equals(preset, "ja-ruby", StringComparison.OrdinalIgnoreCase)))
@@ -203,7 +211,6 @@ internal static class FixtureFactory
         IScriptCompilationService compiler,
         IVideoFrameProvider videos,
         string backend,
-        IReadOnlyList<ReadOnlyMemory<byte>> extraFonts,
         Project project,
         IReadOnlyList<long> timesUs,
         bool transparent,
@@ -229,7 +236,7 @@ internal static class FixtureFactory
             renderBackend: backend,
             mediaBinding: media?.Binding,
             graphPixelChecks: graphPixelChecks,
-            extraFonts: extraFonts);
+            extraFonts: [DevKitFont.Bytes]);
 
         int width = snapshot.Composition.CanvasWidth;
         int height = snapshot.Composition.CanvasHeight;
@@ -350,16 +357,31 @@ internal static class FixtureFactory
         return ProjectAudioAnalysis.Available(new AudioAnalysisRevision(sourceHash, pcmHash, sampleCount, points));
     }
 
-    private static LyricLine CreateUniformLine(string id, string text, long startUs, long endUs, string tokenPrefix)
+    private static LyricLine CreateUniformLine(string id, string text, long startUs, long endUs, string tokenPrefix,
+        SKTypeface? face = null, HashSet<string>? missing = null)
     {
-        int count = Math.Max(1, text.Length);
+        // 按文本元素均分行时长，代理对、组合音标和 ZWJ 序列不能拆成多个占位符。
+        List<string> elements = [];
+        var enumerator = StringInfo.GetTextElementEnumerator(text);
+        while (enumerator.MoveNext())
+        {
+            string element = enumerator.GetTextElement();
+            if (face != null && !SkiaTypefaceCoverage.IsElementCoveredBy(face, element))
+            {
+                string codes = string.Join(" ", element.EnumerateRunes().Select(r => $"U+{r.Value:X4}"));
+                missing?.Add($"{element} ({codes})");
+                element = "□";
+            }
+            elements.Add(element);
+        }
+        int count = Math.Max(1, elements.Count);
         long step = (endUs - startUs) / count;
-        var tokens = text.Select((ch, index) => LyricToken.Create(
+        var tokens = elements.Select((element, index) => LyricToken.Create(
             tokenPrefix + index,
-            ch.ToString(),
+            element,
             new(startUs + index * step, index == count - 1 ? endUs : startUs + (index + 1) * step),
             TimingStatus.Edited)).ToArray();
-        return LyricLine.Create(id, text, new(startUs, endUs), TimingStatus.Edited, tokens);
+        return LyricLine.Create(id, string.Concat(elements), new(startUs, endUs), TimingStatus.Edited, tokens);
     }
 
     private static BackgroundSource ResolveBackground(string bgSpec, string? baseDir, int width, int height)

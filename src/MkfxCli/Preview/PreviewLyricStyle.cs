@@ -1,5 +1,4 @@
 using MakoKaraGenerator.Core.Projects;
-using MakoKaraGenerator.MkfxCli.Runtime;
 
 namespace MakoKaraGenerator.MkfxCli.Preview;
 
@@ -11,7 +10,7 @@ internal static class PreviewLyricStyle
         angleDegrees: 90, coordinateSpace: GradientCoordinateSpace.Glyph));
 
     // 先设置预览外观，再让效果包覆盖指定的填充或描边槽位。
-    internal static Project Apply(Project baseline, EmbeddedResources.ResolvedFont font)
+    internal static Project Apply(Project baseline)
     {
         var style = baseline.LyricStyle;
         float inner = Math.Max(1f, style.FontSizePx * .035f);
@@ -22,8 +21,6 @@ internal static class PreviewLyricStyle
         float stroke = Math.Max(unsung.TotalWidthPx, sung.TotalWidthPx);
         var preview = style with
         {
-            FontWeight = font.Weight,
-            FallbackFamilyNames = font.FallbackFamily is { } fallback ? [fallback] : style.FallbackFamilyNames,
             Ruby = style.Ruby with { GapPx = 1.5 * stroke + Math.Max(1, style.FontSizePx * .04) },
             Unsung = style.Unsung with { Fill = new() { Material = White }, Strokes = unsung },
             Sung = style.Sung with { Fill = new() { Material = Pink }, Strokes = Followable.Set(sung) },
