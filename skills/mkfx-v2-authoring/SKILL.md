@@ -39,7 +39,9 @@ mkfx doctor --json
 
 检查 `sdkVersion`、`scriptSdk.ready`、`embeddedFont.ready` 和 `vulkanReady`。SDK v2 效果只能用 Vulkan 渲染。若 `vulkanReady` 为 false，仍可查 API、编译和打包，需告知用户尚未做渲染验证。记下 `scriptSdk.analysisRulesVersion`，便于复现诊断。首次安装可用仓库的 `scripts/install.sh` 或 `scripts/install.ps1`。在只读环境中可设 `MKFX_CACHE_DIR`，或用 `mkfx --cache-dir ./.mkfx-cache ...` 指定可写目录。缺少 FFmpeg 时仍可输出拼图、WebP 封面和 PNG 序列。
 
-将愿望拆成入场、演唱、注音和退场四段，确定每段由什么触发，哪些参数允许用户调节。入场参考 `RevealTimeUs`，演唱参考 `Performance.Progress`、`SungCoverage`、音频或背景特征，退场核对 `lineExit` 和 `ExitReplica`。为参数提供清晰的中文 `label`、默认值和上下界。重要的审美或交互取舍有歧义时先与用户确认。
+先在心里唱一句。**你想让跟唱的人从字里感受到什么？** 同一句「再见」，可以像一扇门应声合上，也可以在尾音里留一道缝。自由发挥时，试着为同一个愿望想出两种截然不同的表达，选最贴切的一种。哪一笔的轻重、哪一拍的停顿，能让人一眼认出它？
+
+从入场、演唱、注音和退场中选出最能传达这份感受的部分，让歌词清晰易读，给其他效果留出叠加空间。确定效果由什么触发，哪些参数允许用户调节。入场参考 `RevealTimeUs`，演唱参考 `Performance.Progress`、`SungCoverage`、音频或背景特征，退场核对 `lineExit` 和 `ExitReplica`。为参数提供清晰的中文 `label`、默认值和上下界。重要的审美或交互取舍有歧义时先与用户确认。
 
 ### 1.2 查清签名与清单声明，再选择模板
 
