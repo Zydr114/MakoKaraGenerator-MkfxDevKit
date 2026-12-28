@@ -10,8 +10,6 @@ internal static class EmbeddedResources
 {
     private const string ScriptRefsBundleResource = "MkfxCli.Assets.script-refs-bundle.zip";
     private const string FontResource = "MkfxCli.Assets.NotoSerifCJK-Regular.ttc.br";
-    private const string CheckerboardResource = "MkfxCli.Assets.color-checkerboard-640x480.png";
-
     private static readonly object FontLock = new();
     private static ReadOnlyMemory<byte>? _cachedFontBytes;
     private static IReadOnlyList<string>? _cachedFontFamilies;
@@ -158,35 +156,6 @@ internal static class EmbeddedResources
             ?? "Noto Serif CJK JP";
     }
 
-    /// <summary>确保默认彩色棋盘格测试背景 PNG 落盘到用户缓存目录并返回路径。</summary>
-    internal static string EnsureCheckerboardBackgroundPath()
-    {
-        using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(CheckerboardResource);
-        if (stream is null)
-            throw new InvalidOperationException($"内嵌背景资源缺失：{CheckerboardResource}");
-
-        using MemoryStream buffer = new();
-        stream.CopyTo(buffer);
-        byte[] bytes = buffer.ToArray();
-        string hash = Convert.ToHexStringLower(SHA256.HashData(bytes))[..12];
-
-        string assetsDir = Path.Combine(GetUserCacheRoot(), "assets");
-        Directory.CreateDirectory(assetsDir);
-        string target = Path.Combine(assetsDir, $"color-checkerboard-640x480-{hash}.png");
-        if (!File.Exists(target))
-        {
-            string temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            File.WriteAllBytes(temp, bytes);
-            File.Move(temp, target, overwrite: true);
-        }
-        return target;
-    }
-
-    /// <summary>生成确定性的深色舞台渐变测试背景 PNG（适合人眼审美验收与市场预览）。</summary>
-    internal static string EnsureDarkStageBackgroundPath(int width, int height)
-        => BackgroundPresetRenderer.EnsurePresetPath("dark-stage", width, height);
-
-    /// <summary>按内置背景预设名称（不区分大小写，支持 material-stage 别名）生成确定性背景 PNG 并返回路径。</summary>
     internal static bool TryEnsurePresetBackgroundPath(string spec, int width, int height, out string path)
     {
         if (BackgroundPresetRenderer.TryNormalizePresetName(spec, out string canonical))

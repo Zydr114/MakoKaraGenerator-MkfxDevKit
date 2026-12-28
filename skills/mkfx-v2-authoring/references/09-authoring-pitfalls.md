@@ -8,7 +8,7 @@
 
 `mkfx check --compile --strict` 会把 `MKV2008` / `MKV2009` 提示视为失败。通过检查的工厂和辅助方法仍可能分配对象，应在目标帧率、文本规模和快门采样数下测量。
 
-在 `sdk2-purity-15` 下可以直接用 `new Mesh2D(vertices, indices)` 封装已准备好的不可变数组。固定单动作的 `ImmutableArray<Affine2> moves = [motion]` 与 `ImmutableArray.Create(motion)` 均可用。显式数组、展开表达式和不受控的构造仍会诊断。描边可直接传入最多四个预建 `StrokeValue`。逐字复用同一组描边时，尽量把数组转换移出目标循环。
+在 `sdk2-purity-16` 下可以直接用 `new Mesh2D(vertices, indices)` 封装已准备好的不可变数组。固定单动作的 `ImmutableArray<Affine2> moves = [motion]` 与 `ImmutableArray.Create(motion)` 均可用。显式数组、展开表达式和不受控的构造仍会诊断。描边可直接传入最多四个预建 `StrokeValue`。逐字复用同一组描边时，尽量把数组转换移出目标循环。
 
 切片覆盖与 `TextSurfaceParts` 分开处理。示例见 [SDK 2.10 留边切片](guide-padded-fragments.md)。连续换句时按 `BindingId` 区分装载并用 `ParentId` 匹配同槽接替。若绑定单行但需要预知下一句，选择 `branch` 或 `project` 订阅。不要为每次换句自动执行 `DeclareCut`，它会同时影响全局快门和历史几何。
 
@@ -21,8 +21,8 @@
    - 对于随动画进度变化的 `GlowValue` 或 `BindGraph` 绑定参数，在 `Declare` 预建 32~64 档量化 `ImmutableArray<GlowValue>` / `ImmutableArray<GraphBindingValue>`，在 `Evaluate` 按下标 `O(1)` 读取，避免重复构造这些对象。
    - 热路径空数组写 `ImmutableArray<T>.Empty`，不写 `[]`；遍历几何与行装载使用索引 `for` 循环，避免 LINQ、委托闭包与临时 `List`/`Dictionary`。
 3. **同行错峰**
-   - SDK 2.2 优先使用 `frame.Text.Select().InLoad(load.Line.BindingId).BaseOnly().WithInk().IndependentOnly().InVisualOrder()` 获取整形单元。用 `Stagger.CenterOut(units.Length)` 计算从中心向外的次序，再用 `Window.Fit` 压缩到本次装载窗口。
-   - 需要兼容旧 SDK 并按词元错峰时，可按 `token.BindingId` 筛选并对比 `AdvanceBounds.Center.X`（坐标相近时用帧内序号 `j < i` 破平）统计 `rank` 与 `count`。单行字符通常在几十以内，以索引循环减少临时集合，并天然隔离正常行与 `ExitReplica`。
+   - 优先使用 `frame.Text.Select().InLoad(load.Line.BindingId).BaseOnly().WithInk().IndependentOnly().InVisualOrder()` 获取整形单元。用 `Stagger.CenterOut(units.Length)` 计算从中心向外的次序，再用 `Window.Fit` 压缩到本次装载窗口。
+   - 需要按词元错峰时，可按 `token.BindingId` 筛选并对比 `AdvanceBounds.Center.X`（坐标相近时用帧内序号 `j < i` 破平）统计 `rank` 与 `count`。单行字符通常在几十以内，以索引循环减少临时集合，并天然隔离正常行与 `ExitReplica`。
 
 ---
 
@@ -47,7 +47,7 @@
 
 ## 3. 行级入场、逐字退场与 `ExitReplica`
 
-1. **行入场基准时刻**：行显现时（含前奏或双槽位提前揭示）SDK 2.2 直接读取 `load.RevealTimeUs`，旧包可在订阅范围内用 `frame.Indexes.Presentations.Get(token.BindingId)` 读取装载时刻；尚未轮到入场的字必须显式调用 `output.MultiplyOpacity(token.WithRuby, 0.0)`，否则会提前静止显示。
+1. **行入场基准时刻**：行显现时（含前奏或双槽位提前揭示）直接读取 `load.RevealTimeUs`。也可在订阅范围内用 `frame.Indexes.Presentations.Get(token.BindingId)` 读取装载时刻；尚未轮到入场的字必须显式调用 `output.MultiplyOpacity(token.WithRuby, 0.0)`，否则会提前静止显示。
 2. **退场完成持续写零透明**：某字退出完成（`u >= 1.0`）后，同行后续字仍在演唱期间**必须持续调用 `output.MultiplyOpacity(token.WithRuby, 0.0)`**，绝不可 `continue` 跳过（跳过会导致宿主按默认不透明度 `1` 将该字重新闪现出来）。
 3. **句尾最后字续播**：在 `manifest.json` 中声明 `"lineExit": {"durationUs": 1500000}`（上限 `3_000_000` us）并加入 `"line.exit"` 能力。进入 `TextLinePhase.ExitReplica` 阶段后，读取 `load.HideTimeUs ?? presLoad?.HideTimeUs ?? frame.TimeUs` 与 `load.ExitDurationUs` 接续退场；无单字定时的元素可兜底使用 `load.ExitProgress`。
 4. **超长行时序自适应**：若 `(count - 1) * staggerUs + charUs` 超过行可见时长（`HideTimeUs - RevealTimeUs`）或 `load.ExitDurationUs`，应按比例等比压缩单字时长与错峰间隔，防止行尾字符被截断。
@@ -75,7 +75,7 @@
 
 ---
 
-## 6. SDK 2.2 复合效果最小可运行骨架（`IPureVisualEffect` + `RevealTimeUs` 入场 + `ExitReplica` 退场 + 晚期画布绘制）
+## 6. SDK 2.10 复合效果最小可运行骨架（`IPureVisualEffect` + `RevealTimeUs` 入场 + `ExitReplica` 退场 + 晚期画布绘制）
 
 先用 `mkfx init VisualSample --template visual --flat` 生成兼容模板。保留模板的 `sdkVersion` 为 `"2.10.0"`，按下节替换控制器的 `outputs`、包级 `requires` 和 `lineExit`，再用 6.2 的代码替换模板源码。保留根级参数与控制器参数声明。执行 `mkfx refresh VisualSample` 和 `mkfx check VisualSample --compile --strict` 检查。
 

@@ -35,6 +35,7 @@ try
     return command switch
     {
         "doctor" => await DoctorCommand.RunAsync(subArgs, cts.Token).ConfigureAwait(false),
+        "api" => ApiCommand.Run(subArgs),
         "init" => InitCommand.Run(subArgs),
         "refresh" => RefreshCommand.Run(subArgs),
         "check" => await CheckCommand.RunAsync(subArgs, cts.Token).ConfigureAwait(false),
@@ -122,6 +123,7 @@ static void PrintRootHelp()
 
         子命令：
           doctor     检查本机 Vulkan/CPU 后端、脚本 SDK 参考集、内嵌字体与 FFmpeg
+          api        离线查询 SDK 类型、成员、重载及对应清单声明（如 mkfx api RequestReplacement --json）
           init       生成合规 SDK v2 效果包骨架（controller / visual / graph / material / hybrid）
           refresh    刷新 manifest.json 中的 files[].sha256 并规范化格式
           check      静态闭包/合同校验（加 --compile 执行 Roslyn 纯度与资源准入编译）

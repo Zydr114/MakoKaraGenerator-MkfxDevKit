@@ -24,7 +24,8 @@ internal sealed record RenderedFrameData(
     int Height,
     byte[] Pixels,
     bool HasError,
-    IReadOnlyList<string> Codes);
+    IReadOnlyList<string> Codes,
+    RenderFrameInspection? Inspection = null);
 
 internal static class FixtureFactory
 {
@@ -52,12 +53,16 @@ internal static class FixtureFactory
         LyricLine[] lines;
         long totalDurationUs;
 
-        // 优先级：变体显式 customLines > 变体显式 preset（清空根 customLines，避免如 ja-ruby 错位贴到自定义歌词）> 根 fixture.customLines > 内置 preset
-        IReadOnlyList<CustomLineConfig>? effectiveCustomLines = variant.HasCustomLinesOverride
-            ? variant.CustomLinesOverride
-            : (variant.PresetOverride is not null ? null : config.Fixture.CustomLines);
+        var effectiveCustomLines = DemoScene.CustomLines(config.Fixture, variant);
+        bool demo = DemoScene.IsDemo(config.Fixture, variant);
+        string layout = variant.Layout ?? config.Fixture.Layout ?? (demo ? "double" : "auto");
 
-        if (effectiveCustomLines is { Count: > 0 } custom)
+        if (demo)
+        {
+            lines = DemoScene.Lines(layout, variant.Ruby ?? true);
+            totalDurationUs = Math.Max(10_000_000L, lines[^1].Time!.Value.EndUs + 3_000_000L);
+        }
+        else if (effectiveCustomLines is { Count: > 0 } custom)
         {
             lines = [.. custom.Select((line, row) => CreateUniformLine($"line-{row}", line.Text, line.StartMs * 1000L, line.EndMs * 1000L, $"r{row}t"))];
             totalDurationUs = Math.Max(10_000_000L, custom.Max(l => l.EndMs) * 1000L + 3_000_000L);
@@ -125,7 +130,7 @@ internal static class FixtureFactory
             }, BaselineStrokes(false), BaselineStrokes(true))),
             background: bgSource);
 
-        if (variant.Ruby || string.Equals(preset, "ja-ruby", StringComparison.OrdinalIgnoreCase))
+        if (!demo && (variant.Ruby == true || string.Equals(preset, "ja-ruby", StringComparison.OrdinalIgnoreCase)))
         {
             project = string.Equals(preset, "zh-workshop", StringComparison.OrdinalIgnoreCase)
                 ? WithSampleChineseRuby(project)
@@ -146,7 +151,7 @@ internal static class FixtureFactory
             };
         }
 
-        return project;
+        return DemoScene.Arrange(project, layout);
     }
 
     private static LyricStyle WithStrokes(LyricStyle style, StrokeLayers unsung, StrokeLayers sung) => style with
@@ -203,7 +208,8 @@ internal static class FixtureFactory
         IReadOnlyList<long> timesUs,
         bool transparent,
         bool graphPixelChecks = true,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool inspect = false)
     {
         using var spectrum = CreateSyntheticSpectrum(project);
         var snapshot = ProjectSnapshot.FromProject(project) with { AudioSpectrum = spectrum };
@@ -238,6 +244,7 @@ internal static class FixtureFactory
                 Target = new() { PixelWidth = width, PixelHeight = height },
                 Quality = RenderQuality.Final,
                 TransparentBackground = transparent,
+                Inspect = inspect,
             };
             using RenderFrame frame = await session.RenderAsync(request, cancellationToken).ConfigureAwait(false);
             if (frame.Format != PixelFormat.Bgra8888Premultiplied || frame.Stride != width * 4)
@@ -249,7 +256,7 @@ internal static class FixtureFactory
             codes.AddRange(frame.ImageEffectDiagnostics.Select(item => "image:" + item.Code));
             codes.AddRange(frame.MaterialDiagnostics.Select(item => "material:" + item.Code));
             results.Add(new(timeUs, width, height, frame.PixelMemory.ToArray(), frame.DiagnosticSnapshot.HasError,
-                [.. codes.Distinct(StringComparer.Ordinal)]));
+                [.. codes.Distinct(StringComparer.Ordinal)], frame.Inspection));
         }
         return results;
     }
@@ -361,10 +368,6 @@ internal static class FixtureFactory
             || string.Equals(bgSpec, "none", StringComparison.OrdinalIgnoreCase))
         {
             return BackgroundSource.Color;
-        }
-        if (string.Equals(bgSpec, "checkerboard", StringComparison.OrdinalIgnoreCase))
-        {
-            return BackgroundSource.ForImage(EmbeddedResources.EnsureCheckerboardBackgroundPath(), BackgroundFit.Cover);
         }
         if (EmbeddedResources.TryEnsurePresetBackgroundPath(bgSpec, width, height, out string presetPath))
         {

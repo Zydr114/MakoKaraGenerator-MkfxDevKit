@@ -23,7 +23,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets/NotoSerifCJK-Regular.ttc.br" LogicalName="MkfxCli.Assets.NotoSerifCJK-Regular.ttc.br" />
-    <EmbeddedResource Include="Assets/color-checkerboard-640x480.png" LogicalName="MkfxCli.Assets.color-checkerboard-640x480.png" />
+    <EmbeddedResource Include="Assets/tori.kasuga.txt" LogicalName="MkfxCli.Assets.tori.kasuga.txt" />
+    <EmbeddedResource Include="../../skills/mkfx-v2-authoring/references/08-api-signature-index.md" LogicalName="MkfxCli.Assets.api-index.md" />
   </ItemGroup>
 
   <!--
@@ -61,6 +62,7 @@
 
     <ItemGroup>
       <EmbeddedResource Include="$(_ScriptRefsBundleZip)" LogicalName="MkfxCli.Assets.script-refs-bundle.zip" />
+      <EmbeddedResource Include="@(_SdkAbstractionsDll->'%(RootDir)%(Directory)%(Filename).xml')" LogicalName="MkfxCli.Assets.sdk.xml" />
     </ItemGroup>
   </Target>
 

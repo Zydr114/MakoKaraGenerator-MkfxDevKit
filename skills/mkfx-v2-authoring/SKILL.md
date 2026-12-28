@@ -1,16 +1,16 @@
 ---
 name: mkfx-v2-authoring
 description: >-
-  End-to-end guide for wish-driven authoring, debugging, Vulkan rendering verification,
-  preview generation, and deterministic .mkfx packaging of MakoKaraGenerator SDK v2
-  effect packages using the standalone mkfx CLI.
+  Author and debug MakoKaraGenerator SDK 2.10 effects with the standalone mkfx CLI.
+  Use for wish-driven .mkfx creation, offline API and manifest lookup, Vulkan verification,
+  single and staggered two-line previews, inspection overlays, and packaging.
 ---
 
 # MKFX SDK v2 效果包开发与验收工作流（`mkfx` DevKit）
 
 面向开发者与“许愿式 Agent”的 MakoKaraGenerator SDK v2（`packageVersion: 3`、`sdkVersion: "2.10.0"`、`shaderProfile: "skia-ganesh-3.119.4-v2"`）完整闭环指南。所有操作统一通过单文件 CLI `mkfx` 完成。
 
-用 `mkfx --version` 确认本地 SDK。模板使用当前引擎版本。仅接收 SDK 2.10.x，以下版本号说明接口引入时间。旧包须更新清单，核对权限和输出，再运行 `refresh`、`check --compile --strict` 与 `verify`。无留边切片将同一墨迹框分别传给 `Mesh.FragmentsPadded` 的前两个参数。
+用 `mkfx --version` 确认本地 SDK，运行 `mkfx api RequestReplacement --json` 确认离线查询可用。模板使用当前引擎版本。仅接收 SDK 2.10.x，以下版本号说明接口引入时间。旧包须更新清单，核对权限和输出，再运行 `refresh`、`check --compile --strict` 与 `verify`。无留边切片将同一墨迹框分别传给 `Mesh.FragmentsPadded` 的前两个参数。
 
 - SDK 2.3 提供 [字形轮廓、Path2 与扫字交点探针](references/guide-glyph-outline-and-sweep.md)。`frame.Shapes` 需要 `geometry.outline`，`frame.Sweep` 需要 `sweep.ink`。只读查询无需额外写入目标。SDK 自带的 `TryGetOutline`、`TryArrivalTime`、`TryAge` 可使用 `out var`。
 - [SDK 2.4 · 局部纹理与连续参数](references/guide-local-textures-and-uniforms.md)。图与材质可在 Declare 中取得类型化槽。帧内绑定句柄不能保存在准备记录中。
@@ -29,54 +29,76 @@ SDK 2.2 起可使用下列查询和作者库。
 - `Animation`、`Window`、`Stagger`、`Ease`、`MathEx`、`Noise` 均按显式输入求值。窗口压缩用 `Window.Fit`，写透明度前对过冲曲线限幅。详见[作者库](references/01-manifest-and-basics.md)。
 - `frame.Events` 需要声明 `timeline.events.v2`，沿用实例的源订阅。读取事件不需要专门的输出目标。见[事件查询](references/04-timeline-particles-visuals-svg.md)。
 
-## 1. 许愿式开发 5 步闭环
+## 1. 从愿望到可交付效果包
 
-1. **环境体检（首次执行）**
-   ```bash
-   mkfx doctor --json
-   ```
-   - 确认 `vulkanReady: true`、`scriptSdk.ready: true`、`embeddedFont.ready: true`。
-   - 若处于严格工作目录沙盒或只读 `$HOME` / CI 环境，可通过环境变量 `MKFX_CACHE_DIR=./.mkfx-cache` 或全局参数 `mkfx --cache-dir ./.mkfx-cache ...` 将 SDK 解压与编译缓存隔离到当前目录。
-   - 若系统未安装 `mkfx`，请先按 DevKit 仓库 `scripts/install.sh`（Linux x64）或 `scripts/install.ps1`（Windows x64）安装预编译单文件二进制；若未装 `ffmpeg`，仍可完整运行 `verify` 拼图与 `preview --format webp`。
-2. **愿望拆解与方案对齐（写代码前先与用户确认）**
-   - 将用户的自然语言效果需求拆解为：
-     - **架构选型**：纯控制器 `controller` / 零 C# 纯图 `graph` / 纯材质 `material` / 控制器+图混合 `hybrid`；
-     - **生命周期**：入场（`RevealTimeUs`）、演唱中（`Performance.Progress` / `SungCoverage` / 音频 / 背景特征）、注音响应（`Ruby`）、退场（`lineExit` + `ExitReplica`）；
-     - **核心可调参数**（控制在实用、清晰的范围内，带合理上下界与中文 `label`）。
-   - 若存在重要审美/交互分歧，先向用户简明确认方案再动手实现。
-3. **脚手架创建与编码**
-   ```bash
-   mkfx init <effect-dir> --template <controller|visual|graph|material|hybrid> --id <packageId> --name "<中文名>"
-   ```
-   - 模板选择：`controller`（纯文字变换/辉光）、`visual`（文字入场/退场 + 画布晚期绘制 `IPureVisualEffect` + `lineExit`）、`graph`（零 C# 纯图 + SkSL）、`material`（纯材质含透明兜底）、`hybrid`（控制器 + 局部 `BindGraph` 防裁切）。
-   - 默认生成隔离目录 `<effect-dir>/{package/, verify.json}`：**仅 `package/` 会被打进 `.mkfx`**，`verify.json` 留在外层避免触发 `PackageFileUndeclared`。
-   - **配置 `verify.json` 或挑选采样时刻时，直接查阅 [10-cli-and-verify-schema.md](references/10-cli-and-verify-schema.md)**，切勿逆向 `mkfx` 二进制或写探测包猜内置时间轴！
-   - 按需查阅第 2 节的专题文档，通过索引定位所需签名。
-4. **自动校验、Vulkan 真机验证与拼图自检**
-   ```bash
-   mkfx refresh <effect-dir>
-   mkfx check --compile --strict --json <effect-dir>
-   mkfx verify --focus-sheet --json <effect-dir>
-   ```
-   - 根据效果特点完善 `<effect-dir>/verify.json`（补齐 Ruby 变体、音频变体、入场/退场精确采样时刻 `timesMs`，并**按题材主动从内置背景预设选景**，勿千篇一律只用 `dark-stage` / `checkerboard`；完整选景表与 `customLines` 优先级规则见 [10-cli-and-verify-schema.md](references/10-cli-and-verify-schema.md)）。
-   - **必做目视自检**：直接读取 `out/<effect-name>/*-contact-sheet.png`（上行 `normal`、下行 `transparent`）与 `*-focus-sheet.png`（基于透明帧联合包围盒自动裁切并叠深色舞台底的高清多列特写拼图，**无需手写 ImageMagick / PIL 裁图脚本**），重点核查：
-     - 同行未退场字符是否被意外裁切；
-     - 缩放/旋转支点是否偏移、3D 翻折侧立是否奇异；
-     - 半透明、发光、模糊与材质透明兜底（`fallback`）边缘是否自然；
-     - 分段与未分段 Ruby 是否正常跟随或独立响应。
-5. **生成动效预览 -> 交由人类把控 -> 工坊准入打包**
-   ```bash
-   mkfx preview <effect-dir> --format webm --size 640x360 --fps 30
-   ```
-   - 在 `verify.json` 的 `variants[0].preview.background` 中挑选最契合氛围的内置背景预设（详表见 [10-cli-and-verify-schema.md](references/10-cli-and-verify-schema.md) 第 3.1 节），让预览视频与封面图凸显材质与光影特色。
-   - 将 **Contact Sheet 拼图 + `preview.webm` / `cover.webp` 路径 + 默认参数清单** 交给用户审查，按反馈微调缓动、色彩与节奏。
-   - 用户确认定稿后，执行官方工坊 300 帧严苛准入（150 普通 + 150 透明）并打包交付：
-     ```bash
-     mkfx verify --workshop --strict <effect-dir>
-     # 材质完整验收，按导出与兼容槽位分别运行
-     mkfx verify <material-dir> --workshop --all-exports --all-material-slots --strict --json
-     mkfx pack --refresh --strict --json <effect-dir> -o dist
-     ```
+### 1.1 先确定环境与视觉目标
+
+```bash
+mkfx doctor --json
+```
+
+检查 `sdkVersion`、`scriptSdk.ready`、`embeddedFont.ready` 和 `vulkanReady`。SDK v2 效果只能用 Vulkan 渲染。若 `vulkanReady` 为 false，仍可查 API、编译和打包，需告知用户尚未做渲染验证。记下 `scriptSdk.analysisRulesVersion`，便于复现诊断。首次安装可用仓库的 `scripts/install.sh` 或 `scripts/install.ps1`。在只读环境中可设 `MKFX_CACHE_DIR`，或用 `mkfx --cache-dir ./.mkfx-cache ...` 指定可写目录。缺少 FFmpeg 时仍可输出拼图、WebP 封面和 PNG 序列。
+
+将愿望拆成入场、演唱、注音和退场四段，确定每段由什么触发，哪些参数允许用户调节。入场参考 `RevealTimeUs`，演唱参考 `Performance.Progress`、`SungCoverage`、音频或背景特征，退场核对 `lineExit` 和 `ExitReplica`。为参数提供清晰的中文 `label`、默认值和上下界。重要的审美或交互取舍有歧义时先与用户确认。
+
+### 1.2 查清签名与清单声明，再选择模板
+
+```bash
+mkfx api RequestReplacement --json
+mkfx api TextOutput.RequestReplacement --exact
+mkfx api Mesh.FragmentsPadded --json
+```
+
+用类型名、成员名、能力名或 `类型.成员` 离线查询。按 `results[].signature` 和 `parameters` 选择重载。结合实际目标核对 `contract.requires` 和 `contract.outputs`，只声明所用目标。若结果省略 `contract`，请查[专题文档](references/README.md)核对能力。查询成功只说明找到了符号，仍要编译并验收。
+
+例如，整行本体替换需要 `visuals.textSurface`、`visuals.replacement` 及 `VisualTransform/line`。在 `Evaluate` 中申请接管，在 `EvaluateVisuals` 中逐项提交获权结果。检查后续调用时可继续查询 `Replacements.GrantedTargets` 和 `VisualOutput.ReplaceWithMesh`。
+
+### 1.3 生成脚手架并编码
+
+```bash
+mkfx init MyFx --template visual --id author.my-fx --name "我的效果"
+```
+
+| 模板 | 适合的效果 |
+| --- | --- |
+| `controller` | 逐字变换、辉光、样式 |
+| `visual` | 文字入退场、`IPureVisualEffect` 晚期绘制、`lineExit` |
+| `graph` | 纯图和 SkSL |
+| `material` | 带透明回退的材质 |
+| `hybrid` | 控制器与局部 `BindGraph` |
+
+默认生成 `MyFx/{package/, verify.json}`。只将效果源码和资源放进 `package/`。验证场景留在包外，避免触发 `PackageFileUndeclared`。采样时间与场景字段见 [CLI 与场景参考](references/10-cli-and-verify-schema.md)。
+
+### 1.4 验证两种布局，按现象打开调试层
+
+```bash
+mkfx refresh MyFx
+mkfx check MyFx --compile --strict --json
+mkfx verify MyFx --layout both --focus-sheet --json
+```
+
+默认 `tori` 场景复用《鳥よ》的逐字时间和分段注音。两种布局均在 2 秒开始演唱。`double` 为默认值，前两行左上、右下交错显示。`single` 使用第三行，适合查长句、标点与字距。切换布局时先省略 `timesMs` 和 `preview` 时间字段，使用各自的取样点及退场时长。显式指定旧歌词预设或 `customLines` 可继续复现原场景。
+
+读取验证报告的 `variants[]`，按 `name` 和 `layout` 匹配。打开 `contactSheetPath` 看普通画面与透明画面的差异，打开 `focusSheetPath` 看自动裁切放大的局部细节。核对字形裁切、旋转支点、退场残影、透明边缘、注音跟随和两行交接。对亮底或背景采样敏感的效果，用 `--background washi` 或 `--background optics` 复验。
+
+```bash
+mkfx verify MyFx --layout both --debug-layers clusters,ruby,cursors --json
+mkfx preview MyFx --layout double --debug-overlay --format webp --cover-time 3850ms
+```
+
+字形错位查 `clusters` 和 `ruby`，扫字不同步查 `cursors`，粒子或挂载范围异常查 `particles` 和 `effects`。先按 `frames[].timeUs` 找到异常帧，再读对应的 `imagePath` 和 `inspectionPath`。保留单帧输出时，调试图旁会有同帧的 `.inspection.json`。像素差异在叠加前计算。默认调试目录与正常结果分开，若使用 `-o` 请指定独立目录。
+
+### 1.5 输出干净预览并验收打包
+
+```bash
+mkfx preview MyFx --layout both --format webm --size 640x360 --fps 30 --json
+mkfx verify MyFx --workshop --strict --json
+mkfx pack MyFx --refresh --strict --json -o dist
+```
+
+根据效果选择 `midnight-silk`（默认深底）、`tide`（水纹）、`ember`（暖金属）、`halftone`（网点）、`washi`（亮底）或 `optics`（折射测试），可将选择写入 `variants[].preview.background`。双布局预览从 `previews[]` 读取各自的 `videoPath` 和 `coverPath`。展示用视频请关闭调试层。向用户提供拼图、预览、效果包路径与可调参数，说明实际验证的布局、渲染后端及尚未验证的部分。
+
+工坊仍使用 App 固定场景，每个目标检查 150 帧普通画面与 150 帧透明画面。含材质的包可用 `mkfx verify MyFx --workshop --all-exports --all-material-slots --strict --json` 逐导出、逐槽位验收。
 
 ---
 
@@ -86,7 +108,7 @@ SDK 2.2 起可使用下列查询和作者库。
 
 | 主题 | 参考文件 | 何时查阅 |
 | :--- | :--- | :--- |
-| **`mkfx` CLI 与 `verify.json` 规范** | [10-cli-and-verify-schema.md](references/10-cli-and-verify-schema.md) | **必看**：编写 `verify.json`、查 4 套内置测试歌词精确时间轴、配置采样点与预览 |
+| **`mkfx` CLI 与 `verify.json` 规范** | [10-cli-and-verify-schema.md](references/10-cli-and-verify-schema.md) | 配置 `verify.json`、查歌词时间轴、选择布局和背景、读取调试结果 |
 | 实战避坑与高频完整骨架 | [09-authoring-pitfalls.md](references/09-authoring-pitfalls.md) | **推荐先看**：预建查找表、`IPureVisualEffect` + `lineExit` 完整骨架、局部 `BindGraph` 防裁切、3D 翻折、Ruby 切片 |
 | 清单、能力、参数与基础类型 | [01-manifest-and-basics.md](references/01-manifest-and-basics.md) | 编写 `manifest.json`、参数定义、曲线/随机数、坐标/颜色 |
 | 入口生命周期与帧数据 | [02-lifecycle-and-frame.md](references/02-lifecycle-and-frame.md) | `Declare` / `Evaluate`、源歌词与当前帧结构 |
@@ -95,7 +117,7 @@ SDK 2.2 起可使用下列查询和作者库。
 | 图效果、SkSL 着色器与材质 | [05-image-graph-shader-material.md](references/05-image-graph-shader-material.md) | `*.graph.json`、`*.program.json`、SkSL 着色器、`material` 透明兜底 |
 | 音频分析与背景媒体特征 | [06-audio-and-media-features.md](references/06-audio-and-media-features.md) | `Audio.GetAt`/`GetRange`、`fallbackBpm`、`mediaQueries` 与 `frame.Media.Sample` |
 | 规模预算与诊断排查 | [07-limits-and-diagnostics.md](references/07-limits-and-diagnostics.md) | 触发预算上限、`MKV2001`–`MKV2009` 或运行时诊断码时 |
-| 完整类型与成员签名速查 | [08-api-signature-index.md](references/08-api-signature-index.md) | 先读「快速类型名索引」，按类型名和所用 SDK 版本查看对应成员 |
+| 完整类型与成员签名速查 | [08-api-signature-index.md](references/08-api-signature-index.md) | 用 `mkfx api` 查具体符号，按类型名查阅完整签名索引 |
 
 ---
 
@@ -103,7 +125,7 @@ SDK 2.2 起可使用下列查询和作者库。
 
 - **严格纯度与分配诊断（`MKV2001`–`MKV2009`）**：
   - Builder 保持为局部变量，或直接传递给辅助方法。通过属性访问 Builder 时，分析器可能无法确认局部所有权。受支持的 SDK 查询可用局部 `out var`。
-  - 在 `Declare` 预建固定数据。严格模式拒绝已报告的分配警告，不能保证运行时零分配。`sdk2-purity-15` 对真实 `Mesh2D` 构造器、单元素 `ImmutableArray<Affine2>` 和 `SetStrokes` 的有界隐式参数数组作了精确处理。仍须检查参数中的分配和绘制预算。
+  - 在 `Declare` 预建固定数据。严格模式拒绝已报告的分配警告，不能保证运行时零分配。`sdk2-purity-16` 对真实 `Mesh2D` 构造器、单元素 `ImmutableArray<Affine2>` 和 `SetStrokes` 的有界隐式参数数组作了精确处理。仍须检查参数中的分配和绘制预算。
   - 切片需要保留框外样式时，选择 SDK 2.10 的 `Mesh.FragmentsPadded`。`TextSurface.Bounds` 为墨迹框，`TextSurfaceParts.All` 不会自动扩大网格。
 - **合同严格闭合**：
   - `manifest.json` 根字段仅允许 SDK 规范内字段（不得混入市场元数据或自定义字段）；每次改完文件必须运行 `mkfx refresh`。

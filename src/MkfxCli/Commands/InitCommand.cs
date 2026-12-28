@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using MakoKaraGenerator.Core.Effects;
 using MakoKaraGenerator.MkfxCli.Cli;
 using MakoKaraGenerator.MkfxCli.Runtime;
+using MakoKaraGenerator.MkfxCli.Verification;
 
 namespace MakoKaraGenerator.MkfxCli.Commands;
 
@@ -1064,17 +1065,16 @@ internal static class InitCommand
     private static string BuildStarterVerifyJson(string slug, string template)
     {
         string mount = template == "material" ? "material" : "instance";
-        string times = template == "visual" ? "[2150, 3250, 4900, 5300, 6400]" : "[2100, 3250, 4900, 6400]";
         return $$"""
             {
               "schemaVersion": 1,
               "canvas": { "width": 1280, "height": 720, "fps": 30 },
               "fixture": {
-                "preset": "ja-standard",
-                "background": "checkerboard",
+                "preset": "{{DemoScene.Preset}}",
+                "layout": "double",
+                "background": "{{BackgroundPresetRenderer.Default}}",
                 "font": "embedded",
-                "audioAnalysis": "none",
-                "ruby": false
+                "audioAnalysis": "none"
               },
               "variants": [
                 {
@@ -1082,14 +1082,7 @@ internal static class InitCommand
                   "exportId": "{{slug}}",
                   "mount": "{{mount}}",
                   "binding": "project",
-                  "overrides": {},
-                  "timesMs": {{times}},
-                  "preview": {
-                    "startMs": 1800,
-                    "durationMs": 4200,
-                    "coverMs": 3250,
-                    "background": "dark-stage"
-                  }
+                  "overrides": {}
                 }
               ]
             }

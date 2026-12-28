@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using MakoKaraGenerator.Core.Effects;
 using MakoKaraGenerator.Core.Projects;
 using MakoKaraGenerator.MkfxCli.Cli;
+using MakoKaraGenerator.MkfxCli.Runtime;
 using MakoKaraGenerator.Runtime.Hosting.Authoring;
 
 namespace MakoKaraGenerator.MkfxCli.Verification;
@@ -25,8 +26,9 @@ internal sealed record FixtureConfig(
     string? Font,
     int FontSizePx,
     string AudioAnalysis,
-    bool Ruby,
-    IReadOnlyList<CustomLineConfig>? CustomLines);
+    bool? Ruby,
+    IReadOnlyList<CustomLineConfig>? CustomLines,
+    string? Layout = null);
 
 internal sealed record CustomLineConfig(
     string Text,
@@ -34,8 +36,8 @@ internal sealed record CustomLineConfig(
     long EndMs);
 
 internal sealed record PreviewSegmentConfig(
-    long StartMs,
-    long DurationMs,
+    long? StartMs,
+    long? DurationMs,
     long? CoverMs,
     string? Background);
 
@@ -47,7 +49,7 @@ internal sealed record VariantConfig(
     IReadOnlyList<TemplateMaterialSlot> MaterialSlots,
     string OverridesJson,
     long[] TimesUs,
-    bool Ruby,
+    bool? Ruby,
     bool WithAudioAnalysis,
     string? PresetOverride,
     string? BackgroundOverride,
@@ -55,7 +57,10 @@ internal sealed record VariantConfig(
     PreviewSegmentConfig? Preview,
     bool HasCustomLinesOverride = false,
     IReadOnlyList<CustomLineConfig>? CustomLinesOverride = null,
-    string Subscription = "project");
+    string Subscription = "project",
+    string? Layout = null,
+    bool ExplicitTimes = false,
+    bool SampleRubySegments = false);
 
 internal static class VerifyConfigLoader
 {
@@ -124,13 +129,14 @@ internal static class VerifyConfigLoader
         }
 
         var fixture = new FixtureConfig(
-            Preset: fixtureObj?["preset"]?.GetValue<string>() ?? "ja-standard",
-            Background: fixtureObj?["background"]?.GetValue<string>() ?? "checkerboard",
+            Preset: fixtureObj?["preset"]?.GetValue<string>() ?? DemoScene.Preset,
+            Background: fixtureObj?["background"]?.GetValue<string>() ?? BackgroundPresetRenderer.Default,
             Font: fixtureObj?["font"]?.GetValue<string>(),
             FontSizePx: fixtureObj?["fontSizePx"]?.GetValue<int>() ?? 104,
             AudioAnalysis: fixtureObj?["audioAnalysis"]?.GetValue<string>() ?? "none",
-            Ruby: fixtureObj?["ruby"]?.GetValue<bool>() ?? false,
-            CustomLines: customLines);
+            Ruby: fixtureObj?["ruby"]?.GetValue<bool>(),
+            CustomLines: customLines,
+            Layout: DemoScene.ParseLayout(fixtureObj?["layout"]?.GetValue<string>()));
 
         bool fixtureHasAudio = !string.Equals(fixture.AudioAnalysis, "none", StringComparison.OrdinalIgnoreCase);
         List<VariantConfig> variants = [];
@@ -180,7 +186,7 @@ internal static class VerifyConfigLoader
                     timesUs = definition.Contents.LineExitDurationUs > 0 ? ExitTimesUs : DefaultTimesUs;
                 }
 
-                bool ruby = vo["ruby"]?.GetValue<bool>() ?? fixture.Ruby;
+                bool? ruby = vo["ruby"]?.GetValue<bool>() ?? fixture.Ruby;
                 bool withAudio = vo["audioAnalysis"] is not null
                     ? !string.Equals(vo["audioAnalysis"]!.GetValue<string>(), "none", StringComparison.OrdinalIgnoreCase)
                     : (vo["withAudioAnalysis"]?.GetValue<bool>() ?? fixtureHasAudio);
@@ -206,8 +212,8 @@ internal static class VerifyConfigLoader
                 if (vo["preview"] is JsonObject po)
                 {
                     preview = new PreviewSegmentConfig(
-                        StartMs: po["startMs"]?.GetValue<long>() ?? 1800,
-                        DurationMs: po["durationMs"]?.GetValue<long>() ?? 4500,
+                        StartMs: po["startMs"]?.GetValue<long>(),
+                        DurationMs: po["durationMs"]?.GetValue<long>(),
                         CoverMs: po["coverMs"]?.GetValue<long>(),
                         Background: po["background"]?.GetValue<string>());
                 }
@@ -228,7 +234,9 @@ internal static class VerifyConfigLoader
                     Preview: preview,
                     HasCustomLinesOverride: hasCustomLinesOverride,
                     CustomLinesOverride: variantCustomLines,
-                    Subscription: subscription));
+                    Subscription: subscription,
+                    Layout: DemoScene.ParseLayout(vo["layout"]?.GetValue<string>()),
+                    ExplicitTimes: vo["timesMs"] is JsonArray { Count: > 0 }));
             }
         }
         else
@@ -237,7 +245,7 @@ internal static class VerifyConfigLoader
             var auto = BuildAutomatic(definition);
             variants.AddRange(auto.Variants.Select(v => v with
             {
-                Ruby = v.Ruby || fixture.Ruby,
+                Ruby = v.Ruby ?? fixture.Ruby,
                 WithAudioAnalysis = v.WithAudioAnalysis || fixtureHasAudio,
             }));
         }
@@ -266,12 +274,12 @@ internal static class VerifyConfigLoader
     {
         var canvas = new CanvasConfig(1280, 720, 30);
         var fixture = new FixtureConfig(
-            Preset: "ja-standard",
-            Background: "checkerboard",
+            Preset: DemoScene.Preset,
+            Background: BackgroundPresetRenderer.Default,
             Font: "embedded",
             FontSizePx: 104,
             AudioAnalysis: "none",
-            Ruby: false,
+            Ruby: null,
             CustomLines: null);
 
         List<VariantConfig> variants = [];
@@ -301,12 +309,12 @@ internal static class VerifyConfigLoader
             MaterialSlots: primarySlots,
             OverridesJson: "{}",
             TimesUs: baseTimes,
-            Ruby: false,
+            Ruby: null,
             WithAudioAnalysis: false,
             PresetOverride: null,
             BackgroundOverride: null,
             Seed: 7UL,
-            Preview: new PreviewSegmentConfig(1800, hasLineExit ? 4500 : 4000, 3250, "dark-stage")));
+            Preview: null));
 
         // 使用已解析的实际能力，兼顾启用的可选能力，不为未获授的分支添加场景。
         if (primary is EffectControllerDefinition controller && controller.Capabilities.Any(r => r is
@@ -325,7 +333,8 @@ internal static class VerifyConfigLoader
                 PresetOverride: null,
                 BackgroundOverride: null,
                 Seed: 7UL,
-                Preview: null));
+                Preview: null,
+                SampleRubySegments: true));
         }
 
         if (hasAudioParam)
@@ -338,7 +347,7 @@ internal static class VerifyConfigLoader
                 MaterialSlots: primarySlots,
                 OverridesJson: "{}",
                 TimesUs: baseTimes,
-                Ruby: false,
+                Ruby: null,
                 WithAudioAnalysis: true,
                 PresetOverride: null,
                 BackgroundOverride: null,
@@ -358,7 +367,7 @@ internal static class VerifyConfigLoader
                 MaterialSlots: MaterialSlotSelection.Scenario(mat),
                 OverridesJson: "{}",
                 TimesUs: DefaultTimesUs,
-                Ruby: false,
+                Ruby: null,
                 WithAudioAnalysis: false,
                 PresetOverride: null,
                 BackgroundOverride: null,
