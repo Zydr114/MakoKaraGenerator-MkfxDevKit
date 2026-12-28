@@ -74,7 +74,7 @@ internal static class VerifyCommand
                   zh-workshop      6 行简体中文歌词（2000..20000ms，自动切 Noto Serif CJK SC，支持拼音 Ruby）
                   repeated-chorus  跨 5 行重复词素「光」，用于测试时间线重复计数效果
 
-                内置背景（fixture.background / preview.background）：
+                内置背景（variants[].background 优先于 fixture.background，验证忽略 preview.background）
                 {BackgroundPresetRenderer.Help}
                 """);
             return ExitCodes.Success;

@@ -1,3 +1,6 @@
+using System.Numerics;
+using System.Security.Cryptography;
+using System.Text;
 using SkiaSharp;
 
 namespace MakoKaraGenerator.MkfxCli.Runtime;
@@ -5,10 +8,38 @@ namespace MakoKaraGenerator.MkfxCli.Runtime;
 internal static class BackgroundPresetRenderer
 {
     internal const string Default = "midnight-silk";
-    internal sealed record BackgroundPresetInfo(string Name, string Description, string RecommendedFor);
+    internal sealed record BackgroundPresetInfo(string Name, string Description, string RecommendedFor,
+        Func<float, float, Vector3>? Sample = null);
+
+    // 新包只从风景中选择。没有采样函数的风景使用同名的内嵌 WebP。
+    internal static readonly BackgroundPresetInfo[] Scenes =
+    [
+        new("rain-window", "雨夜车窗与街灯", "暗底、细光与反射"),
+        new("coastal-morning", "清晨的海岸列车窗景", "亮底、深色描边与轻快动作"),
+        new("blue-platform", "雨后站台的蓝调时刻", "冷暖对照、光轨与残影"),
+        new("misty-lake", "日出时的雾湖", "暖色、倒影与柔和过渡"),
+        new("mist-valley", "晨雾中的层叠山谷", "远近层次与水墨", ScenicBackgrounds.MistValley),
+        new("forest-rays", "林间丁达尔光", "光束、遮罩与斜向动作", ScenicBackgrounds.ForestRays),
+        new("cloud-sea", "落日云海", "暖色、漂浮与渐隐", ScenicBackgrounds.CloudSea),
+        new("polar-lights", "雪山极光", "冷光、弧线与拖尾", ScenicBackgrounds.PolarLights),
+        new("milky-way", "夏夜银河", "暗底、星点与轮廓", ScenicBackgrounds.MilkyWay),
+        new("lantern-bokeh", "黄昏城市灯影", "虚焦、闪烁与节拍", ScenicBackgrounds.LanternBokeh),
+        new("moon-ripples", "月下海面碎光", "暗底、波动与反射", ScenicBackgrounds.MoonRipples),
+        new("lagoon", "浅滩水下焦散", "折射、水纹与深色描边", ScenicBackgrounds.Lagoon),
+        new("rain-pond", "荷塘雨涟漪", "圆形扩散与逐字点按", ScenicBackgrounds.RainPond),
+        new("wind-dunes", "风成沙丘", "暖底、沙粒与横向擦除", ScenicBackgrounds.WindDunes),
+        new("snow-pines", "暮雪松林", "冷色、飘落与淡入", ScenicBackgrounds.SnowPines),
+        new("firefly-meadow", "萤火草甸", "暗底、微光与细小粒子", ScenicBackgrounds.FireflyMeadow),
+    ];
+
+    // 只在 init 时选一次并写入场景。相同包 ID 的选择不受进程、操作系统或目录名影响。
+    internal static string StarterPreview(string packageId) =>
+        Scenes[SHA256.HashData(Encoding.UTF8.GetBytes(packageId))[0] % Scenes.Length].Name;
+
     internal static readonly BackgroundPresetInfo[] Presets =
     [
-        new(Default, "深蓝绸缎与靛紫细褶", "默认，浅色字、粒子与辉光"),
+        .. Scenes,
+        new(Default, "深蓝绸缎与靛紫细褶", "验证基准，浅色字、粒子与辉光"),
         new("tide", "青墨水纹与细金波线", "透明、扭曲与水波"),
         new("ember", "棕红铜箔与琥珀拉丝", "暖色、金属与火焰"),
         new("halftone", "莓紫双色网点印刷", "流行、跳动与描边"),
@@ -61,6 +92,26 @@ internal static class BackgroundPresetRenderer
     // 材质以画面比例采样。将高频细节与高亮集中在两端，歌词区域保留低对比度的纹理。
     internal static SKBitmap RenderBitmap(string name, int width, int height)
     {
+        var scene = Scenes.FirstOrDefault(item => item.Name == name);
+        if (scene?.Sample is { } sample)
+            return ScenicBackgrounds.Render(sample, width, height);
+        if (scene is not null)
+        {
+            using var stream = typeof(BackgroundPresetRenderer).Assembly
+                .GetManifestResourceStream($"MkfxCli.Assets.Backgrounds.{name}.webp")
+                ?? throw new InvalidOperationException($"缺少内置背景 {name}");
+            using var source = SKImage.FromEncodedData(stream)
+                ?? throw new InvalidOperationException($"无法解码内置背景 {name}");
+            float zoom = Math.Max((float)width / source.Width, (float)height / source.Height);
+            float left = (width - source.Width * zoom) / 2;
+            float top = (height - source.Height * zoom) / 2;
+            var result = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+            using var target = new SKCanvas(result);
+            target.DrawImage(source, new SKRect(left, top, width - left, height - top),
+                new SKSamplingOptions(SKFilterMode.Linear));
+            return result;
+        }
+
         var bitmap = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
         var pixels = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, SKColor>(bitmap.GetPixelSpan());
         var random = new Random(210);

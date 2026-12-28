@@ -52,7 +52,7 @@ internal static class PreviewCommand
                   -o, --output <目录>             输出目录（默认 ./out/<包名>/preview）
                   --json                         输出结构化 JSON 结果
 
-                内置背景预设（也可在 verify.json 的 preview.background 中指定）
+                内置背景预设（上架时在选定变体的 preview.background 保存背景，preview.coverMs 保存绝对毫秒）
                 {BackgroundPresetRenderer.Help}
                 """);
             return ExitCodes.Success;

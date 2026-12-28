@@ -24,6 +24,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets/NotoSerifCJK-Regular.ttc.br" LogicalName="MkfxCli.Assets.NotoSerifCJK-Regular.ttc.br" />
     <EmbeddedResource Include="Assets/tori.kasuga.txt" LogicalName="MkfxCli.Assets.tori.kasuga.txt" />
+    <EmbeddedResource Include="Assets/Backgrounds/*.webp" LogicalName="MkfxCli.Assets.Backgrounds.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../skills/mkfx-v2-authoring/references/08-api-signature-index.md" LogicalName="MkfxCli.Assets.api-index.md" />
   </ItemGroup>
 

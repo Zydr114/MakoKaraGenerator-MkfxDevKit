@@ -162,11 +162,12 @@ public sealed class CliEndToEndTests : IDisposable
         var verify = await RunCliAsync(verifyArgs);
         Assert.True(verify.ExitCode == 0, $"verify failed for {template}:\nSTDOUT:{verify.Stdout}\nSTDERR:{verify.Stderr}");
         Assert.True(File.Exists(Path.Combine(verifyOut, "default-contact-sheet.png")));
+        using var vdoc = JsonDocument.Parse(verify.Stdout);
+        Assert.Equal("midnight-silk", vdoc.RootElement.GetProperty("variants")[0].GetProperty("background").GetString());
         if (template == "visual")
         {
             string expectedFocus = Path.Combine(verifyOut, "default-focus-sheet.png");
             Assert.True(File.Exists(expectedFocus));
-            using var vdoc = JsonDocument.Parse(verify.Stdout);
             Assert.Equal(expectedFocus, vdoc.RootElement.GetProperty("variants")[0].GetProperty("focusSheetPath").GetString());
         }
 
@@ -175,6 +176,10 @@ public sealed class CliEndToEndTests : IDisposable
         var preview = await RunCliAsync("preview", target, "--backend", "vulkan", "--format", "webp", "-o", previewOut, "--json");
         Assert.True(preview.ExitCode == 0, $"preview failed:\nSTDOUT:{preview.Stdout}\nSTDERR:{preview.Stderr}");
         Assert.True(File.Exists(Path.Combine(previewOut, "cover.webp")));
+        using var starter = JsonDocument.Parse(File.ReadAllText(Path.Combine(target, "verify.json")));
+        using var rendered = JsonDocument.Parse(preview.Stdout);
+        Assert.Equal(starter.RootElement.GetProperty("variants")[0].GetProperty("preview").GetProperty("background").GetString(),
+            rendered.RootElement.GetProperty("background").GetString());
     }
 
     [Fact]
@@ -304,11 +309,8 @@ public sealed class CliEndToEndTests : IDisposable
         Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller")).ExitCode);
 
         string cacheDir = Path.Combine(_tempRoot, "bg-cache");
-        string[] presets =
-        [
-            "midnight-silk", "tide", "ember", "halftone", "washi", "optics",
-            "neon-stage", "material-stage",
-        ];
+        var presets = Runtime.BackgroundPresetRenderer.Presets.Select(p => p.Name)
+            .Concat(["neon-stage", "material-stage"]);
 
         foreach (string preset in presets)
         {
@@ -323,16 +325,18 @@ public sealed class CliEndToEndTests : IDisposable
                 "-o", outDir,
                 "--json");
             Assert.True(preview.ExitCode == 0, $"preview failed for background '{preset}':\nSTDOUT:{preview.Stdout}\nSTDERR:{preview.Stderr}");
+            using var report = JsonDocument.Parse(preview.Stdout);
+            Assert.Equal(Runtime.BackgroundPresetRenderer.Canonical(preset), report.RootElement.GetProperty("background").GetString());
             string cover = Path.Combine(outDir, "cover.webp");
             Assert.True(File.Exists(cover), $"cover.webp missing for preset '{preset}'");
             Assert.True(new FileInfo(cover).Length > 0);
         }
 
-        // 两个旧名称都应复用 optics 的缓存，且六套纹理内容各不相同。
+        // 两个旧名称都应复用 optics 的缓存，各预设的内容互不相同。
         string[] textures = Directory.GetFiles(Path.Combine(cacheDir, "assets"), "*.png");
-        Assert.Equal(6, textures.Length);
+        Assert.Equal(Runtime.BackgroundPresetRenderer.Presets.Length, textures.Length);
         Assert.Contains(textures, path => Path.GetFileName(path).StartsWith("optics-320x180-", StringComparison.Ordinal));
-        Assert.Equal(6, textures.Select(path => Convert.ToHexString(
+        Assert.Equal(textures.Length, textures.Select(path => Convert.ToHexString(
             System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)))).Distinct().Count());
     }
 

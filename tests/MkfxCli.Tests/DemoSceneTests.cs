@@ -47,6 +47,51 @@ public sealed class DemoSceneTests : IDisposable
     }
 
     [Fact]
+    public async Task StarterStoresPreviewChoiceByPackageIdWithoutChangingVerificationOrOldScenarios()
+    {
+        var definition = await Init();
+        string path = Path.Combine(Sample, "verify.json");
+        var starter = VerifyConfigLoader.LoadFromFile(path, definition);
+        Assert.Equal("midnight-silk", starter.Fixture.Background);
+        string? chosen = starter.Variants[0].Preview?.Background;
+        Assert.Equal("lagoon", chosen);
+        string other = Path.Combine(_root, "Renamed");
+        Assert.Equal(0, InitCommand.Run([other, "--id", "author.sample", "--template", "visual", "--quiet"]));
+        var renamed = EffectPackageDefinition.Read(await EffectPackageStorage.ReadSupportedDirectoryAsync(Path.Combine(other, "package")));
+        var second = VerifyConfigLoader.LoadFromFile(Path.Combine(other, "verify.json"), renamed);
+        Assert.Equal(chosen, second.Variants[0].Preview?.Background);
+
+        await File.WriteAllTextAsync(path, """
+            { "fixture": { "background": "ember" }, "variants": [ { "name": "old" } ] }
+            """);
+        foreach (var config in new[] { VerifyConfigLoader.LoadFromFile(path, definition), VerifyConfigLoader.BuildAutomatic(definition) })
+            Assert.Null(Assert.Single(DemoScene.Expand(config.Fixture, config.Variants[0], null, 0)).Preview?.Background);
+    }
+
+    [Fact]
+    public void StarterChoicesReachAllLandscapesAndOnlyLandscapes()
+    {
+        var choices = Enumerable.Range(0, 512)
+            .Select(i => BackgroundPresetRenderer.StarterPreview($"demo.sample-{i}")).Distinct();
+        Assert.Equal(BackgroundPresetRenderer.Scenes.Select(scene => scene.Name).Order(), choices.Order());
+    }
+
+    public static IEnumerable<object[]> StarterScenes =>
+        BackgroundPresetRenderer.Scenes.Select(scene => new object[] { scene.Name });
+
+    [Theory]
+    [MemberData(nameof(StarterScenes))]
+    public void StarterScenesAreRepeatableAndCoverPortraitCanvases(string expected)
+    {
+        Assert.True(BackgroundPresetRenderer.TryNormalizePresetName(expected, out string name));
+        using var bitmap = BackgroundPresetRenderer.RenderBitmap(name, 89, 131);
+        Assert.Equal((89, 131), (bitmap.Width, bitmap.Height));
+        Assert.DoesNotContain(bitmap.Pixels, pixel => pixel.Alpha != 255);
+        using var second = BackgroundPresetRenderer.RenderBitmap(name, 89, 131);
+        Assert.True(bitmap.GetPixelSpan().SequenceEqual(second.GetPixelSpan()));
+    }
+
+    [Fact]
     public async Task AutomaticAndStarterScenariosSelectStaggeredDoubleAndCoverEachExit()
     {
         var definition = await Init();
