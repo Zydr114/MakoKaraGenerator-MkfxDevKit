@@ -68,7 +68,7 @@ internal static class DoctorCommand
         {
             ok = healthy,
             vulkanReady = vulkan.Available,
-            cliVersion = typeof(DoctorCommand).Assembly.GetName().Version?.ToString() ?? "0.1.0",
+            cliVersion = typeof(DoctorCommand).Assembly.GetName().Version?.ToString() ?? "0.2.0",
             engineVersion = ProductVersion.Current,
             sdkVersion = EffectPackageProfiles.V2.SdkVersion,
             os = RuntimeInformation.OSDescription,
