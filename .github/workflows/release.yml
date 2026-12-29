@@ -66,6 +66,8 @@ jobs:
           chmod +x "$ISO_DIR/mkfx"
           "$ISO_DIR/mkfx" --version
           "$ISO_DIR/mkfx" doctor --json
+          "$ISO_DIR/mkfx" api TextOutput.RequestReplacement --exact --json > "$ISO_DIR/api.json"
+          grep -q '"visuals.replacement"' "$ISO_DIR/api.json"
           for tpl in controller visual graph material hybrid; do
             "$ISO_DIR/mkfx" init "$ISO_DIR/pkg-$tpl" --template "$tpl" --json
             "$ISO_DIR/mkfx" check "$ISO_DIR/pkg-$tpl" --compile --strict --json
@@ -73,7 +75,9 @@ jobs:
           done
           "$ISO_DIR/mkfx" inspect "$ISO_DIR/dist/pkg-controller.mkfx" --json
           if "$ISO_DIR/mkfx" doctor --json | grep -q '"vulkanReady": true'; then
-            "$ISO_DIR/mkfx" verify "$ISO_DIR/pkg-controller" --backend vulkan -o "$ISO_DIR/out" --json
+            "$ISO_DIR/mkfx" verify "$ISO_DIR/pkg-controller" --backend vulkan --layout both --debug-overlay -o "$ISO_DIR/out" --json
+            test -s "$ISO_DIR/out/single/default-contact-sheet.png"
+            test -s "$ISO_DIR/out/double/default-contact-sheet.png"
           fi
 
       - name: Smoke test isolated single-file executable (Windows)
@@ -87,6 +91,10 @@ jobs:
           $Exe = Join-Path $IsoDir "mkfx.exe"
           & $Exe --version
           & $Exe doctor --json
+          $Api = & $Exe api TextOutput.RequestReplacement --exact --json | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $Api.results[0].contract.requires -notcontains "visuals.replacement") {
+            throw "Embedded SDK query failed"
+          }
           foreach ($tpl in @("controller", "visual", "graph", "material", "hybrid")) {
             $Pkg = Join-Path $IsoDir "pkg-$tpl"
             & $Exe init $Pkg --template $tpl --json
@@ -100,15 +108,15 @@ jobs:
         shell: bash
         run: |
           mkdir -p release/stage-linux
-          cp release/linux-x64/mkfx LICENSE third-party/noto-serif-cjk/OFL-1.1.txt release/stage-linux/
-          tar -czf release/mkfx-linux-x64.tar.gz -C release/stage-linux mkfx LICENSE OFL-1.1.txt
+          cp release/linux-x64/mkfx LICENSE release/linux-x64/third-party/ResourceHanRounded-OFL.txt release/stage-linux/
+          tar -czf release/mkfx-linux-x64.tar.gz -C release/stage-linux mkfx LICENSE ResourceHanRounded-OFL.txt
 
       - name: Package release archive (Windows)
         if: matrix.rid == 'win-x64'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path release/stage-win -Force | Out-Null
-          Copy-Item release/win-x64/mkfx.exe, LICENSE, third-party/noto-serif-cjk/OFL-1.1.txt release/stage-win/
+          Copy-Item release/win-x64/mkfx.exe, LICENSE, release/win-x64/third-party/ResourceHanRounded-OFL.txt release/stage-win/
           Compress-Archive -Path release/stage-win/* -DestinationPath release/mkfx-win-x64.zip -Force
 
       - name: Upload artifact

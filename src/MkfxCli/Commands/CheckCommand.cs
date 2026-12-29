@@ -178,6 +178,21 @@ internal static class CheckCommand
         if (definition.Controllers.Length == 0)
             return;
 
+        // 遵循引擎为每个控制器解析出的有效分支，仅校验实际启用的可选能力与回退输出。
+        foreach (var controller in definition.Controllers)
+        {
+            foreach (string target in new[] { "line", "cluster" })
+            {
+                string capability = target + ".opacity";
+                bool writes = controller.Outputs.Any(o => o.Kind == "StyleModulation" && o.Target == target);
+                if (writes && !controller.Capabilities.Contains(capability))
+                    errors.Add($"控制器 {controller.Id} 的 StyleModulation/{target} 输出缺少能力 '{capability}'。");
+                if (!writes && !definition.Requires.Contains(capability)
+                    && controller.Outputs.Any(o => o.Requires.Contains(capability)))
+                    errors.Add($"控制器 {controller.Id} 启用了可选能力 '{capability}'，但缺少 StyleModulation/{target} 输出。");
+            }
+        }
+
         // 汇总所有控制器导出声明的 (Kind, Target) 组合，避免等到工坊渲染才触发 UndeclaredPackageOutput
         var declaredOutputs = definition.Controllers
             .SelectMany(c => c.Outputs)
@@ -186,17 +201,37 @@ internal static class CheckCommand
 
         foreach (string cap in definition.Contents.Requires)
         {
+            if (cap == "visuals.replacement" && !definition.Contents.Requires.Contains("visuals.textSurface"))
+                errors.Add("visuals.replacement 必须同时声明 visuals.textSurface。");
+            if (cap == "graph.params.dynamic" && !declaredOutputs.Any(o =>
+                o.Kind == "ImageGraph" && o.Target is "tokenFamily" or "line" or "textMark" or "group"
+                || o.Kind == "StyleModulation" && o.Target is "tokenFamily" or "baseToken" or "textMark"))
+                errors.Add("graph.params.dynamic 需要 ImageGraph 图输出或 StyleModulation 材质输出。");
             (string kind, string[] targets)? expected = cap switch
             {
+                "transform.25d" => ("VisualTransform", ["tokenFamily", "baseToken", "line", "group", "cluster", "textMark"]),
+                "visuals.replacement" => ("VisualTransform", ["tokenFamily", "baseToken", "line", "cluster"]),
+                "visuals.textSurface" when definition.Contents.Requires.Contains("visuals.replacement") => null,
+                "visuals.textSurface" or "visuals.afterimages" => ("Overlay", ["canvas"]),
+                "geometry.deformer" => ("VisualTransform", ["tokenFamily", "baseToken", "cluster", "textMark"]),
+                "particles.sources.v2" or "particles.attachment" or "visuals.dynamicPath" or "visuals.mesh2d" or "visuals.ribbon" or "visuals.polyline" or "visuals.instances" or "visuals.layers.extended"
+                    => ("Overlay", ["canvas"]),
+                "material.layer.transient" => ("StyleModulation", ["tokenFamily", "baseToken", "textMark"]),
                 "cluster.affine" or "cluster.warp" => ("VisualTransform", ["cluster"]),
                 "line.affine" => ("VisualTransform", ["line"]),
                 "group.affine" => ("VisualTransform", ["group"]),
+                "cluster.opacity" => ("StyleModulation", ["cluster"]),
+                "line.opacity" => ("StyleModulation", ["line"]),
                 "group.opacity" => ("StyleModulation", ["group"]),
                 "mark.affine" or "mark.warp" => ("VisualTransform", ["textMark"]),
                 "token.affine" or "token.warp" => ("VisualTransform", ["tokenFamily", "baseToken"]),
                 "token.opacity" or "style.fill" or "style.stroke" or "style.shadow" or "style.glow" or "style.wipe" or "material.uniform"
+                    or "style.glow.transient" or "style.shadow.transient"
                     => ("StyleModulation", ["tokenFamily", "baseToken", "textMark"]),
                 "image.graph.group" => ("ImageGraph", ["group"]),
+                "image.graph.weight" => ("ImageGraph", ["tokenFamily", "line", "textMark", "group"]),
+                // 时间线是只读输入，不能据此要求控制器再声明一个写入目标。
+                "timeline.index" or "timeline.events.v2" => null,
                 _ => null,
             };
 

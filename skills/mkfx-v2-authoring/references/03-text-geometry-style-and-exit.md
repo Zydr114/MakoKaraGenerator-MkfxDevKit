@@ -1,8 +1,10 @@
-# SDK v2 几何/注音、文字变换/网格、样式外观、图绑定与行退场
+# 文字几何、样式与退场
 
-> 本文档由 `scripts/sync-sdk-docs.py` 自动从 `deps/MakoKaraGenerator-App/docs/style-reference/script-sdk-v2.md` 按专题同步切分。
+[SDK v2 首页](README.md) · [章节目录](script-sdk-v2.md) · [签名速查](08-api-signature-index.md)
 
----
+选择字族、底字或字簇，修改变换、扫字、描边与材质，处理退场副本。
+
+[7. 几何、注音与播放头](#7-几何注音与播放头) · [8. 文字变换与网格变形](#8-文字变换与网格变形) · [9. 填充、描边、阴影、辉光与扫字](#9-填充描边阴影辉光与扫字) · [10. 图绑定与材质参数](#10-图绑定与材质参数) · [11. 行退场](#11-行退场)
 
 ## 7. 几何、注音与播放头
 
@@ -36,6 +38,29 @@
 `TextClusterGeometrySample` 提供 `Target`、`OwnerTokens`、`Utf16Start`、`Utf16Length`、`Geometry`。`Target` 包括 `TokenId`、`BindingId`、`DrawUnitId`、`UnitIndex` 和可空的 `RubyId`。`RubyId` 有值时属于注音，否则属于基础字。
 
 字簇使用字体整形后的实际单元。`UnitIndex` 的编号范围为整行基础字或完整的一段注音；`OwnerTokens` 列出该单元关联的全部源元素，UTF-16 范围用于定位对应源文本，独立动画边界以实际字簇为准。独立动画先检查 `CanTransformIndependently`；共享连字可采用整行变换。基础字共享连字时，关联的注音字簇仍可按自身独立性参与动画。
+
+#### SDK 2.2 几何索引与选择器
+
+`frame.GeometryIndex` 和 `frame.Text` 指向同一只读视图，只在本次文字调用期间有效。每个采样时刻共享基础几何与排序结果，输出范围和退场进度仍按实例区分。`GetLineLoad(bindingId)` 查询装载，缺失时返回 `null`。`Get(target)`、`GetInkBounds`、`GetAdvanceBounds` 和 `GetBaseline` 返回目标的基础几何、墨迹框、排版框和基线起点。组几何使用原有 `GroupGeometry`。
+
+按行查询可用 `GetFamilies`、`ClustersInSourceOrder` 和 `ClustersInVisualOrder`。用 `GetRuby`、`GetChildren` 与 `GetParent` 查询归属，跨词连字没有唯一父目标，完整归属见 `OwnerTokens`。
+
+下面的 `Evaluate` 片段使用 `sdkVersion` 为 `2.10.0` 的清单，声明 `cluster.opacity`，输出为 `StyleModulation` 的 `cluster` 目标。
+
+```csharp
+foreach (var load in frame.LineLoads)
+{
+    var units = frame.Text.Select().InLoad(load.Line.BindingId)
+        .BaseOnly().WithInk().IndependentOnly().InVisualOrder();
+    for (int i = 0; i < units.Length; i++)
+    {
+        var t = Animation.Enter(frame.TimeUs, load.RevealTimeUs, durationMs: 500, delayMs: i * 40);
+        output.MultiplyOpacity(units[i].Target, Ease.OutCubic(t));
+    }
+}
+```
+
+`RubyOnly()` 只选注音，`WhereSinger(id)`、`ChorusOnly()`、`WherePhase(phase)` 按所属词元筛选，阶段包括 `Missing`、`Pending`、`Current` 与 `Sung`。视觉序按行内的排版横坐标从左向右，同坐标保留源序。需要源序时改用 `InSourceOrder()`。查询不扩大写范围。
 
 ### 7.3 行、标记和组
 
@@ -87,11 +112,11 @@ output.MultiplyOpacity(target, 0.8);
 
 `AppendTransform(TextTarget target, Affine2 localMatrix)` 在目标局部坐标追加矩阵。先写 A、再写 B，结果按 `B * A` 合成。父子层级由宿主统一组合。
 
-`MultiplyOpacity(TextTarget target, double factor)` 的因子位于 `[0,1]`，同一目标的多次写入累乘。字族、Base 与组可使用透明度；组按整体图层合成透明度。
+`MultiplyOpacity(TextTarget target, double factor)` 的因子位于 `[0,1]`，同一目标的多次写入累乘。字族和 Base 使用 `token.opacity`，组按整体图层合成透明度。SDK 2.2 的 `line.opacity` 作用于本次真实行装载的基础字和注音，`cluster.opacity` 只作用于指定整形单元。不可独立的共享连字不能逐簇修改，词元绑定也不能写整行。系数为 0 时该单元的阴影和辉光一起消失，邻字光晕不会被它挖空。
 
 ### 8.3 Warp
 
-`SetWarp(TextTarget target, GridWarp? value)` 设置目标的局部网格；`null` 表示关闭该目标的网格。不写该属性时沿用已有结果。同一层先网格、后仿射。
+`SetWarp(TextTarget target, GridWarp? value)` 设置目标的局部网格；`null` 表示关闭该目标的网格。不写该属性时沿用已有结果。同一层先网格、再执行按序追加的 [SDK 2.5 变形链](guide-deformation-and-drawing.md)、最后应用仿射。
 
 ```csharp
 var warp = new GridWarp(
@@ -120,6 +145,12 @@ output.SetWarp(target, warp);
 `TextGeometryMapping` 按源到父的顺序保存 `Steps`。步骤可为 `new TextGeometryMapping.Affine(matrix)` 或 `new TextGeometryMapping.Grid(warp)`。空步骤数组对应 `TextGeometryMapping.Identity`。
 
 `MapPoint` / `MapVectorAt` 读取完整结果。`MapRectangle(rectangle, budget = null)` 返回经网格分段后的边界顶点；`ProjectRectangle(rectangle, budget = null, cancellationToken = default)` 返回源顶点、目标顶点和三角索引组成的 `TextGeometryProjectionMesh`。结果的 `VertexCount` / `TriangleCount` 可用于自行绘制映射后的内容。`MaximumScale()` 查询映射中的最大缩放估计。
+
+### 8.5 平面投影、倒影与历史轨迹
+
+声明 `transform.25d`，在 Evaluate 对真实装载调用 `AppendTransform3D`、对组调用 `SetCamera`。相机域内按代表深度稳定排序，处于同一深度的平面保留原顺序。用最终几何的朝向与裁剪状态决定是否绘制装饰。
+
+声明 `visuals.textSurface` 和 Overlay 输出。在 EvaluateVisuals 通过 `frame.TextSurfaces.Get(target)` 读取当前着色表面，使用 `DrawTextSurface` 生成倒影。另声明 `geometry.history` 和 `visuals.afterimages` 后，可在 Declare 调用 `DeclareHistory(5, 36_000)`，再用 `DrawAfterimages` 将当前表面投到过去的几何。显式切镜用 `DeclareCut(timeUs)`，边界时刻属于新镜头。详见[回澜示例](guide-projection-and-afterimages.md)。
 
 ## 9. 填充、描边、阴影、辉光与扫字
 
@@ -150,9 +181,13 @@ output.SetGlow(target, TextState.Sung,
 | `MaterialValue.Gradient(gradient)` | 渐变 |
 | `MaterialValue.PackageExport(handle, parameters)` | 本包材质导出及其完整参数 |
 
-`SetStrokes(target, state, params StrokeValue[] strokes)` 整表替换一态的描边，顺序由内向外，0～4 层。`StrokeValue(widthPx, material, join = StrokeJoin.Round)` 的宽度为正逻辑像素，连接方式可选 `Miter`、`Round`、`Bevel`。包材质用于最内层描边。
+`SetStrokes(target, state, params StrokeValue[] strokes)` 整表替换一态的描边，顺序由内向外，0～4 层。`StrokeValue(widthPx, material, join = StrokeJoin.Round)` 的宽度为正逻辑像素，连接方式可选 `Miter`、`Round`、`Bevel`。每层可独立使用支持 stroke 区域的包材质。整表替换会清除该态各层之前的 uniform 覆盖。
+
+把固定的 `StrokeValue` 放入准备结果。单层可直接写 `output.SetStrokes(target, TextState.Both, data.Edge)`。多个目标共用相同层时，在目标循环外准备一份数组。宿主会为同一帧连续使用的相同层引用复用不可变快照，仍按每个目标和状态验证、计费。
 
 `output.SetStrokes(target, TextState.Both)` 设置空描边表。`SetShadow(..., null)` 和 `SetGlow(..., null)` 关闭对应效果。
+
+SDK 2.1 起，`AddGlow` 和 `CrossFadeGlow` 使用 `style.glow.transient`，`AddShadow` 使用 `style.shadow.transient`。这些临时贡献按权重叠加或交叉淡化。目标为字族、基础字或文字标记。可在 `Declare` 期用 `source.GlowSlot(id, maxBlurPx, maxSpreadPx, scope)` 固定范围，再通过 `output.Glow` 写入。`GlowScope.PerCluster`、`PerFamily`、`Shared` 控制轮廓合并方式，写入目标权限保持不变。
 
 ### 9.3 阴影与辉光默认值
 
@@ -223,7 +258,7 @@ output.SetWipe(target, new WipeValue(
 
 `StyleView` 包含 `Unsung`、`Sung`、`Opacity`、`Wipe`。每态的 `AppearanceView` 含 `Fill`、`Strokes`、`InnermostStroke?`、`Shadow?`、`Glow?`。
 
-`Material(slot)` 读取指定填充或最内层描边材质；`RequireSungSolidColor()` 适用于已知使用已唱纯色的效果。可通过 `MaterialValue.SolidMaterial`、`GradientMaterial`、`PackageMaterial` 模式匹配读取材质内容。
+`Material(slot)` 读取指定填充或描边层的材质，层不存在时返回 `null`；`RequireSungSolidColor()` 适用于已知使用已唱纯色的效果。可通过 `MaterialValue.SolidMaterial`、`GradientMaterial`、`PackageMaterial` 模式匹配读取材质内容。
 
 `AppearanceUpdate` / `StyleUpdate` 可用于在自己的只读值中组织外观修改：`Then` 按顺序组合，`StyleUpdate.Both` 设置两态，`Apply` 应用到基线，`ApplyMaterials` 应用材质部分。提交帧结果使用 `TextOutput` 的对应写入方法。
 
@@ -245,6 +280,8 @@ output.BindGraph(target, new GraphBindingValue(
 
 字族、行、标记使用 `image.graph`；组同时使用 `image.graph` 和 `image.graph.group`，并由工程或明确的节点绑定授予组范围。controller 与被引用图导出都声明对应的 `ImageGraph` 目标。当前脚本图使用 `ColorOnly`，其变换改变图像外观，文字几何与播放头继续由文字变换控制。
 
+SDK 2.1 起可额外声明 `image.graph.weight` 并调用 `var handle = output.AppendGraph(target, graph, weight)` 追加阶段，用 `output.SetGraphWeight(handle, weight)` 更新权重，范围为 [0, 1]。句柄只在当前调用中有效。
+
 ### 10.2 逐帧覆盖材质 uniform
 
 ```text
@@ -258,7 +295,7 @@ output.SetMaterialUniform(target, MaterialSlot.SungFill,
     frame.Resources.GetMaterial("ink"), "paint", "amount", UniformValue.Float(0.8));
 ```
 
-`MaterialSlot` 为 `UnsungFill`、`SungFill`、`UnsungStroke`、`SungStroke`。描边槽指该态最内层材质。目标可为字族、Base 或标记。
+`MaterialSlot` 的填充槽为 `UnsungFill`、`SungFill`。第 1 层（最内层）沿用 `UnsungStroke`、`SungStroke`。第 2～4 层依次使用 `UnsungStroke2`、`UnsungStroke3`、`UnsungStroke4` 和 `SungStroke2`、`SungStroke3`、`SungStroke4`。目标可为字族、Base 或标记。
 
 材质句柄、节点名、uniform 名、值类型和数组长度与实际材质定义对应。同名 uniform 后写覆盖；完整填充或描边材质替换会重建该槽的覆盖范围。覆盖属于当前帧。
 
@@ -279,7 +316,7 @@ output.SetMaterialUniform(target, MaterialSlot.SungFill,
 
 在包中设置 `lineExit.durationUs`，并在非零寿命时声明 `line.exit`。行隐藏后，宿主在 `[hide, hide + duration)` 保留退出副本；寿命范围为 0～3,000,000 微秒。
 
-`frame.LineLoads` 的每个 `TextLineLoad` 包含 `Line`、`Target`、`Phase`、`HideTimeUs?`、`ExitDurationUs`、`ExitProgress`。
+`frame.LineLoads` 的每个 `TextLineLoad` 包含 `Line`、`Target`、`Phase`、`RevealTimeUs`（2.2 起）、`HideTimeUs?`、`ExitDurationUs`、`ExitProgress`。
 
 | `Phase` | 几何与时钟 |
 | --- | --- |

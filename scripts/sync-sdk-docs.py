@@ -1,108 +1,62 @@
 #!/usr/bin/env python3
-"""将 Submodule 中的 script-sdk-v2.md 按专题切分为 Skill 按需参考文档。
-
-避免 Agent 一次性加载 167KB 大文档塞爆上下文；每当升级 deps/MakoKaraGenerator-App 后，
-运行本脚本即可零漂移同步 skills/mkfx-v2-authoring/references/。
-"""
+"""同步 App 的 SDK 专题与示例，保留 DevKit 独立维护的编写经验和 CLI 文档。"""
 from __future__ import annotations
 
-import re
-import sys
+import argparse
 from pathlib import Path
+import sys
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "deps" / "MakoKaraGenerator-App" / "docs" / "style-reference" / "script-sdk-v2.md"
+SOURCE = ROOT / "deps" / "MakoKaraGenerator-App" / "docs" / "style-reference"
 OUT_DIR = ROOT / "skills" / "mkfx-v2-authoring" / "references"
 
-GROUPS: list[tuple[str, str, list[int]]] = [
-    ("01-manifest-and-basics.md", "SDK v2 快速开始、时间/坐标/颜色、包清单、能力与参数", [1, 2, 3, 4]),
-    ("02-lifecycle-and-frame.md", "SDK v2 入口生命周期、准备数据与当前帧", [5, 6]),
-    ("03-text-geometry-style-and-exit.md", "SDK v2 几何/注音、文字变换/网格、样式外观、图绑定与行退场", [7, 8, 9, 10, 11]),
-    ("04-timeline-particles-visuals-svg.md", "SDK v2 时间线、粒子计划、晚期绘制与图片/SVG 资源", [12, 13, 14, 15]),
-    ("05-image-graph-shader-material.md", "SDK v2 图效果（ImageGraph）、SkSL 着色器与材质包格式", [16]),
-    ("06-audio-and-media-features.md", "SDK v2 音频分析与背景媒体特征", [17]),
-    ("07-limits-and-diagnostics.md", "SDK v2 规模上限、纯度分析诊断与常见运行错误", [18, 19]),
-    ("08-api-signature-index.md", "SDK v2 完整类型与成员签名速查（建议按类型名 grep 查阅）", [20, 21]),
-]
-
-SECTION_RE = re.compile(r"^## (\d+)\.\s+(.*)$")
-SUBSECTION_RE = re.compile(r"^### (20\.\d+\s+.*)$")
-TYPE_RE = re.compile(r"^#### ([A-Za-z0-9_<>`]+)\s*$")
-
-
-def build_signature_index(section_lines: list[str]) -> str:
-    """从第 20 节自动提取按分类分组的精确类型名速览，便于先查类名再按名 grep。"""
-    groups: list[tuple[str, list[str]]] = []
-    current_title: str | None = None
-    current_types: list[str] = []
-
-    for line in section_lines:
-        sub_match = SUBSECTION_RE.match(line.strip())
-        if sub_match:
-            if current_title is not None and current_types:
-                groups.append((current_title, current_types))
-            current_title = sub_match.group(1)
-            current_types = []
-            continue
-
-        type_match = TYPE_RE.match(line.strip())
-        if type_match and current_title is not None:
-            current_types.append(type_match.group(1).strip("`"))
-
-    if current_title is not None and current_types:
-        groups.append((current_title, current_types))
-
-    if not groups:
-        return ""
-
-    out = [
-        "## 快速类型名索引（先查准确类名，再按 `#### <类名>` grep）\n\n",
-    ]
-    for title, types in groups:
-        joined = "、".join(f"`{t}`" for t in types)
-        out.append(f"- **{title}**：{joined}\n")
-    out.append("\n---\n\n")
-    return "".join(out)
+# 仅同步作者参考。09、10 和其他 DevKit 专属文件不由 App 覆盖。
+TOPICS = (
+    "README.md",
+    "script-sdk-v2.md",
+    "01-manifest-and-basics.md",
+    "02-lifecycle-and-frame.md",
+    "03-text-geometry-style-and-exit.md",
+    "04-timeline-particles-visuals-svg.md",
+    "05-image-graph-shader-material.md",
+    "06-audio-and-media-features.md",
+    "07-limits-and-diagnostics.md",
+    "08-api-signature-index.md",
+)
 
 
 def main() -> int:
-    if not SOURCE.is_file():
-        print(f"找不到源文档：{SOURCE}", file=sys.stderr)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="只检查差异，不写文件")
+    args = parser.parse_args()
+
+    missing = [name for name in TOPICS if not (SOURCE / name).is_file()]
+    if missing:
+        print(f"App 子模块缺少 SDK 文档 {', '.join(missing)}", file=sys.stderr)
         return 1
 
-    lines = SOURCE.read_text(encoding="utf-8").splitlines(keepends=True)
-    header_meta = "".join(lines[:6]).strip()
+    guides = {path.name for path in SOURCE.glob("guide-*.md")}
+    stale = {path.name for path in OUT_DIR.glob("guide-*.md")} - guides
+    if stale:
+        print(f"请核对 App 中已移除或改名的示例 {', '.join(sorted(stale))}", file=sys.stderr)
+        return 1
 
-    sections: dict[int, list[str]] = {}
-    current_num: int | None = None
-    for line in lines:
-        match = SECTION_RE.match(line)
-        if match:
-            current_num = int(match.group(1))
-            sections[current_num] = [line]
-        elif current_num is not None:
-            sections[current_num].append(line)
+    changed = 0
+    for name in (*TOPICS, *sorted(guides)):
+        target = OUT_DIR / name
+        content = (SOURCE / name).read_text(encoding="utf-8").replace(
+            "](../../backend/", "](../../../deps/MakoKaraGenerator-App/backend/"
+        )
+        if target.is_file() and target.read_text(encoding="utf-8") == content:
+            continue
+        changed += 1
+        print(f"{'有差异' if args.check else '更新'} {target.relative_to(ROOT)}")
+        if not args.check:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
 
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    for filename, title, nums in GROUPS:
-        parts = [
-            f"# {title}\n\n",
-            "> 本文档由 `scripts/sync-sdk-docs.py` 自动从 `deps/MakoKaraGenerator-App/docs/style-reference/script-sdk-v2.md` 按专题同步切分。\n\n",
-            "---\n\n",
-        ]
-        if filename == "08-api-signature-index.md" and 20 in sections:
-            parts.append(build_signature_index(sections[20]))
-        for num in nums:
-            if num not in sections:
-                print(f"警告：源文档缺少第 {num} 节", file=sys.stderr)
-                continue
-            parts.append("".join(sections[num]).rstrip() + "\n\n")
-        target = OUT_DIR / filename
-        target.write_text("".join(parts).rstrip() + "\n", encoding="utf-8")
-        print(f"已生成：{target.relative_to(ROOT)} ({target.stat().st_size:,} bytes)")
-
-    print(f"同步完成（源头信息：{header_meta.splitlines()[2] if len(header_meta.splitlines()) > 2 else 'OK'}）")
-    return 0
+    print(f"检查了 {len(TOPICS) + len(guides)} 份 SDK 文档，发现 {changed} 处文件差异。")
+    return 1 if args.check and changed else 0
 
 
 if __name__ == "__main__":

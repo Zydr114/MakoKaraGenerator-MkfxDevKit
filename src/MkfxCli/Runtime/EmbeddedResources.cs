@@ -1,19 +1,13 @@
 using System.IO.Compression;
 using System.Reflection;
 using System.Security.Cryptography;
-using MakoKaraGenerator.Rendering.Skia;
+using MakoKaraGenerator.MkfxCli.Cli;
 
 namespace MakoKaraGenerator.MkfxCli.Runtime;
 
 internal static class EmbeddedResources
 {
     private const string ScriptRefsBundleResource = "MkfxCli.Assets.script-refs-bundle.zip";
-    private const string FontResource = "MkfxCli.Assets.NotoSerifCJK-Regular.ttc.br";
-    private const string CheckerboardResource = "MkfxCli.Assets.color-checkerboard-640x480.png";
-
-    private static readonly object FontLock = new();
-    private static ReadOnlyMemory<byte>? _cachedFontBytes;
-    private static IReadOnlyList<string>? _cachedFontFamilies;
     private static string? _cacheRootOverride;
 
     internal static void SetCacheRootOverride(string path)
@@ -115,77 +109,6 @@ internal static class EmbeddedResources
         return net10Dir;
     }
 
-    /// <summary>获取内嵌的完整 Noto Serif CJK 字体字节（懒加载 + 进程内缓存）。</summary>
-    internal static ReadOnlyMemory<byte> GetEmbeddedFontBytes()
-    {
-        lock (FontLock)
-        {
-            if (_cachedFontBytes is { } existing)
-                return existing;
-
-            using Stream? compressed = Assembly.GetExecutingAssembly().GetManifestResourceStream(FontResource);
-            if (compressed is null)
-                throw new InvalidOperationException($"内嵌字体资源缺失：{FontResource}");
-
-            using BrotliStream brotli = new(compressed, CompressionMode.Decompress);
-            using MemoryStream output = new();
-            brotli.CopyTo(output);
-            _cachedFontBytes = output.ToArray();
-            return _cachedFontBytes.Value;
-        }
-    }
-
-    internal static IReadOnlyList<string> GetEmbeddedFontFamilies()
-    {
-        lock (FontLock)
-        {
-            if (_cachedFontFamilies is not null)
-                return _cachedFontFamilies;
-            _cachedFontFamilies = SkiaTextLayoutEngine.ReadFixedFontFamilies(GetEmbeddedFontBytes());
-            return _cachedFontFamilies;
-        }
-    }
-
-    internal static string GetDefaultEmbeddedFontFamily(string preset)
-    {
-        var families = GetEmbeddedFontFamilies();
-        string preferred = preset.StartsWith("zh", StringComparison.OrdinalIgnoreCase)
-            ? "Noto Serif CJK SC"
-            : "Noto Serif CJK JP";
-        return families.FirstOrDefault(f => string.Equals(f, preferred, StringComparison.OrdinalIgnoreCase))
-            ?? families.FirstOrDefault()
-            ?? "Noto Serif CJK JP";
-    }
-
-    /// <summary>确保默认彩色棋盘格测试背景 PNG 落盘到用户缓存目录并返回路径。</summary>
-    internal static string EnsureCheckerboardBackgroundPath()
-    {
-        using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(CheckerboardResource);
-        if (stream is null)
-            throw new InvalidOperationException($"内嵌背景资源缺失：{CheckerboardResource}");
-
-        using MemoryStream buffer = new();
-        stream.CopyTo(buffer);
-        byte[] bytes = buffer.ToArray();
-        string hash = Convert.ToHexStringLower(SHA256.HashData(bytes))[..12];
-
-        string assetsDir = Path.Combine(GetUserCacheRoot(), "assets");
-        Directory.CreateDirectory(assetsDir);
-        string target = Path.Combine(assetsDir, $"color-checkerboard-640x480-{hash}.png");
-        if (!File.Exists(target))
-        {
-            string temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            File.WriteAllBytes(temp, bytes);
-            File.Move(temp, target, overwrite: true);
-        }
-        return target;
-    }
-
-    /// <summary>生成确定性的深色舞台渐变测试背景 PNG（适合人眼审美验收与市场预览）。</summary>
-    internal static string EnsureDarkStageBackgroundPath(int width, int height)
-        => BackgroundPresetRenderer.EnsurePresetPath("dark-stage", width, height);
-
-    /// <summary>按内置背景预设名称（不区分大小写，支持 material-stage 别名）生成确定性背景 PNG 并返回路径。</summary>
     internal static bool TryEnsurePresetBackgroundPath(string spec, int width, int height, out string path)
     {
         if (BackgroundPresetRenderer.TryNormalizePresetName(spec, out string canonical))
@@ -197,25 +120,26 @@ internal static class EmbeddedResources
         return false;
     }
 
-    internal static (string FamilyName, IReadOnlyList<ReadOnlyMemory<byte>> ExtraFonts) ResolveFont(string? fontOption, string fixturePreset)
+    // --background 的显式相对路径从当前目录开始。保留旧版相对配置目录的背景图。
+    internal static string? ResolveBackgroundOption(string? option, string? scenarioDirectory, CliOutput output)
     {
-        ReadOnlyMemory<byte> embedded = GetEmbeddedFontBytes();
-        if (string.IsNullOrWhiteSpace(fontOption) || string.Equals(fontOption, "embedded", StringComparison.OrdinalIgnoreCase))
-        {
-            return (GetDefaultEmbeddedFontFamily(fixturePreset), [embedded]);
-        }
+        if (string.IsNullOrWhiteSpace(option) || option.ToLowerInvariant() is "none" or "solid" or "checkerboard"
+            || BackgroundPresetRenderer.TryNormalizePresetName(option, out _)) return option;
+        var (path, warning) = ResolveFile(option, Directory.GetCurrentDirectory(), scenarioDirectory);
+        if (warning != null) output.Error(warning);
+        if (!File.Exists(path)) throw new CliUsageException($"找不到背景图片 {path}");
+        return path;
+    }
 
-        if (File.Exists(fontOption))
-        {
-            byte[] customBytes = File.ReadAllBytes(fontOption);
-            var families = SkiaTextLayoutEngine.ReadFixedFontFamilies(customBytes);
-            string family = families.FirstOrDefault()
-                ?? throw new InvalidDataException($"无法从字体文件读取字体族名：{fontOption}");
-            // 用户指定字体优先，内嵌 Noto Serif CJK 作为兜底
-            return (family, [customBytes, embedded]);
-        }
-
-        // 作为系统字体族名，仍携带内嵌字体兜底防止缺字
-        return (fontOption, [embedded]);
+    private static (string Path, string? Warning) ResolveFile(string input, string? preferred, string? legacy)
+    {
+        string path = Path.GetFullPath(input, preferred ?? Directory.GetCurrentDirectory());
+        if (Path.IsPathRooted(input) || preferred == null || legacy == null) return (path, null);
+        string fallback = Path.GetFullPath(input, legacy);
+        if (string.Equals(path, fallback, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
+            || !File.Exists(fallback)) return (path, null);
+        return File.Exists(path)
+            ? (path, $"警告：两个目录存在同名资源，采用 {path}，忽略 {fallback}。")
+            : (fallback, $"警告：未找到 {path}，按旧版路径规则采用 {fallback}。请更新配置或使用绝对路径。");
     }
 }

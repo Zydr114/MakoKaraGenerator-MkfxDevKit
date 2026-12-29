@@ -1,8 +1,10 @@
-# SDK v2 入口生命周期、准备数据与当前帧
+# 入口、准备数据与当前帧
 
-> 本文档由 `scripts/sync-sdk-docs.py` 自动从 `deps/MakoKaraGenerator-App/docs/style-reference/script-sdk-v2.md` 按专题同步切分。
+[SDK v2 首页](README.md) · [章节目录](script-sdk-v2.md) · [签名速查](08-api-signature-index.md)
 
----
+区分 `Declare` 和逐帧求值，查询源歌词、装载实例与演唱进度。
+
+[5. 入口与准备数据](#5-入口与准备数据) · [6. 源歌词、场景与当前帧](#6-源歌词场景与当前帧)
 
 ## 5. 入口与准备数据
 
@@ -136,7 +138,9 @@
 | --- | --- |
 | `Presentations` | 当前输出绑定内的文字和标记 |
 | `LineLoads` | 行的正常装载与退场阶段 |
-| `Geometry` | 各字族的基础几何 |
+| `Geometry` | 各字族的基础几何，保留原数组类型 |
+| `GeometryIndex`、`Text` | 2.2 起按目标查询基础几何和筛选字簇 |
+| `Events` | 2.2 起按订阅查询真实事件，需 `timeline.events.v2` |
 | `Clusters` | 当前真实字簇，按目标身份去重 |
 | `LineGeometry` | 行基础几何 |
 | `MarkGeometry` | 提示文字标记基础几何 |

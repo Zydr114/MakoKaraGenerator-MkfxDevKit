@@ -1,4 +1,5 @@
 using System.Reflection;
+using MakoKaraGenerator.Core.Effects;
 using MakoKaraGenerator.Core.Projects;
 using MakoKaraGenerator.MkfxCli.Cli;
 using MakoKaraGenerator.MkfxCli.Commands;
@@ -23,8 +24,8 @@ try
 
     if (effectiveArgs[0] is "-v" or "--version" or "version")
     {
-        string cliVer = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.1.0";
-        Console.WriteLine($"mkfx {cliVer} (MakoKaraGenerator Engine {ProductVersion.Current}, SDK 2.0.x)");
+        string cliVer = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.2.0";
+        Console.WriteLine($"mkfx {cliVer} (MakoKaraGenerator Engine {ProductVersion.Current}, SDK {EffectPackageProfiles.V2.SdkVersion})");
         return ExitCodes.Success;
     }
 
@@ -34,6 +35,7 @@ try
     return command switch
     {
         "doctor" => await DoctorCommand.RunAsync(subArgs, cts.Token).ConfigureAwait(false),
+        "api" => ApiCommand.Run(subArgs),
         "init" => InitCommand.Run(subArgs),
         "refresh" => RefreshCommand.Run(subArgs),
         "check" => await CheckCommand.RunAsync(subArgs, cts.Token).ConfigureAwait(false),
@@ -113,13 +115,15 @@ static void PrintRootHelp()
 {
     Console.WriteLine($"""
         mkfx — MakoKaraGenerator SDK v2 (.mkfx) 独立无头开发、验收、预览与打包工具链
-        引擎版本：{ProductVersion.Current} | 合同：packageVersion=3 / sdkVersion=2.0.x
+        引擎版本：{ProductVersion.Current} | 合同：packageVersion={EffectPackageProfiles.V2.PackageVersion} / sdkVersion={EffectPackageProfiles.V2.SdkVersion}
+        兼容 SDK {string.Join("、", EffectPackageProfiles.SupportedV2Profiles.Select(p => Version.Parse(p.SdkVersion).ToString(2) + ".x"))}
 
         用法：
           mkfx <command> [options]
 
         子命令：
           doctor     检查本机 Vulkan/CPU 后端、脚本 SDK 参考集、内嵌字体与 FFmpeg
+          api        离线查询 SDK 类型、成员、重载及对应清单声明（如 mkfx api RequestReplacement --json）
           init       生成合规 SDK v2 效果包骨架（controller / visual / graph / material / hybrid）
           refresh    刷新 manifest.json 中的 files[].sha256 并规范化格式
           check      静态闭包/合同校验（加 --compile 执行 Roslyn 纯度与资源准入编译）

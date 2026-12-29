@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace MakoKaraGenerator.MkfxCli.Tests;
 
@@ -22,18 +23,49 @@ public sealed class CliEndToEndTests : IDisposable
     }
 
     [Fact]
-    public async Task DoctorReportsHealthyEnvironmentAndEmbeddedNotoSerifCjk()
+    public async Task DoctorReportsHealthyEnvironmentAndEmbeddedResourceHanRounded()
     {
         var res = await RunCliAsync("doctor", "--json");
         Assert.Equal(0, res.ExitCode);
         using var doc = JsonDocument.Parse(res.Stdout);
         Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+        Assert.Equal("2.10.0", doc.RootElement.GetProperty("sdkVersion").GetString());
         Assert.True(doc.RootElement.GetProperty("scriptSdk").GetProperty("ready").GetBoolean());
         Assert.True(doc.RootElement.GetProperty("embeddedFont").GetProperty("ready").GetBoolean());
         var families = doc.RootElement.GetProperty("embeddedFont").GetProperty("families")
             .EnumerateArray().Select(e => e.GetString()).ToArray();
-        Assert.Contains("Noto Serif CJK JP", families);
-        Assert.Contains("Noto Serif CJK SC", families);
+        Assert.Equal(700, doc.RootElement.GetProperty("embeddedFont").GetProperty("weight").GetInt32());
+        Assert.Contains("Resource Han Rounded J", families);
+        Assert.Contains("Resource Han Rounded SC", families);
+        Assert.All(families, family => Assert.StartsWith("Resource Han Rounded ", family));
+    }
+
+    [Fact]
+    public async Task PaddedMeshCompilesStrictlyOnlyWithSdk210EvenWhenCached()
+    {
+        string target = Path.Combine(_tempRoot, "Bend");
+        Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller", "--flat")).ExitCode);
+        string source = Assert.Single(Directory.GetFiles(target, "*.cs", SearchOption.AllDirectories));
+        await File.AppendAllTextAsync(source, """
+
+            public static class Slices
+            {
+                public static Mesh2D Bend(Rect2 ink, Rect2 sample) =>
+                    Mesh.FragmentsPadded(ink, sample, 1, 1, ImmutableArray.Create(Affine2.Identity));
+            }
+            """);
+        string path = Path.Combine(target, "manifest.json");
+        var manifest = JsonNode.Parse(await File.ReadAllTextAsync(path))!.AsObject();
+        Assert.Equal("2.10.0", manifest["sdkVersion"]!.GetValue<string>());
+        Assert.Equal(0, (await RunCliAsync("refresh", target)).ExitCode);
+        var modern = await RunCliAsync("check", target, "--compile", "--strict", "--json");
+        Assert.True(modern.ExitCode == 0, modern.Stdout + modern.Stderr);
+        manifest = JsonNode.Parse(await File.ReadAllTextAsync(path))!.AsObject();
+        manifest["sdkVersion"] = "2.9.0";
+        await File.WriteAllTextAsync(path, manifest.ToJsonString());
+        var legacy = await RunCliAsync("check", target, "--compile", "--json");
+        Assert.Equal(1, legacy.ExitCode);
+        Assert.Contains("PackageProfileMismatch", legacy.Stdout);
     }
 
     [Theory]
@@ -64,6 +96,7 @@ public sealed class CliEndToEndTests : IDisposable
         using var inspectDoc = JsonDocument.Parse(inspect.Stdout);
         Assert.Equal("archive", inspectDoc.RootElement.GetProperty("sourceKind").GetString());
         Assert.Equal(3, inspectDoc.RootElement.GetProperty("packageVersion").GetInt32());
+        Assert.Equal("2.10.0", inspectDoc.RootElement.GetProperty("sdkVersion").GetString());
     }
 
     [Fact]
@@ -105,8 +138,14 @@ public sealed class CliEndToEndTests : IDisposable
         }
     }
 
-    [Fact]
-    public async Task TemplatesVerifyAndPreviewWhenVulkanAvailable()
+    // 单独报告各模板，避免将多次 GPU 编译与渲染合并计入同一条用例的超时。
+    [Theory]
+    [InlineData("controller")]
+    [InlineData("visual")]
+    [InlineData("graph")]
+    [InlineData("material")]
+    [InlineData("hybrid")]
+    public async Task TemplatesVerifyAndPreviewWhenVulkanAvailable(string template)
     {
         var doctor = await RunCliAsync("doctor", "--json");
         Assert.Equal(0, doctor.ExitCode);
@@ -115,32 +154,50 @@ public sealed class CliEndToEndTests : IDisposable
         if (!vulkanReady)
             return;
 
-        foreach (string template in new[] { "controller", "visual", "graph", "material", "hybrid" })
-        {
-            string target = Path.Combine(_tempRoot, $"Vulkan-{template}");
-            Assert.Equal(0, (await RunCliAsync("init", target, "--template", template)).ExitCode);
+        string target = Path.Combine(_tempRoot, $"Vulkan-{template}");
+        Assert.Equal(0, (await RunCliAsync("init", target, "--template", template)).ExitCode);
 
-            string verifyOut = Path.Combine(_tempRoot, $"verify-{template}");
-            string[] verifyArgs = template == "visual"
-                ? ["verify", target, "--backend", "vulkan", "--background", "dark-stage", "--focus-sheet", "-o", verifyOut, "--json"]
-                : ["verify", target, "--backend", "vulkan", "-o", verifyOut, "--json"];
-            var verify = await RunCliAsync(verifyArgs);
-            Assert.True(verify.ExitCode == 0, $"verify failed for {template}:\nSTDOUT:{verify.Stdout}\nSTDERR:{verify.Stderr}");
-            Assert.True(File.Exists(Path.Combine(verifyOut, "default-contact-sheet.png")));
-            if (template == "visual")
-            {
-                string expectedFocus = Path.Combine(verifyOut, "default-focus-sheet.png");
-                Assert.True(File.Exists(expectedFocus));
-                using var vdoc = JsonDocument.Parse(verify.Stdout);
-                Assert.Equal(expectedFocus, vdoc.RootElement.GetProperty("variants")[0].GetProperty("focusSheetPath").GetString());
-            }
+        string verifyOut = Path.Combine(_tempRoot, $"verify-{template}");
+        if (template == "controller")
+        {
+            string path = Path.Combine(target, "verify.json");
+            var legacy = JsonNode.Parse(File.ReadAllText(path))!;
+            legacy["fixture"]!["font"] = "./missing.ttf";
+            File.WriteAllText(path, legacy.ToJsonString());
+        }
+        string[] verifyArgs = template == "visual"
+            ? ["verify", target, "--backend", "vulkan", "--background", "dark-stage", "--focus-sheet", "-o", verifyOut, "--json"]
+            : ["verify", target, "--backend", "vulkan", "-o", verifyOut, "--json"];
+        var verify = await RunCliAsync(verifyArgs);
+        Assert.True(verify.ExitCode == 0, $"verify failed for {template}:\nSTDOUT:{verify.Stdout}\nSTDERR:{verify.Stderr}");
+        Assert.True(File.Exists(Path.Combine(verifyOut, "default-contact-sheet.png")));
+        using var vdoc = JsonDocument.Parse(verify.Stdout);
+        Assert.Equal("Resource Han Rounded J", vdoc.RootElement.GetProperty("variants")[0].GetProperty("font").GetString());
+        Assert.Equal(700, vdoc.RootElement.GetProperty("fontWeight").GetInt32());
+        Assert.Equal("embedded", vdoc.RootElement.GetProperty("fontSource").GetProperty("kind").GetString());
+        Assert.Equal("midnight-silk", vdoc.RootElement.GetProperty("variants")[0].GetProperty("background").GetString());
+        if (template == "visual")
+        {
+            string expectedFocus = Path.Combine(verifyOut, "default-focus-sheet.png");
+            Assert.True(File.Exists(expectedFocus));
+            Assert.Equal(expectedFocus, vdoc.RootElement.GetProperty("variants")[0].GetProperty("focusSheetPath").GetString());
         }
 
-        string previewTarget = Path.Combine(_tempRoot, "Vulkan-controller");
+        if (template != "controller") return;
+        Assert.Contains("已忽略 fixture.font", verify.Stderr);
         string previewOut = Path.Combine(_tempRoot, "preview-out");
-        var preview = await RunCliAsync("preview", previewTarget, "--backend", "vulkan", "--format", "webp", "-o", previewOut, "--json");
+        var preview = await RunCliAsync("preview", target, "--backend", "vulkan", "--format", "webp", "-o", previewOut,
+            "--font", "Old Family", "--json", "--quiet");
         Assert.True(preview.ExitCode == 0, $"preview failed:\nSTDOUT:{preview.Stdout}\nSTDERR:{preview.Stderr}");
         Assert.True(File.Exists(Path.Combine(previewOut, "cover.webp")));
+        using var starter = JsonDocument.Parse(File.ReadAllText(Path.Combine(target, "verify.json")));
+        using var rendered = JsonDocument.Parse(preview.Stdout);
+        Assert.Contains("已忽略 --font 和 fixture.font", preview.Stderr);
+        Assert.Contains("已忽略 --font 和 fixture.font", rendered.RootElement.GetProperty("fontSource").GetProperty("warning").GetString());
+        Assert.Equal("Resource Han Rounded J", rendered.RootElement.GetProperty("font").GetString());
+        Assert.Equal(700, rendered.RootElement.GetProperty("fontWeight").GetInt32());
+        Assert.Equal(starter.RootElement.GetProperty("variants")[0].GetProperty("preview").GetProperty("background").GetString(),
+            rendered.RootElement.GetProperty("background").GetString());
     }
 
     [Fact]
@@ -201,7 +258,7 @@ public sealed class CliEndToEndTests : IDisposable
               "packageId": "makokara.test.media-workshop",
               "name": "Media Workshop Test",
               "version": "1.0.0",
-              "sdkVersion": "2.0.0",
+              "sdkVersion": "2.10.0",
               "shaderProfile": "skia-ganesh-3.119.4-v2",
               "files": [
                 { "path": "src/MediaAdaptiveTest.cs", "role": "csharp", "sha256": "0000000000000000000000000000000000000000000000000000000000000000" },
@@ -253,6 +310,8 @@ public sealed class CliEndToEndTests : IDisposable
         var workshop = vdoc.RootElement.GetProperty("workshop");
         Assert.Equal(1, workshop.GetArrayLength());
         Assert.True(workshop[0].GetProperty("ok").GetBoolean());
+        Assert.Equal("Resource Han Rounded J", workshop[0].GetProperty("font").GetString());
+        Assert.Equal(700, workshop[0].GetProperty("fontWeight").GetInt32());
         Assert.Equal(150, workshop[0].GetProperty("opaqueFrames").GetInt32());
         Assert.Equal(150, workshop[0].GetProperty("transparentFrames").GetInt32());
     }
@@ -270,11 +329,8 @@ public sealed class CliEndToEndTests : IDisposable
         Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller")).ExitCode);
 
         string cacheDir = Path.Combine(_tempRoot, "bg-cache");
-        string[] presets =
-        [
-            "dark-stage", "neon-stage", "material-stage", "sunset-stage",
-            "aurora-stage", "sakura-stage", "prism-studio", "daylight-paper",
-        ];
+        var presets = Runtime.BackgroundPresetRenderer.Presets.Select(p => p.Name)
+            .Concat(["neon-stage", "material-stage"]);
 
         foreach (string preset in presets)
         {
@@ -289,14 +345,121 @@ public sealed class CliEndToEndTests : IDisposable
                 "-o", outDir,
                 "--json");
             Assert.True(preview.ExitCode == 0, $"preview failed for background '{preset}':\nSTDOUT:{preview.Stdout}\nSTDERR:{preview.Stderr}");
+            using var report = JsonDocument.Parse(preview.Stdout);
+            Assert.Equal(Runtime.BackgroundPresetRenderer.Canonical(preset), report.RootElement.GetProperty("background").GetString());
             string cover = Path.Combine(outDir, "cover.webp");
             Assert.True(File.Exists(cover), $"cover.webp missing for preset '{preset}'");
             Assert.True(new FileInfo(cover).Length > 0);
         }
 
-        // material-stage 应复用 neon-stage 缓存，不产生重复文件
-        Assert.True(File.Exists(Path.Combine(cacheDir, "assets", "neon-stage-320x180-v1.png")));
-        Assert.False(File.Exists(Path.Combine(cacheDir, "assets", "material-stage-320x180-v1.png")));
+        // 两个旧名称都应复用 optics 的缓存，各预设的内容互不相同。
+        string[] textures = Directory.GetFiles(Path.Combine(cacheDir, "assets"), "*.png");
+        Assert.Equal(Runtime.BackgroundPresetRenderer.Presets.Length, textures.Length);
+        Assert.Contains(textures, path => Path.GetFileName(path).StartsWith("optics-320x180-", StringComparison.Ordinal));
+        Assert.Equal(textures.Length, textures.Select(path => Convert.ToHexString(
+            System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)))).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task DebugLayersUseFrameInspectionWithoutChangingPixelChecksWhenVulkanAvailable()
+    {
+        var doctor = await RunCliAsync("doctor", "--json");
+        Assert.Equal(0, doctor.ExitCode);
+        using var environment = JsonDocument.Parse(doctor.Stdout);
+        if (!environment.RootElement.GetProperty("vulkanReady").GetBoolean()) return;
+
+        string target = Path.Combine(_tempRoot, "Demo");
+        Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller")).ExitCode);
+        string scenario = Path.Combine(target, "verify.json");
+        var config = JsonNode.Parse(await File.ReadAllTextAsync(scenario))!;
+        config["variants"]![0]!["timesMs"] = new JsonArray(3850);
+        await File.WriteAllTextAsync(scenario, config.ToJsonString());
+
+        string cleanDir = Path.Combine(_tempRoot, "clean");
+        string debugDir = Path.Combine(_tempRoot, "debug");
+        var clean = await RunCliAsync("verify", target, "-o", cleanDir, "--json");
+        var debug = await RunCliAsync("verify", target, "--layout", "both", "--debug-overlay", "-o", debugDir, "--json");
+        Assert.True(clean.ExitCode == 0, clean.Stdout + clean.Stderr);
+        Assert.True(debug.ExitCode == 0, debug.Stdout + debug.Stderr);
+        using var cleanDoc = JsonDocument.Parse(clean.Stdout);
+        using var debugDoc = JsonDocument.Parse(debug.Stdout);
+        var original = Assert.Single(cleanDoc.RootElement.GetProperty("variants").EnumerateArray());
+        Assert.Equal("double", original.GetProperty("layout").GetString());
+        var variants = debugDoc.RootElement.GetProperty("variants").EnumerateArray().ToDictionary(v => v.GetProperty("layout").GetString()!);
+        Assert.Equal(2, variants.Count);
+        foreach (string layout in new[] { "double", "single" })
+        {
+            var variant = variants[layout];
+            string sheet = Path.Combine(debugDir, layout, "default-contact-sheet.png");
+            Assert.Equal(sheet, variant.GetProperty("contactSheetPath").GetString());
+            Assert.True(File.Exists(sheet));
+            Assert.Equal(5, variant.GetProperty("debugLayers").GetArrayLength());
+            Assert.Equal(2, variant.GetProperty("frames").GetArrayLength());
+            foreach (var frame in variant.GetProperty("frames").EnumerateArray())
+            {
+                string image = frame.GetProperty("imagePath").GetString()!;
+                Assert.Equal(Path.Combine(debugDir, layout), Path.GetDirectoryName(image));
+                Assert.True(File.Exists(image));
+                string sidecar = frame.GetProperty("inspectionPath").GetString()!;
+                Assert.Equal(Path.ChangeExtension(image, ".inspection.json"), sidecar);
+                using var data = JsonDocument.Parse(await File.ReadAllTextAsync(sidecar));
+                Assert.Equal(layout, data.RootElement.GetProperty("layout").GetString());
+                Assert.Equal(3_850_000, data.RootElement.GetProperty("timeUs").GetInt64());
+                var inspection = data.RootElement.GetProperty("inspection");
+                Assert.True(inspection.GetProperty("prepared").GetBoolean());
+                Assert.Equal(layout == "double" ? 2 : 1, inspection.GetProperty("lines").GetArrayLength());
+                Assert.Contains(inspection.GetProperty("tokens").EnumerateArray(), t => t.GetProperty("ruby").GetArrayLength() > 0);
+                Assert.NotEmpty(inspection.GetProperty("cursors").EnumerateArray());
+                Assert.NotEmpty(inspection.GetProperty("effects").EnumerateArray());
+                if (layout == "double")
+                {
+                    var baseline = Assert.Single(original.GetProperty("frames").EnumerateArray(),
+                        f => f.GetProperty("mode").GetString() == frame.GetProperty("mode").GetString());
+                    Assert.Equal(baseline.GetProperty("changedPixels").GetInt64(), frame.GetProperty("changedPixels").GetInt64());
+                    Assert.False(baseline.TryGetProperty("inspectionPath", out _));
+                    Assert.NotEqual(File.ReadAllBytes(baseline.GetProperty("imagePath").GetString()!), File.ReadAllBytes(image));
+                }
+            }
+        }
+
+        string previewDir = Path.Combine(_tempRoot, "preview");
+        var preview = await RunCliAsync("preview", target, "--layout", "both", "--debug-layers", "ruby,cursors",
+            "--format", "webp", "-o", previewDir, "--json");
+        Assert.True(preview.ExitCode == 0, preview.Stdout + preview.Stderr);
+        using var previewDoc = JsonDocument.Parse(preview.Stdout);
+        var previews = previewDoc.RootElement.GetProperty("previews").EnumerateArray().ToDictionary(p => p.GetProperty("layout").GetString()!);
+        Assert.Equal(2, previews.Count);
+        foreach (string layout in new[] { "double", "single" })
+        {
+            string cover = Path.Combine(previewDir, layout, "cover.webp");
+            Assert.Equal(cover, previews[layout].GetProperty("coverPath").GetString());
+            Assert.True(File.Exists(cover));
+            Assert.Equal(["ruby", "cursors"], previews[layout].GetProperty("debugLayers").EnumerateArray().Select(x => x.GetString()));
+        }
+    }
+
+    [Fact]
+    public async Task DebugSequenceUsesTheSelectedWindowWithoutRequiringFfmpeg()
+    {
+        var doctor = await RunCliAsync("doctor", "--json");
+        Assert.Equal(0, doctor.ExitCode);
+        using var diagnostics = JsonDocument.Parse(doctor.Stdout);
+        if (!diagnostics.RootElement.GetProperty("vulkanReady").GetBoolean()) return;
+        string target = Path.Combine(_tempRoot, "Animation");
+        Assert.Equal(0, (await RunCliAsync("init", target, "--template", "visual")).ExitCode);
+        string output = Path.Combine(_tempRoot, "sequence");
+        var result = await RunCliAsync("preview", target, "--layout", "single", "--format", "png-seq",
+            "--debug-layers", "cursors", "--no-cover", "--start", "3s", "--duration", "400ms", "--fps", "5",
+            "--size", "320x180", "--transparent", "-o", output, "--json");
+        Assert.True(result.ExitCode == 0, result.Stdout + result.Stderr);
+        using var report = JsonDocument.Parse(result.Stdout);
+        var root = report.RootElement;
+        Assert.Equal(2, root.GetProperty("renderedFrames").GetInt32());
+        Assert.Equal(3000, root.GetProperty("startMs").GetInt32());
+        Assert.False(File.Exists(Path.Combine(output, "cover.webp")));
+        string frames = root.GetProperty("sequenceDir").GetString()!;
+        Assert.NotEqual(File.ReadAllBytes(Path.Combine(frames, "frame-0001.png")),
+            File.ReadAllBytes(Path.Combine(frames, "frame-0002.png")));
     }
 
     [Fact]
@@ -316,9 +479,9 @@ public sealed class CliEndToEndTests : IDisposable
         Assert.Contains("VisualTransform/cluster", failedCheck.Stdout);
 
         // 使用 JSON 节点准确添加 VisualTransform/cluster 输出声明
-        var node = System.Text.Json.Nodes.JsonNode.Parse(withClusterCap)!.AsObject();
+        var node = JsonNode.Parse(withClusterCap)!.AsObject();
         var outputs = node["exports"]![0]!["outputs"]!.AsArray();
-        outputs.Add(System.Text.Json.Nodes.JsonNode.Parse("""
+        outputs.Add(JsonNode.Parse("""
             { "id": "cluster_xf", "kind": "VisualTransform", "target": "cluster", "requires": [], "dependsOn": [] }
             """));
         await File.WriteAllTextAsync(manifestPath, node.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
@@ -326,6 +489,182 @@ public sealed class CliEndToEndTests : IDisposable
 
         var okCheck = await RunCliAsync("check", target, "--json");
         Assert.True(okCheck.ExitCode == 0, $"check should pass after declaring VisualTransform/cluster:\n{okCheck.Stdout}\n{okCheck.Stderr}");
+    }
+
+    [Theory]
+    [InlineData("line")]
+    [InlineData("cluster")]
+    public async Task CheckOpacityUsesOnlyActiveOutputsAndRequiresPermission(string target)
+    {
+        string package = Path.Combine(_tempRoot, "Optional");
+        Assert.Equal(0, (await RunCliAsync("init", package, "--template", "controller", "--flat")).ExitCode);
+        string file = Path.Combine(package, "manifest.json");
+        var manifest = JsonNode.Parse(await File.ReadAllTextAsync(file))!.AsObject();
+        var outputs = manifest["exports"]![0]!["outputs"]!.AsArray();
+        string capability = target + ".opacity";
+        var opacity = new JsonObject
+        {
+            ["id"] = "opacity", ["kind"] = "StyleModulation", ["target"] = target,
+            ["requires"] = new JsonArray(), ["dependsOn"] = new JsonArray(),
+        };
+        outputs.Add(opacity);
+        await File.WriteAllTextAsync(file, manifest.ToJsonString());
+        var denied = await RunCliAsync("check", package, "--json");
+        Assert.Equal(1, denied.ExitCode);
+        Assert.Contains(capability, denied.Stdout);
+
+        manifest["optionalRequires"] = new JsonArray(new JsonObject
+        {
+            ["capability"] = capability,
+            ["fallback"] = new JsonObject { ["kind"] = "authorBranch", ["outputs"] = new JsonArray("transform", "glow") },
+        });
+        opacity["requires"] = new JsonArray(capability);
+        await File.WriteAllTextAsync(file, manifest.ToJsonString());
+        Assert.Equal(0, (await RunCliAsync("check", package)).ExitCode);
+
+        opacity["target"] = "tokenFamily";
+        await File.WriteAllTextAsync(file, manifest.ToJsonString());
+        var wrongTarget = await RunCliAsync("check", package, "--json");
+        Assert.Equal(1, wrongTarget.ExitCode);
+        Assert.Contains("StyleModulation/" + target, wrongTarget.Stdout);
+
+        opacity["target"] = target;
+        manifest["sdkVersion"] = "2.1.0";
+        await File.WriteAllTextAsync(file, manifest.ToJsonString());
+        var retired = await RunCliAsync("check", package, "--json");
+        Assert.Equal(1, retired.ExitCode);
+        Assert.Contains("PackageProfileMismatch", retired.Stdout);
+    }
+
+    [Fact]
+    public async Task CheckAndVerifySdk22OpacityWithTimedRubyEvents()
+    {
+        string target = Path.Combine(_tempRoot, "Opacity");
+        Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller", "--flat")).ExitCode);
+
+        string manifestPath = Path.Combine(target, "manifest.json");
+        var manifest = JsonNode.Parse(await File.ReadAllTextAsync(manifestPath))!.AsObject();
+        manifest["requires"] = new JsonArray("cluster.opacity", "line.opacity", "timeline.events.v2");
+        var controller = manifest["exports"]![0]!;
+        var outputs = controller["outputs"]!.AsArray();
+        await File.WriteAllTextAsync(manifestPath, manifest.ToJsonString());
+
+        var missing = await RunCliAsync("check", target, "--json");
+        Assert.Equal(1, missing.ExitCode);
+        Assert.Contains("StyleModulation/cluster", missing.Stdout);
+        Assert.Contains("StyleModulation/line", missing.Stdout);
+
+        outputs.Clear();
+        foreach (string name in new[] { "cluster", "line" })
+            outputs.Add(new JsonObject
+            {
+                ["id"] = name + "_opacity", ["kind"] = "StyleModulation", ["target"] = name,
+                ["requires"] = new JsonArray(), ["dependsOn"] = new JsonArray(),
+            });
+        await File.WriteAllTextAsync(manifestPath, manifest.ToJsonString());
+        string entryType = controller["entryType"]!.GetValue<string>();
+        await File.WriteAllTextAsync(Path.Combine(target, "src", entryType + ".cs"), $$"""
+            using MakoKaraGenerator.Scripting;
+            using MakoKaraGenerator.Scripting.V2;
+
+            public sealed record Data(FrameEventFilter Ruby) : PreparedEffect;
+            public sealed class {{entryType}} : IPureKaraokeEffect<Data>
+            {
+                public Data Declare(DeclareContext source) => new(new(FrameEventKind.RubyStarted));
+
+                public void Evaluate(in TextFrame frame, Data data, TextOutput output)
+                {
+                    if (frame.Events.Previous(data.Ruby) is null) return;
+                    foreach (var load in frame.LineLoads)
+                        output.MultiplyOpacity(load.Target, .8);
+                    foreach (var cluster in frame.Clusters)
+                        if (cluster.Geometry.CanTransformIndependently)
+                            output.MultiplyOpacity(cluster.Target, .6);
+                }
+            }
+            """);
+        Assert.Equal(0, (await RunCliAsync("refresh", target)).ExitCode);
+        var check = await RunCliAsync("check", target, "--compile", "--strict", "--json");
+        Assert.True(check.ExitCode == 0, $"check failed:\n{check.Stdout}\n{check.Stderr}");
+
+        var doctor = await RunCliAsync("doctor", "--json");
+        Assert.Equal(0, doctor.ExitCode);
+        using var environment = JsonDocument.Parse(doctor.Stdout);
+        if (!environment.RootElement.GetProperty("vulkanReady").GetBoolean())
+            return;
+
+        var verified = await RunCliAsync("verify", target, "--backend", "vulkan", "--variant", "with-ruby", "--no-images", "--json");
+        Assert.True(verified.ExitCode == 0, $"verify failed:\n{verified.Stdout}\n{verified.Stderr}");
+        using var report = JsonDocument.Parse(verified.Stdout);
+        var variant = Assert.Single(report.RootElement.GetProperty("variants").EnumerateArray());
+        Assert.Equal("with-ruby", variant.GetProperty("name").GetString());
+        Assert.True(variant.GetProperty("normalChangedPixels").GetInt64() > 0);
+        Assert.True(variant.GetProperty("transparentChangedPixels").GetInt64() > 0);
+    }
+
+    [Theory]
+    [InlineData("graph.params.dynamic")]
+    [InlineData("visuals.dynamicPath")]
+    [InlineData("visuals.mesh2d")]
+    [InlineData("visuals.polyline")]
+    [InlineData("visuals.ribbon")]
+    [InlineData("visuals.instances")]
+    [InlineData("visuals.layers.extended")]
+    [InlineData("material.layer.transient")]
+    [InlineData("particles.sources.v2")]
+    [InlineData("particles.attachment")]
+    [InlineData("visuals.textSurface")]
+    [InlineData("visuals.replacement")]
+    [InlineData("visuals.afterimages")]
+    [InlineData("transform.25d")]
+    public async Task CheckRejectsMissingEffectOutput(string capability)
+    {
+        string target = Path.Combine(_tempRoot, "Dynamic");
+        Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller", "--flat")).ExitCode);
+        string path = Path.Combine(target, "manifest.json");
+        var manifest = JsonNode.Parse(await File.ReadAllTextAsync(path))!.AsObject();
+        manifest["requires"] = new JsonArray("token.affine", capability);
+        var outputs = manifest["exports"]![0]!["outputs"]!.AsArray();
+        if (capability == "visuals.replacement") manifest["requires"]!.AsArray().Add("visuals.textSurface");
+        outputs.RemoveAt(capability is "transform.25d" or "visuals.replacement" ? 0 : 1);
+        await File.WriteAllTextAsync(path, manifest.ToJsonString());
+        var missing = await RunCliAsync("check", target, "--json");
+        Assert.Equal(1, missing.ExitCode);
+        Assert.Contains(capability, missing.Stdout);
+    }
+
+    [Fact]
+    public async Task CheckRejectsSdk21TransientAndWeightedWritesWithoutOutputs()
+    {
+        string target = Path.Combine(_tempRoot, "MissingOutputs");
+        Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller", "--flat")).ExitCode);
+        string path = Path.Combine(target, "manifest.json");
+        var manifest = JsonNode.Parse(await File.ReadAllTextAsync(path))!.AsObject();
+        manifest["requires"] = new JsonArray("token.affine", "style.glow.transient", "style.shadow.transient", "image.graph", "image.graph.weight");
+        manifest["exports"]![0]!["outputs"]!.AsArray().RemoveAt(1);
+        await File.WriteAllTextAsync(path, manifest.ToJsonString());
+
+        var missing = await RunCliAsync("check", target, "--json");
+        Assert.Equal(1, missing.ExitCode);
+        Assert.Contains("style.glow.transient", missing.Stdout);
+        Assert.Contains("style.shadow.transient", missing.Stdout);
+        Assert.Contains("image.graph.weight", missing.Stdout);
+    }
+
+    [Fact]
+    public async Task VerifyRejectsInvalidShutterBeforeRendering()
+    {
+        string target = Path.Combine(_tempRoot, "Shutter");
+        Assert.Equal(0, (await RunCliAsync("init", target, "--template", "controller")).ExitCode);
+        foreach (string invalid in new[] { """{"sampleCount":17}""", """{"samplePattern":"Random"}""",
+            """{"shutterAngle":-1}""", """{"enabled":"false"}""", """{"samples":4}""" })
+        {
+            await File.WriteAllTextAsync(Path.Combine(target, "verify.json"),
+                "{\"canvas\":{\"motionBlur\":" + invalid + "}}");
+            var result = await RunCliAsync("verify", target, "--no-images", "--json");
+            Assert.NotEqual(0, result.ExitCode);
+            Assert.Contains("canvas.motionBlur", result.Stdout + result.Stderr);
+        }
     }
 
     [Fact]
@@ -344,7 +683,7 @@ public sealed class CliEndToEndTests : IDisposable
         await File.WriteAllTextAsync(verifyPath, """
             {
               "schemaVersion": 1,
-              "canvas": { "width": 640, "height": 360, "fps": 30 },
+              "canvas": { "width": 640, "height": 360, "fps": 30, "motionBlur": { "enabled": true, "sampleCount": 4 } },
               "fixture": {
                 "preset": "ja-standard",
                 "background": "dark-stage",
@@ -392,6 +731,7 @@ public sealed class CliEndToEndTests : IDisposable
             StartInfo = new ProcessStartInfo("dotnet")
             {
                 RedirectStandardOutput = true,
+                StandardOutputEncoding = System.Text.Encoding.UTF8,
                 RedirectStandardError = true,
                 UseShellExecute = false,
                 CreateNoWindow = true,

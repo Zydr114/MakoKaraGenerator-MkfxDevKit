@@ -20,10 +20,10 @@ internal static class VerifyCommand
     private static readonly HashSet<string> Flags =
     [
         "contact-sheet", "no-contact-sheet", "focus-sheet", "no-images", "only-contact-sheet",
-        "workshop", "all-exports", "allow-zero-diff", "strict",
-        "json", "quiet", "verbose", "help",
+        "workshop", "all-exports", "all-material-slots", "allow-zero-diff", "strict",
+        "debug-overlay", "json", "quiet", "verbose", "help",
     ];
-    private static readonly HashSet<string> ValueOptions = ["scenario", "variant", "backend", "background", "font", "output"];
+    private static readonly HashSet<string> ValueOptions = ["layout", "debug-layers", "scenario", "variant", "backend", "background", "font", "material-slot", "output"];
 
     internal static async Task<int> RunAsync(string[] args, CancellationToken cancellationToken)
     {
@@ -34,12 +34,15 @@ internal static class VerifyCommand
             Console.WriteLine($"""
                 用法：mkfx verify <效果包目录> [选项]
 
-                对效果包执行全链路准入验证：目录闭包 -> .mkfx 往返 -> Roslyn/资源编译 -> GPU/CPU 渲染与像素变化核验。
+                对效果包执行全链路准入验证：目录闭包 -> .mkfx 往返 -> Roslyn/资源编译 -> Vulkan 渲染与像素变化核验。
                   --scenario <verify.json>  显式指定验收配置（省略时自动探测包旁 verify.json 或从 manifest 自动推导）
                   --variant <名称,...>       仅运行指定变体（逗号分隔）
-                  --backend <vulkan|cpu>    渲染后端（默认 vulkan）
-                  --background <预设|路径>  临时覆盖背景（dark-stage / neon-stage / sunset-stage / aurora-stage / sakura-stage / prism-studio / daylight-paper / checkerboard / solid / 图片路径）
-                  --font <路径|字体族名>     指定字体文件或系统族名（默认使用内嵌完整 Noto Serif CJK）
+                  --layout <double|single|both>  交错双行（默认）、居中单行，或分目录输出两套
+                  --debug-overlay           显示工坊调试层，差异仍按原图计算。单帧另存检查 JSON
+                  --debug-layers <列表>      只画指定层，逗号分隔 clusters,ruby,cursors,particles,effects
+                  --backend <vulkan|cpu>    渲染后端（默认 vulkan，SDK v2 效果要求 Vulkan）
+                  --background <预设|路径>  临时覆盖背景（见下方列表）
+                  --font <旧值>              仅为兼容保留，统一使用内置 Resource Han Rounded 700
                   --contact-sheet           生成 normal+transparent 关键帧拼图（默认开启）
                   --no-contact-sheet        关闭关键帧拼图
                   --focus-sheet             额外生成深底自动裁切放大特写拼图（*-focus-sheet.png，便于检视辉光/波纹/Ruby 细节）
@@ -47,27 +50,32 @@ internal static class VerifyCommand
                   --no-images               不输出任何图片文件
                   --workshop                额外运行官方工坊 {ScriptSampleValidator.TotalFrames} 帧（{ScriptSampleValidator.FramesPerOutput} 普通 + {ScriptSampleValidator.FramesPerOutput} 透明）严苛验证
                   --all-exports             与 --workshop 联用，对包内全部导出执行工坊验证（默认仅验证主导出）
+                  --all-material-slots      与 --workshop 联用，逐一验证各材质导出的所有受支持槽位（默认仅首槽位）
+                  --material-slot <槽位,...> 与 --workshop 联用，指定各材质导出要逐一验证的槽位（可重复，与上项互斥）
+                                            {MaterialSlotSelection.Names}
+                                            fill 选两态填充。工坊 stroke 指未唱首层，已唱首层用 sungStroke。
                   --allow-zero-diff         允许与基准逐像素相同（默认零变化判为失败）
                   --strict                  将编译器 Warning 视为失败
                   -o, --output <目录>       验证图片输出目录（默认 ./out/<包名>）
                   --json                    输出结构化 JSON 报告
 
+                场景实例订阅（verify.json 中 variants[].subscription）：
+                  project（默认）读取完整工程，branch 读取首个歌词分支，boundSources 仅读取绑定来源。
+                  binding 独立控制写入范围，可选 project、branch、lines（首行）或 tokens（首词元）。
+
+                场景材质槽位（verify.json 中 variants[].materialSlots）：
+                  材质变体同时挂载所列槽位。为兼容已有场景，stroke 覆盖两态首层，unsungStroke 仅未唱首层。
+                  stroke2 至 stroke4 指未唱第 2 至 4 层，sungStroke 至 sungStroke4 指已唱第 1 至 4 层。
+
                 内置测试预设（verify.json 中 fixture.preset）：
-                  ja-standard      默认 6 行日语（line-0 2000..5000ms 每字 500ms，line-1 5000..8000ms，Reveal=起点 / Hide=终点）
+                  tori             默认春日向逐字注音，交错双行用第 1、2 行，居中单行用第 3 行
+                  ja-standard      旧版 6 行日语（line-0 2000..5000ms 每字 500ms，line-1 5000..8000ms，Reveal=起点 / Hide=终点）
                   ja-ruby          在 ja-standard 基础上附带分段/未分段/单段日语注音（也可在任意变体设 "ruby": true）
-                  zh-workshop      6 行简体中文歌词（2000..20000ms，自动切 Noto Serif CJK SC，支持拼音 Ruby）
+                  zh-workshop      6 行简体中文歌词（2000..20000ms，使用资源圆体 SC，支持拼音 Ruby）
                   repeated-chorus  跨 5 行重复词素「光」，用于测试时间线重复计数效果
 
-                内置背景（fixture.background / preview.background）：
-                  checkerboard     高反差彩色棋盘格（默认技术验证底，适合检查折射与半透明边缘）
-                  dark-stage       深蓝微渐变舞台底（默认预览底，适合通用与浅色辉光）
-                  neon-stage       深蓝紫交叉霓虹激光与散景环（别名 material-stage，适合金属箔、玻璃折射、赛博/高潮）
-                  sunset-stage     暮紫酒红至暖琥珀斜向追光（适合抒情副歌、火焰、暖金流光）
-                  aurora-stage     午夜深青流动极光与星尘（适合水波、冰晶、星尘、治愈系）
-                  sakura-stage     靛蓝暮紫过渡柔粉樱霞（适合日系 OP/ED、樱花、柔光与抒情）
-                  prism-studio     中性暗石墨色散棱镜测棚（零色偏，适合客观验收色散、毛玻璃与 media.features）
-                  daylight-paper   暖白至晴空浅蓝晨光纸底（浅色背景，适合水墨、手写、深色描边与亮底适应性）
-                  solid            纯深色底（#141A2C），或指定任意本地图片路径
+                内置背景（variants[].background 优先于 fixture.background，验证忽略 preview.background）
+                {BackgroundPresetRenderer.Help}
                 """);
             return ExitCodes.Success;
         }
@@ -82,13 +90,20 @@ internal static class VerifyCommand
         if (backend is not ("vulkan" or "cpu"))
             throw new CliUsageException($"不支持的渲染后端：{backend}（仅支持 vulkan 或 cpu）。");
 
+        using var overlay = InspectionOverlay.Parse(parsed);
+        var layout = DemoScene.ParseLayout(parsed.GetOption("layout"));
         bool noImages = parsed.HasFlag("no-images");
+        if (noImages && overlay != null)
+            throw new CliUsageException("--no-images 无法输出调试叠加层。");
         bool writeContactSheet = !noImages && !parsed.HasFlag("no-contact-sheet");
         bool writeFocusSheet = !noImages && parsed.HasFlag("focus-sheet");
         bool writeIndividualFrames = !noImages && !parsed.HasFlag("only-contact-sheet");
-        string? backgroundOpt = parsed.GetOption("background");
         bool runWorkshop = parsed.HasFlag("workshop");
         bool allExports = parsed.HasFlag("all-exports");
+        bool allMaterialSlots = parsed.HasFlag("all-material-slots");
+        var materialSlots = parsed.GetOptions("material-slot");
+        if (!runWorkshop && (allExports || allMaterialSlots || materialSlots.Count != 0))
+            throw new CliUsageException("--all-exports、--all-material-slots 或 --material-slot 需要与 --workshop 联用。");
         bool allowZeroDiff = parsed.HasFlag("allow-zero-diff");
         bool strict = parsed.HasFlag("strict");
 
@@ -98,6 +113,8 @@ internal static class VerifyCommand
 
         string outDir = Path.GetFullPath(parsed.GetOption("output")
             ?? Path.Combine(Directory.GetCurrentDirectory(), "out", resolved.DisplayName));
+
+        if (overlay != null && parsed.GetOption("output") == null) outDir = Path.Combine(outDir, "debug");
 
         string refsDir = EmbeddedResources.EnsureScriptRefsDirectory();
         string cacheDir = Path.Combine(EmbeddedResources.GetUserCacheRoot(), "script-cache");
@@ -127,6 +144,10 @@ internal static class VerifyCommand
         var contents = await EffectPackageStorage.ReadSupportedDirectoryAsync(resolved.PackageDir, cancellationToken: cancellationToken).ConfigureAwait(false);
         var definition = EffectPackageDefinition.Read(contents, cancellationToken);
 
+        var workshopSamples = runWorkshop
+            ? MaterialSlotSelection.Workshop(definition, allExports, allMaterialSlots, materialSlots)
+            : [];
+
         // .mkfx 归档往返校验
         string tempArchive = Path.Combine(cacheDir, resolved.DisplayName + "." + Guid.NewGuid().ToString("N") + ".verify.mkfx");
         try
@@ -154,22 +175,28 @@ internal static class VerifyCommand
         if (selectedVariants.Length == 0)
             throw new CliUsageException($"没有匹配到任何验证变体（可用：{string.Join(", ", config.Variants.Select(v => v.Name))}）。");
 
-        string? fontOpt = parsed.GetOption("font") ?? config.Fixture.Font;
-        var (defaultFontFamily, extraFonts) = EmbeddedResources.ResolveFont(fontOpt, config.Fixture.Preset);
+        var fontSource = DevKitFont.ReportOptions(parsed.GetOption("font"), config.Fixture.Font, output);
+        string defaultFontFamily = DevKitFont.FamilyFor(config.Fixture.Preset);
+
+        string? backgroundOpt = EmbeddedResources.ResolveBackgroundOption(parsed.GetOption("background"), config.BaseDirectory, output);
 
         // 3. 逐变体渲染与像素核验
         output.Info($"[2/3 场景渲染] backend={backend}  变体={selectedVariants.Length}  字体={defaultFontFamily}");
         List<object> variantReports = [];
         bool anyFailed = false;
 
-        foreach (var variant in selectedVariants)
+        var scenes = selectedVariants.SelectMany(v =>
+            DemoScene.Expand(config.Fixture, v, layout, contents.LineExitDurationUs)).ToArray();
+        bool split = scenes.Select(v => v.Layout).Distinct().Count() > 1;
+        foreach (var variant in scenes)
         {
+            string sceneDir = split ? Path.Combine(outDir, variant.Layout!) : outDir;
             cancellationToken.ThrowIfCancellationRequested();
-            string label = $"{resolved.DisplayName}/{variant.Name}";
+            string label = $"{resolved.DisplayName}/{variant.Name} · {variant.Layout}";
+            if (overlay != null) label += " · DEBUG";
+            string background = BackgroundPresetRenderer.Canonical(backgroundOpt ?? variant.BackgroundOverride ?? config.Fixture.Background);
             string preset = variant.PresetOverride ?? config.Fixture.Preset;
-            string fontFamily = string.IsNullOrWhiteSpace(fontOpt) || string.Equals(fontOpt, "embedded", StringComparison.OrdinalIgnoreCase)
-                ? EmbeddedResources.GetDefaultEmbeddedFontFamily(preset)
-                : defaultFontFamily;
+            string fontFamily = DevKitFont.FamilyFor(preset);
 
             output.Info($"== 渲染 {label} ({variant.Mount}:{variant.ExportId})");
             List<string> variantErrors = [];
@@ -183,16 +210,16 @@ internal static class VerifyCommand
 
             try
             {
-                var baseline = FixtureFactory.CreateBaselineProject(config, variant, fontFamily, backgroundOverride: backgroundOpt);
+                var baseline = FixtureFactory.CreateBaselineProject(config, variant, backgroundOverride: background, warn: output.Error);
                 var project = FixtureFactory.ApplyVariant(baseline, contents, variant);
 
                 foreach (bool transparent in new[] { false, true })
                 {
                     string mode = transparent ? "transparent" : "normal";
                     var effectFrames = await FixtureFactory.RenderFramesAsync(
-                        compiler, videos, backend, extraFonts, project, variant.TimesUs, transparent, graphPixelChecks: true, cancellationToken).ConfigureAwait(false);
+                        compiler, videos, backend, project, variant.TimesUs, transparent, graphPixelChecks: true, cancellationToken, inspect: overlay != null).ConfigureAwait(false);
                     var refFrames = await FixtureFactory.RenderFramesAsync(
-                        compiler, videos, backend, extraFonts, baseline, variant.TimesUs, transparent, graphPixelChecks: true, cancellationToken).ConfigureAwait(false);
+                        compiler, videos, backend, baseline, variant.TimesUs, transparent, graphPixelChecks: true, cancellationToken).ConfigureAwait(false);
 
                     long modeDiff = 0;
                     for (int idx = 0; idx < effectFrames.Count; idx++)
@@ -201,12 +228,21 @@ internal static class VerifyCommand
                         long diff = FixtureFactory.CountChangedPixels(frame.Pixels, refFrames[idx].Pixels);
                         modeDiff += diff;
 
+                        // 先做无标记画面的像素验证，再对输出副本绘制。基准帧永远不参与绘图。
+                        overlay?.Draw(frame.Pixels, frame.Width, frame.Height, frame.Inspection);
                         string? imagePath = null;
+                        string? inspectionPath = null;
                         if (writeIndividualFrames)
                         {
                             string fileName = $"{variant.Name}-{mode}-{frame.TimeUs / 1000:D5}ms.png";
-                            imagePath = Path.Combine(outDir, fileName);
+                            imagePath = Path.Combine(sceneDir, fileName);
                             FixtureFactory.WritePng(imagePath, frame.Width, frame.Height, frame.Pixels);
+                            if (frame.Inspection is { } inspection)
+                            {
+                                inspectionPath = Path.ChangeExtension(imagePath, ".inspection.json");
+                                File.WriteAllBytes(inspectionPath, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
+                                    new { frame.TimeUs, mode, variant.Layout, inspection }, RenderFrameInspection.JsonOptions));
+                            }
                         }
 
                         if (transparent) transparentSheet.Add(new(frame, diff));
@@ -222,6 +258,8 @@ internal static class VerifyCommand
                             hasError = frame.HasError,
                             diagnostics = frame.Codes,
                             imagePath,
+                            inspectionPath,
+                            prepared = frame.Inspection?.Prepared,
                         });
 
                         if (frame.HasError)
@@ -237,7 +275,7 @@ internal static class VerifyCommand
 
                 if (writeContactSheet && (normalSheet.Count > 0 || transparentSheet.Count > 0))
                 {
-                    contactSheetPath = Path.Combine(outDir, $"{variant.Name}-contact-sheet.png");
+                    contactSheetPath = Path.Combine(sceneDir, $"{variant.Name}-contact-sheet.png");
                     string subtitle = $"backend={backend}  {config.Canvas.Width}x{config.Canvas.Height}  normalΔ={normalDiffTotal:N0}px  transparentΔ={transparentDiffTotal:N0}px  font={fontFamily}";
                     ContactSheetRenderer.WriteContactSheet(contactSheetPath, label, subtitle, normalSheet, transparentSheet);
                     output.Info($"   拼图 -> {contactSheetPath}");
@@ -245,7 +283,7 @@ internal static class VerifyCommand
 
                 if (writeFocusSheet && transparentSheet.Count > 0)
                 {
-                    focusSheetPath = Path.Combine(outDir, $"{variant.Name}-focus-sheet.png");
+                    focusSheetPath = Path.Combine(sceneDir, $"{variant.Name}-focus-sheet.png");
                     string subtitle = $"backend={backend}  {config.Canvas.Width}x{config.Canvas.Height}  transparentΔ={transparentDiffTotal:N0}px  font={fontFamily}";
                     ContactSheetRenderer.WriteFocusSheet(focusSheetPath, label, subtitle, transparentSheet);
                     output.Info($"   特写拼图 -> {focusSheetPath}");
@@ -262,8 +300,16 @@ internal static class VerifyCommand
             variantReports.Add(new
             {
                 name = variant.Name,
+                layout = variant.Layout,
+                background,
+                debugLayers = overlay?.Selected,
                 exportId = variant.ExportId,
                 mount = variant.Mount,
+                font = fontFamily,
+                fontWeight = DevKitFont.Weight,
+                binding = variant.Binding,
+                subscription = variant.MaterialSlots.Count == 0 ? variant.Subscription : null,
+                materialSlots = variant.MaterialSlots.Count == 0 ? null : variant.MaterialSlots.Select(MaterialSlotSelection.ScenarioName),
                 ok = variantOk,
                 normalChangedPixels = normalDiffTotal,
                 transparentChangedPixels = transparentDiffTotal,
@@ -279,30 +325,24 @@ internal static class VerifyCommand
         if (runWorkshop)
         {
             output.Info($"[3/3 工坊 {ScriptSampleValidator.TotalFrames} 帧验证] backend={backend}");
-            var targetExports = allExports
-                ? definition.Exports.ToArray()
-                : definition.Exports.Take(1).ToArray();
-
-            foreach (var export in targetExports)
+            foreach (var (cfg, selectedSlot) in workshopSamples)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                string? materialSlot = selectedSlot is { } selected ? TemplateMaterialSlots.Name(selected) : null;
+                string label = materialSlot is null ? cfg.ExportId : $"{cfg.ExportId}/{materialSlot}";
                 try
                 {
-                    var cfg = ScriptConfiguration.Create("mkfx-workshop-" + export.Id, export.Name, contents, export.Id);
-                    TemplateMaterialSlot slot = cfg.Kind == ScriptConfigurationKind.Material
-                        ? ScriptSampleBuilder.MaterialSlots(cfg).First()
-                        : TemplateMaterialSlot.UnsungFill;
+                    var slot = selectedSlot ?? TemplateMaterialSlot.UnsungFill;
                     var targets = ScriptSampleBuilder.Targets(cfg, slot, multiLine: true);
                     var sampleTarget = targets.FirstOrDefault(t => t.Key == "project")
                         ?? targets.FirstOrDefault(t => t.Key == "line")
                         ?? targets.First();
 
-                    output.Info($"== 工坊验证 {export.Id} (target={sampleTarget.Key}, {ScriptSampleValidator.TotalFrames} frames)...");
+                    output.Info($"== 工坊验证 {label} (target={sampleTarget.Key}, {ScriptSampleValidator.TotalFrames} frames)...");
                     var res = await ValidateWorkshopSampleAsync(
                         compiler,
                         videos,
                         backend,
-                        extraFonts,
                         new ScriptSampleRequest(cfg, sampleTarget, slot, MultiLine: true),
                         cancellationToken).ConfigureAwait(false);
 
@@ -310,8 +350,11 @@ internal static class VerifyCommand
                     anyFailed |= !wOk;
                     workshopReports.Add(new
                     {
-                        exportId = export.Id,
+                        exportId = cfg.ExportId,
+                        materialSlot,
                         target = sampleTarget.Key,
+                        font = DevKitFont.Japanese,
+                        fontWeight = DevKitFont.Weight,
                         ok = wOk,
                         opaqueFrames = res.OpaqueFrames,
                         transparentFrames = res.TransparentFrames,
@@ -322,11 +365,12 @@ internal static class VerifyCommand
                     foreach (var issue in res.Issues.Where(i => i.IsError))
                         output.Error($"   [Error] {(issue.Transparent ? "transparent" : "normal")} {issue.TimeUs / 1e6:F2}s {issue.Code}: {issue.Message}");
                 }
+                catch (OperationCanceledException) { throw; }
                 catch (Exception ex)
                 {
                     anyFailed = true;
-                    workshopReports.Add(new { exportId = export.Id, ok = false, error = ex.Message });
-                    output.Error($"!! 工坊验证异常 {export.Id}: {ex.Message}");
+                    workshopReports.Add(new { exportId = cfg.ExportId, materialSlot, ok = false, error = ex.Message });
+                    output.Error($"!! 工坊验证异常 {label}: {ex.Message}");
                 }
             }
         }
@@ -340,6 +384,8 @@ internal static class VerifyCommand
                 scenarioSource = resolved.ScenarioPath ?? "auto",
                 backend,
                 font = defaultFontFamily,
+                fontWeight = DevKitFont.Weight,
+                fontSource,
                 diagnostics = check.Diagnostics,
                 variants = variantReports,
                 workshop = runWorkshop ? workshopReports : null,
@@ -357,7 +403,6 @@ internal static class VerifyCommand
         IScriptCompilationService compiler,
         IVideoFrameProvider videos,
         string backend,
-        IReadOnlyList<ReadOnlyMemory<byte>> extraFonts,
         ScriptSampleRequest request,
         CancellationToken cancellationToken)
     {
@@ -365,7 +410,8 @@ internal static class VerifyCommand
         try
         {
             var resources = await mediaLease.LoadAsync(cancellationToken).ConfigureAwait(false);
-            var baseSnapshot = ScriptSampleBuilder.Build(request, resources);
+            var sample = ScriptSampleBuilder.Build(request, resources);
+            var baseSnapshot = sample with { StyleOverride = DevKitFont.Apply(sample.StyleOverride, DevKitFont.Japanese) };
             var mediaPlan = ProjectMediaDependencyResolver.Resolve(
                 baseSnapshot.Effects,
                 baseSnapshot.StyleOverride,
@@ -390,7 +436,7 @@ internal static class VerifyCommand
                 renderBackend: backend,
                 mediaBinding: normalMedia?.Binding,
                 graphPixelChecks: true,
-                extraFonts: extraFonts);
+                extraFonts: [DevKitFont.Bytes]);
 
             RuntimeTransparentOutput? transparentOutput = null;
             if (transparentMedia is not null)
@@ -402,7 +448,7 @@ internal static class VerifyCommand
                     renderBackend: backend,
                     mediaBinding: transparentMedia.Binding,
                     graphPixelChecks: true,
-                    extraFonts: extraFonts);
+                    extraFonts: [DevKitFont.Bytes]);
                 transparentOutput = new RuntimeTransparentOutput(transparentSnapshot, transparentFactory);
             }
 

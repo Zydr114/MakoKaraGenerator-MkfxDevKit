@@ -1,12 +1,30 @@
-# SDK v2 时间线、粒子计划、晚期绘制与图片/SVG 资源
+# 时间线、粒子与晚期绘制
 
-> 本文档由 `scripts/sync-sdk-docs.py` 自动从 `deps/MakoKaraGenerator-App/docs/style-reference/script-sdk-v2.md` 按专题同步切分。
+[SDK v2 首页](README.md) · [章节目录](script-sdk-v2.md) · [签名速查](08-api-signature-index.md)
 
----
+订阅装载事件，发射粒子，接管文字表面，绘制图片或 SVG。
+
+[12. 时间线与源索引](#12-时间线与源索引) · [13. 粒子计划与粒子数据](#13-粒子计划与粒子数据) · [14. 晚期绘制](#14-晚期绘制) · [15. 图片与 SVG 资源](#15-图片与-svg-资源)
 
 ## 12. 时间线与源索引
 
+同槽交接需要在订阅中看见接替装载。绑定决定写入范围，订阅决定可见事件。单行控制器可以订阅整段或工程，在 `Declare` 中用 `BindingEntered` 和 `BindingLeft` 按 `ParentId` 配对，按 `BindingId` 区分具体装载并限制旧句 `ExitReplica` 的持续时间。`Next` 查找严格晚于查询时刻的事件，边界重合时用当前时刻的查询或范围查询。交接时长由效果控制器决定。
+
+30 fps、150°、3 个均匀样本下，4,200 ms 帧会采入约 4,195.37、4,200、4,204.63 ms。要避免两句同时曝光，可调整装载点或局部显隐。`DeclareCut` 需要 `geometry.history`，会同时截断全局快门和历史几何，限用于真正的全局硬切。
+
 `source.Indexes` 与 `frame.Indexes` 包含 `Timeline`、`Presentations`、`Layout`、`Cursors`。`source.Timeline` / `frame.Timeline` 是同一个时间线索引。
+
+### 12.0 SDK 2.2 事件查询
+
+声明 `timeline.events.v2` 后可在 `TextFrame` 和 `VisualFrame` 上使用 `frame.Events`，保留原有 `frame.Timeline` 与粒子事件语义。事件来自固定源订阅，使用稳定身份排序。装载产生 `LineRevealed` 和 `LineHidden`，退场副本沿用同一装载的揭示时刻，重新装载会获得新的 `BindingId`。源演唱的 `TokenStarted`、`TokenCompleted` 不随重装载重复。每个有实际定时的注音分段产生 `RubyStarted`、`RubyCompleted`。`PlaybackHeadChanged` 表示已有光标的语义切换，拖动预览进度不会产生事件。
+
+```csharp
+var filter = new FrameEventFilter(FrameEventKind.TokenStarted);
+var last = frame.Events.Previous(filter);
+var next = frame.Events.Next(filter);
+```
+
+`Previous` 含当前微秒，`Next` 严格晚于它。可传入第二个参数指定绝对时刻。`Query(startUs, endUs, filter)` 与范围计数使用半开区间。`Count(filter)` 包含未来事件，`Nth(filter, index)` 从零开始，`Ordinal(filter, eventId)` 从一开始。筛选器还可指定演唱者、精确原文、重复序号和源事件身份。重复序号在种类、演唱者与原文匹配后从一开始计数，先于时间窗口应用。
 
 ### 12.1 读取范围
 
@@ -63,7 +81,7 @@ Presentations.GetRange(range, filter) → ImmutableArray<SourcePresentationLoad>
 
 `SourcePresentationLoad` 有 `Binding`、`RevealTimeUs`、`HideTimeUs?`、`LoadOrdinal`（从 0 开始）、`PreparationRange?`、`LayoutExitRange?` 和 `Contains(timeUs)`。可见范围为 `[reveal, hide)`；尚无真实隐藏边界时 `HideTimeUs` 保持 `null`。
 
-`SourcePresentationSample` 有 `Load`、`TimeUs`、`DisplayPhase`、`LayoutExitProgress`。这里的布局退出发生在隐藏前；第 11 节的副本退出从隐藏后开始。
+`SourcePresentationSample` 有 `Load`、`TimeUs`、`DisplayPhase`、`LayoutExitProgress`。这里的布局退出发生在隐藏前；[行退场副本](03-text-geometry-style-and-exit.md#11-行退场)的退出从隐藏后开始。
 
 `GetRange` 返回与查询窗相交的完整装载。
 
@@ -225,6 +243,8 @@ new GeometrySamplingPolicy(
 
 ## 14. 晚期绘制
 
+SDK 2.5 起还可以绘制动态路径、网格、实例、折线和丝带。参阅 [8 个插入点与 DrawProbe](guide-deformation-and-drawing.md)。
+
 ### 14.1 入口与帧
 
 `IPureVisualEffect<TPrepared>` 的 `EvaluateVisuals` 使用文字阶段之后的最终几何和本实例粒子。
@@ -301,6 +321,22 @@ public sealed class CursorDecoration : IPureVisualEffect<CursorDecorationData>
 发射器 ID 保留给其粒子输出。`Rendering = Custom` 时，手动绘制使用另一个具名输出，并在 `VisualOutputs` 中声明。
 
 `BehindText` 位于背景之后、文字之前；`AboveText` 位于文字、注音和提示之后。
+
+### 14.4 申请接管文字本体（SDK 2.9）
+
+清单同时声明 `visuals.replacement` 和 `visuals.textSurface`，用匹配申请目标的 `VisualTransform` 输出。在 Evaluate 中调用 `output.RequestReplacement(target)`。目标可为整行、字族、底字或独立字簇。宿主按装载与真实绘制单元仲裁，后写覆盖并报告 `ReplacementConflict`。相同实例不能重复申请同一个单元。最多 256 次申请和 65,536 个展开单元。
+
+在 EvaluateVisuals 中遍历 `frame.Replacements.GrantedTargets`。使用 `frame.TextSurfaces.Get(target, TextSurfaceParts.All)` 读取该目标的上游颜色。调用 `output.ReplaceWithMesh(target, mesh, surface)`，获权后必须完整提交。单纯接管本体不需要 Overlay 输出。只获部分单元时，`IsGranted` 对整行返回 false，可提交宿主给出的子目标。未接管的邻字及未选中的部件继续由原计划绘制。无法独立拆出的连字会明确报错。
+
+`Mesh.FragmentsPadded(bounds, bounds, columns, rows, transforms)` 按行优先切成独立的四顶点片段，保留原表面 UV。每片一个画布坐标仿射矩阵，另可传逐片透明度。单行或单列可制作竖切与横切。完整恒等网格会沿用原字绘制，避免切片接缝。快门配置由工程控制，脚本只读取当前歌曲时间。详见[碎光与贯穿镜头](guide-text-replacement-and-shutter.md)。
+
+### 14.5 让切片保留外扩样式（SDK 2.10）
+
+`TextSurface.Bounds` 始终是最终画布上的墨迹框，`TextSurfaceParts.All` 选择部件。粗描边、阴影和辉光可以伸到框外。完整的单一仿射可保留外扩，但切片采用不同变换或透明度后，若采样框等于墨迹框，单位 UV 和目标三角形只能覆盖原框。
+
+使用 `Mesh.FragmentsPadded(inkBounds, sampleBounds, columns, rows, transforms, opacities)` 同步外扩外围顶点和 UV。采样框须包含原墨迹框，内部切分点不变。留边按样式选择，超出实际捕获范围的部分采样透明。参见[严格模式示例与对照步骤](guide-padded-fragments.md)。
+
+留边使 UV 超出 0 到 1 时，渲染器会实际采样纹理，即使各片变换均为恒等也不会沿用原字绘制。动画静止阶段要逐像素保留原字，可跳过接管申请。已经获权时，应提交覆盖单位 UV 的完整白色恒等网格，例如非空墨迹框上的 `Mesh.Grid(inkBounds, 1, 1)`。
 
 ## 15. 图片与 SVG 资源
 

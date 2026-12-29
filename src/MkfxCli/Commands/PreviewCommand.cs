@@ -15,10 +15,10 @@ namespace MakoKaraGenerator.MkfxCli.Commands;
 
 internal static class PreviewCommand
 {
-    private static readonly HashSet<string> Flags = ["transparent", "no-cover", "json", "quiet", "verbose", "help"];
+    private static readonly HashSet<string> Flags = ["debug-overlay", "transparent", "no-cover", "json", "quiet", "verbose", "help"];
     private static readonly HashSet<string> ValueOptions =
     [
-        "scenario", "variant", "format", "size", "fps", "start", "duration",
+        "layout", "debug-layers", "scenario", "variant", "format", "size", "fps", "start", "duration",
         "cover-time", "background", "backend", "font", "ffmpeg", "output",
     ];
 
@@ -28,36 +28,32 @@ internal static class PreviewCommand
             new Dictionary<string, string> { ["h"] = "help", ["q"] = "quiet", ["o"] = "output", ["f"] = "format" });
         if (parsed.HasFlag("help"))
         {
-            Console.WriteLine("""
+            Console.WriteLine($"""
                 用法：mkfx preview <效果包目录> [选项]
 
                 渲染连续动画预览与静态封面，供人类验收把控并可直接作为官方市场展示素材。
                   --scenario <verify.json>       显式指定配置（省略时自动探测包旁 verify.json 或自动推导）
                   --variant <名称>                选择要预览的变体（默认取首个变体）
+                  --layout <double|single|both>  交错双行（默认）、居中单行，或分目录输出两套
+                  --debug-overlay                在所有输出帧上绘制工坊调试层
+                  --debug-layers <列表>           只画指定层，逗号分隔 clusters,ruby,cursors,particles,effects
                   -f, --format <webm|mp4|webp|png-seq>  输出格式（默认 webm；webp/png-seq 无需 ffmpeg）
                   --size <WxH>                   画布尺寸（默认 640x360）
                   --fps <帧率>                    帧率（默认 30）
                   --start <时长>                  预览起点（如 1.8s / 1800ms，默认取 verify.json 或 1800ms）
-                  --duration <时长>               预览时长（如 4.5s / 4500ms，默认取 verify.json 或 4200ms）
-                  --cover-time <时长>             封面截图时刻（默认取 verify.json 或片段中点）
+                  --duration <时长>               预览时长（如 4.5s / 4500ms，默认按场景覆盖演唱与退场）
+                  --cover-time <时长>             封面截图时刻（默认用场景封面或片段中点）
                   --no-cover                     生成视频时不额外输出 cover.webp
-                  --background <预设|图片路径>     背景（默认 dark-stage；可选 neon-stage / sunset-stage / aurora-stage / sakura-stage / prism-studio / daylight-paper / checkerboard / solid / 图片路径）
+                  --background <预设|图片路径>     背景（见下方列表）
                   --transparent                  透明背景渲染（视频仅 webm 支持 yuva420p，自动做反预乘）
-                  --backend <vulkan|cpu>         渲染后端（默认 vulkan）
-                  --font <路径|字体族名>          指定字体文件或系统族名（默认使用内嵌 Noto Serif CJK）
+                  --backend <vulkan|cpu>         渲染后端（默认 vulkan，SDK v2 效果要求 Vulkan）
+                  --font <旧值>                  仅为兼容保留，统一使用内置 Resource Han Rounded 700
                   --ffmpeg <路径>                 指定 ffmpeg 可执行文件路径
                   -o, --output <目录>             输出目录（默认 ./out/<包名>/preview）
                   --json                         输出结构化 JSON 结果
 
-                内置背景预设（也可在 verify.json 的 preview.background 中指定，避免市场预览单调）：
-                  dark-stage       深蓝微渐变舞台底（通用默认）
-                  neon-stage       深蓝紫交叉霓虹激光与散景环（别名 material-stage，适合金属/玻璃/电音赛博）
-                  sunset-stage     暮紫至暖琥珀剧场光束（适合抒情/火焰/暖金高潮）
-                  aurora-stage     深青流动极光与星尘（适合水波/冰晶/星尘/治愈系）
-                  sakura-stage     靛蓝暮紫樱霞光圈（适合日系 OP/ED、樱花与柔光）
-                  prism-studio     中性暗石墨棱镜色散测棚（零色偏，适合折射/色散/media.features）
-                  daylight-paper   暖白至浅天蓝晨光纸底（浅色底，适合水墨/手写/深色描边）
-                  checkerboard / solid / 任意本地图片路径
+                内置背景预设（上架时在选定变体的 preview.background 保存背景，preview.coverMs 保存绝对毫秒）
+                {BackgroundPresetRenderer.Help}
                 """);
             return ExitCodes.Success;
         }
@@ -84,7 +80,11 @@ internal static class PreviewCommand
 
         string outDir = Path.GetFullPath(parsed.GetOption("output")
             ?? Path.Combine(Directory.GetCurrentDirectory(), "out", resolved.DisplayName, "preview"));
-        Directory.CreateDirectory(outDir);
+        using var overlay = InspectionOverlay.Parse(parsed);
+        var layout = DemoScene.ParseLayout(parsed.GetOption("layout"));
+        if (overlay != null && parsed.GetOption("output") == null) outDir = Path.Combine(outDir, "debug");
+        if (backend is not ("cpu" or "vulkan")) throw new CliUsageException("后端仅支持 vulkan 或 cpu。");
+        if (transparent && format == "mp4") throw new CliUsageException("透明视频请使用 webm。");
 
         var contents = await EffectPackageStorage.ReadSupportedDirectoryAsync(resolved.PackageDir, cancellationToken: cancellationToken).ConfigureAwait(false);
         var definition = EffectPackageDefinition.Read(contents, cancellationToken);
@@ -98,20 +98,9 @@ internal static class PreviewCommand
             : config.Variants.FirstOrDefault(v => string.Equals(v.Name, variantName, StringComparison.Ordinal))
               ?? throw new CliUsageException($"找不到变体：{variantName}");
 
-        long startMs = parsed.GetDurationMs("start") ?? variant.Preview?.StartMs ?? 1800L;
-        long durationMs = parsed.GetDurationMs("duration") ?? variant.Preview?.DurationMs ?? 4200L;
-        if (durationMs <= 0)
-            throw new CliUsageException($"预览时长必须大于 0：{durationMs}ms");
-        long coverMs = parsed.GetDurationMs("cover-time") ?? variant.Preview?.CoverMs ?? (startMs + durationMs / 2);
-        string bgSpec = parsed.GetOption("background") ?? variant.Preview?.Background ?? "dark-stage";
-
-        string preset = variant.PresetOverride ?? config.Fixture.Preset;
-        string? fontOpt = parsed.GetOption("font") ?? config.Fixture.Font;
-        var (fontFamily, extraFonts) = EmbeddedResources.ResolveFont(fontOpt, preset);
-
-        var baseline = FixtureFactory.CreateBaselineProject(config, variant, fontFamily,
-            backgroundOverride: bgSpec, widthOverride: width, heightOverride: height, fpsOverride: fps);
-        var project = FixtureFactory.ApplyVariant(baseline, contents, variant);
+        var scenes = DemoScene.Expand(config.Fixture, variant, layout, contents.LineExitDurationUs);
+        string? background = EmbeddedResources.ResolveBackgroundOption(parsed.GetOption("background"), config.BaseDirectory, output);
+        var fontSource = DevKitFont.ReportOptions(parsed.GetOption("font"), config.Fixture.Font, output);
 
         string refsDir = EmbeddedResources.EnsureScriptRefsDirectory();
         string cacheDir = Path.Combine(EmbeddedResources.GetUserCacheRoot(), "script-cache");
@@ -119,157 +108,145 @@ internal static class PreviewCommand
         var compiler = new ScriptCompiler(refsDir, cacheDir);
         using var videos = new FfmpegVideoFrameProvider();
 
-        var snapshot = ProjectSnapshot.FromProject(project);
-        var mediaPlan = ProjectMediaDependencyResolver.Resolve(
-            snapshot.Effects, snapshot.StyleOverride, snapshot.Lyrics,
-            snapshot.LyricPresentation, snapshot.PresetApplications);
-        await using var media = mediaPlan.Dependencies.IsEmpty
-            ? null
-            : await MediaVerifyContext.CreateAsync(snapshot, mediaPlan, transparent, cancellationToken).ConfigureAwait(false);
-        if (media is not null)
-            snapshot = snapshot with { MediaFeatureInput = media.Input };
-
-        var factory = new ProjectRenderSessionFactory(
-            compiler, videos, renderBackend: backend, mediaBinding: media?.Binding,
-            graphPixelChecks: false, extraFonts: extraFonts);
-
-        await using var session = await factory.CreateAsync(snapshot, cancellationToken).ConfigureAwait(false);
-
-        string? coverPath = null;
-        string? videoPath = null;
-        string? sequenceDir = null;
-        int renderedFrames = 0;
-        bool hadRuntimeError = false;
-
-        // 仅需封面（format == webp）
-        if (format == "webp")
+        List<object> reports = [];
+        bool ok = true;
+        foreach (var scene in scenes)
         {
-            long timeUs = coverMs * 1000L;
-            var req = RenderRequest.At(snapshot, timeUs) with
-            {
-                Target = new() { PixelWidth = width, PixelHeight = height },
-                Quality = RenderQuality.Final,
-                TransparentBackground = transparent,
-            };
-            using var frame = await session.RenderAsync(req, cancellationToken).ConfigureAwait(false);
-            hadRuntimeError |= frame.DiagnosticSnapshot.HasError;
-            coverPath = Path.Combine(outDir, "cover.webp");
-            FixtureFactory.WriteWebp(coverPath, width, height, frame.PixelMemory.ToArray());
-            renderedFrames = 1;
+            var (success, report) = await RenderSceneAsync(scene, scenes.Length == 1
+                ? outDir : Path.Combine(outDir, scene.Layout!)).ConfigureAwait(false);
+            ok &= success;
+            reports.Add(report);
         }
-        else
+        if (output.JsonMode)
         {
-            int totalFrames = Math.Max(1, (int)Math.Round(durationMs * fps / 1000.0));
-            int coverFrameIndex = Math.Clamp((int)Math.Round((coverMs - startMs) * fps / 1000.0), 0, totalFrames - 1);
-            byte[]? coverPixels = null;
+            if (reports.Count == 1) output.WriteJson(reports[0]);
+            else output.WriteJson(new { ok, packageId = contents.PackageId, variant = variant.Name, previews = reports });
+        }
+        return ok ? ExitCodes.Success : ExitCodes.ValidationFailed;
 
-            output.Info($"[预览渲染] {resolved.DisplayName}/{variant.Name}  {width}x{height}@{fps}fps  {totalFrames} 帧 ({startMs}ms..{startMs + durationMs}ms)  format={format}  backend={backend}");
+        async Task<(bool Success, object Report)> RenderSceneAsync(VariantConfig scene, string directory)
+        {
+            long startMs = parsed.GetDurationMs("start") ?? scene.Preview?.StartMs ?? 1800;
+            long durationMs = parsed.GetDurationMs("duration") ?? scene.Preview?.DurationMs ?? 4200;
+            if (startMs < 0 || durationMs <= 0)
+                throw new CliUsageException("预览起点必须非负且时长必须大于 0。");
+            long? preferred = parsed.GetOption("start") == null && parsed.GetOption("duration") == null
+                ? scene.Preview?.CoverMs : null;
+            long coverMs = parsed.GetDurationMs("cover-time") ?? preferred ?? checked(startMs + durationMs / 2);
+            string bgSpec = BackgroundPresetRenderer.Canonical(background ?? scene.Preview?.Background
+                ?? scene.BackgroundOverride ?? config.Fixture.Background);
+            Directory.CreateDirectory(directory);
+            var baseline = FixtureFactory.CreateBaselineProject(config, scene, backgroundOverride: bgSpec,
+                widthOverride: width, heightOverride: height, fpsOverride: fps, warn: output.Error);
+            var styled = PreviewLyricStyle.Apply(baseline);
+            var project = FixtureFactory.ApplyVariant(styled, contents, scene);
 
-            if (format == "png-seq")
+            using var spectrum = FixtureFactory.CreateSyntheticSpectrum(project);
+            var snapshot = ProjectSnapshot.FromProject(project) with { AudioSpectrum = spectrum };
+            var mediaPlan = ProjectMediaDependencyResolver.Resolve(
+                snapshot.Effects, snapshot.StyleOverride, snapshot.Lyrics,
+                snapshot.LyricPresentation, snapshot.PresetApplications);
+            await using var media = mediaPlan.Dependencies.IsEmpty
+                ? null
+                : await MediaVerifyContext.CreateAsync(snapshot, mediaPlan, transparent, cancellationToken).ConfigureAwait(false);
+            if (media is not null)
+                snapshot = snapshot with { MediaFeatureInput = media.Input };
+
+            var factory = new ProjectRenderSessionFactory(
+                compiler, videos, renderBackend: backend, mediaBinding: media?.Binding,
+                graphPixelChecks: false, extraFonts: [DevKitFont.Bytes]);
+
+            await using var session = await factory.CreateAsync(snapshot, cancellationToken).ConfigureAwait(false);
+
+            string? coverPath = null;
+            string? videoPath = null;
+            string? sequenceDir = null;
+            int renderedFrames = 0;
+            bool hadRuntimeError = false;
+
+
+            int count = format == "webp" ? 1 : Math.Max(1, checked((int)Math.Round(durationMs * (double)fps / 1000)));
+            int coverIndex = Math.Clamp((int)Math.Round((coverMs - startMs) * (double)fps / 1000), 0, count - 1);
+            output.Info($"[预览渲染] {resolved.DisplayName}/{scene.Name}  {scene.Layout}  {bgSpec}  {width}x{height}@{fps}fps  {count} 帧  {format}  {backend}");
+
+            // 封面、序列与编码流共享同一次取帧和叠加。视频只保留当前帧。
+            async Task RenderFramesAsync(Stream? stream, CancellationToken ct)
             {
-                sequenceDir = Path.Combine(outDir, "frames");
-                Directory.CreateDirectory(sequenceDir);
-                for (int i = 0; i < totalFrames; i++)
+                byte[] straight = stream != null && transparent ? new byte[checked(width * height * 4)] : [];
+                for (int i = 0; i < count; i++)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    long timeUs = startMs * 1000L + (long)i * 1_000_000L / fps;
-                    var req = RenderRequest.At(snapshot, timeUs) with
+                    ct.ThrowIfCancellationRequested();
+                    long timeUs = checked(format == "webp" ? coverMs * 1000L : startMs * 1000L + (long)i * 1_000_000 / fps);
+                    var request = RenderRequest.At(snapshot, timeUs) with
                     {
                         Target = new() { PixelWidth = width, PixelHeight = height },
                         Quality = RenderQuality.Final,
                         TransparentBackground = transparent,
+                        Inspect = overlay != null,
                     };
-                    using var frame = await session.RenderAsync(req, cancellationToken).ConfigureAwait(false);
+                    using var frame = await session.RenderAsync(request, ct).ConfigureAwait(false);
                     hadRuntimeError |= frame.DiagnosticSnapshot.HasError;
-                    byte[] px = frame.PixelMemory.ToArray();
-                    if (i == coverFrameIndex) coverPixels = px;
-                    FixtureFactory.WritePng(Path.Combine(sequenceDir, $"frame-{i + 1:D4}.png"), width, height, px);
+                    ReadOnlyMemory<byte> pixels = frame.PixelMemory;
+                    bool cover = format == "webp" || (!noCover && i == coverIndex);
+                    if (overlay != null || cover || sequenceDir != null)
+                    {
+                        var copy = pixels.ToArray();
+                        overlay?.Draw(copy, width, height, frame.Inspection);
+                        pixels = copy;
+                        if (cover)
+                        {
+                            coverPath = Path.Combine(directory, "cover.webp");
+                            FixtureFactory.WriteWebp(coverPath, width, height, copy);
+                        }
+                        if (sequenceDir != null)
+                            FixtureFactory.WritePng(Path.Combine(sequenceDir, $"frame-{i + 1:D4}.png"), width, height, copy);
+                    }
+                    if (stream != null)
+                    {
+                        if (transparent)
+                        {
+                            AlphaUnpremultiply.ToStraight(pixels.Span, straight);
+                            pixels = straight;
+                        }
+                        await stream.WriteAsync(pixels, ct).ConfigureAwait(false);
+                    }
                     renderedFrames++;
                 }
             }
+
+            if (format is "webm" or "mp4")
+            {
+                videoPath = Path.Combine(directory, $"preview.{format}");
+                await FfmpegPreviewExporter.EncodeVideoAsync(ffmpegPath, videoPath, format, width, height, fps,
+                    transparent, RenderFramesAsync, cancellationToken).ConfigureAwait(false);
+            }
             else
             {
-                videoPath = Path.Combine(outDir, $"preview.{format}");
-                byte[] straightBuffer = transparent ? new byte[width * height * 4] : [];
-                await FfmpegPreviewExporter.EncodeVideoAsync(
-                    ffmpegPath, videoPath, format, width, height, fps, transparent,
-                    async (stdin, ct) =>
-                    {
-                        for (int i = 0; i < totalFrames; i++)
-                        {
-                            ct.ThrowIfCancellationRequested();
-                            long timeUs = startMs * 1000L + (long)i * 1_000_000L / fps;
-                            var req = RenderRequest.At(snapshot, timeUs) with
-                            {
-                                Target = new() { PixelWidth = width, PixelHeight = height },
-                                Quality = RenderQuality.Final,
-                                TransparentBackground = transparent,
-                            };
-                            using var frame = await session.RenderAsync(req, ct).ConfigureAwait(false);
-                            hadRuntimeError |= frame.DiagnosticSnapshot.HasError;
-                            var span = frame.PixelMemory.Span;
-                            if (i == coverFrameIndex && !noCover)
-                                coverPixels = span.ToArray();
-
-                            if (transparent)
-                            {
-                                AlphaUnpremultiply.ToStraight(span, straightBuffer);
-                                await stdin.WriteAsync(straightBuffer, ct).ConfigureAwait(false);
-                            }
-                            else
-                            {
-                                await stdin.WriteAsync(frame.PixelMemory, ct).ConfigureAwait(false);
-                            }
-                            renderedFrames++;
-                        }
-                    },
-                    cancellationToken).ConfigureAwait(false);
+                if (format == "png-seq")
+                {
+                    sequenceDir = Path.Combine(directory, "frames");
+                    Directory.CreateDirectory(sequenceDir);
+                }
+                await RenderFramesAsync(null, cancellationToken).ConfigureAwait(false);
             }
 
-            if (!noCover && coverPixels is not null)
+            long? videoSize = videoPath == null ? null : new FileInfo(videoPath).Length;
+            long? coverSize = coverPath == null ? null : new FileInfo(coverPath).Length;
+            if (videoPath != null) output.Info($"  视频 -> {videoPath} ({videoSize:N0} bytes)");
+            if (coverPath != null) output.Info($"  封面 -> {coverPath} ({coverSize:N0} bytes)");
+            if (sequenceDir != null) output.Info($"  帧序列 -> {sequenceDir} ({renderedFrames} 帧)");
+            if (hadRuntimeError) output.Error("预览出现运行时错误，请运行 mkfx verify 查看详情。");
+            return (!hadRuntimeError, new
             {
-                coverPath = Path.Combine(outDir, "cover.webp");
-                FixtureFactory.WriteWebp(coverPath, width, height, coverPixels);
-            }
-        }
-
-        long? videoSize = videoPath is not null && File.Exists(videoPath) ? new FileInfo(videoPath).Length : null;
-        long? coverSize = coverPath is not null && File.Exists(coverPath) ? new FileInfo(coverPath).Length : null;
-
-        if (output.JsonMode)
-        {
-            output.WriteJson(new
-            {
-                ok = !hadRuntimeError,
-                packageId = contents.PackageId,
-                variant = variant.Name,
-                format,
-                width,
-                height,
-                fps,
-                transparent,
-                renderedFrames,
-                hadRuntimeError,
-                videoPath,
-                videoSizeBytes = videoSize,
-                coverPath,
-                coverSizeBytes = coverSize,
-                sequenceDir,
+                ok = !hadRuntimeError, packageId = contents.PackageId, variant = scene.Name,
+                layout = scene.Layout, background = bgSpec, debugLayers = overlay?.Selected,
+                font = project.LyricStyle.FontFamilyName, fontSource, fontWeight = project.LyricStyle.FontWeight,
+                format, width, height, fps, startMs, durationMs,
+                coverTimeMs = coverPath == null ? (long?)null : format == "webp" ? coverMs : startMs + coverIndex * 1000L / fps,
+                transparent, renderedFrames, hadRuntimeError, videoPath, videoSizeBytes = videoSize,
+                coverPath, coverSizeBytes = coverSize, sequenceDir,
             });
         }
-        else
-        {
-            if (videoPath is not null)
-                output.Info($"  视频 -> {videoPath} ({videoSize:N0} bytes)");
-            if (coverPath is not null)
-                output.Info($"  封面 -> {coverPath} ({coverSize:N0} bytes)");
-            if (sequenceDir is not null)
-                output.Info($"  帧序列 -> {sequenceDir} ({renderedFrames} 帧)");
-            if (hadRuntimeError)
-                output.Error("警告：预览渲染期间出现运行时 Error 诊断，请运行 mkfx verify 查看详情。");
-        }
-
-        return hadRuntimeError ? ExitCodes.ValidationFailed : ExitCodes.Success;
     }
 
     private static (int Width, int Height) ParseSize(string raw)

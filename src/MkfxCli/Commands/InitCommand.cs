@@ -1,7 +1,9 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using MakoKaraGenerator.Core.Effects;
 using MakoKaraGenerator.MkfxCli.Cli;
 using MakoKaraGenerator.MkfxCli.Runtime;
+using MakoKaraGenerator.MkfxCli.Verification;
 
 namespace MakoKaraGenerator.MkfxCli.Commands;
 
@@ -20,6 +22,7 @@ internal static class InitCommand
                 用法：mkfx init <目标目录> [--template controller|visual|graph|material|hybrid] [--id <packageId>] [--name <显示名>] [--flat] [--force] [--json]
 
                 生成可直接通过编译准入与 Vulkan 渲染验证的 SDK v2 效果包骨架。
+                生成 verify.json 时，按包 ID 选取背景写入首个变体的 preview.background。验证基准背景保持不变。
                   -t, --template  模板类型：controller（默认）、visual（含画布晚期绘制与 lineExit）、graph、material、hybrid
                   --id            manifest.json 中的 packageId（默认按目录名生成 author.<slug>）
                   --name          显示名称（默认取目录名）
@@ -78,7 +81,7 @@ internal static class InitCommand
         if (!flat)
         {
             verifyJsonPath = Path.Combine(rootDir, "verify.json");
-            File.WriteAllText(verifyJsonPath, BuildStarterVerifyJson(slug, template), new UTF8Encoding(false));
+            File.WriteAllText(verifyJsonPath, BuildStarterVerifyJson(slug, template, packageId), new UTF8Encoding(false));
         }
 
         if (output.JsonMode)
@@ -194,7 +197,7 @@ internal static class InitCommand
               "packageId": "{{packageId}}",
               "name": "{{EscapeJson(displayName)}}",
               "version": "1.0.0",
-              "sdkVersion": "2.0.0",
+              "sdkVersion": "{{EffectPackageProfiles.V2.SdkVersion}}",
               "shaderProfile": "skia-ganesh-3.119.4-v2",
               "files": [
                 {
@@ -464,7 +467,7 @@ internal static class InitCommand
               "packageId": "{{packageId}}",
               "name": "{{EscapeJson(displayName)}}",
               "version": "1.0.0",
-              "sdkVersion": "2.0.0",
+              "sdkVersion": "{{EffectPackageProfiles.V2.SdkVersion}}",
               "shaderProfile": "skia-ganesh-3.119.4-v2",
               "files": [
                 { "path": "src/{{typeName}}.cs", "role": "csharp", "sha256": "" },
@@ -636,7 +639,7 @@ internal static class InitCommand
               "packageId": "{{packageId}}",
               "name": "{{EscapeJson(displayName)}}",
               "version": "1.0.0",
-              "sdkVersion": "2.0.0",
+              "sdkVersion": "{{EffectPackageProfiles.V2.SdkVersion}}",
               "shaderProfile": "skia-ganesh-3.119.4-v2",
               "files": [
                 { "path": "graphs/{{slug}}.graph.json", "role": "graph", "sha256": "" },
@@ -798,7 +801,7 @@ internal static class InitCommand
               "packageId": "{{packageId}}",
               "name": "{{EscapeJson(displayName)}}",
               "version": "1.0.0",
-              "sdkVersion": "2.0.0",
+              "sdkVersion": "{{EffectPackageProfiles.V2.SdkVersion}}",
               "shaderProfile": "skia-ganesh-3.119.4-v2",
               "files": [
                 { "path": "graphs/{{slug}}.graph.json", "role": "graph", "sha256": "" },
@@ -1007,7 +1010,7 @@ internal static class InitCommand
               "packageId": "{{packageId}}",
               "name": "{{EscapeJson(displayName)}}",
               "version": "1.0.0",
-              "sdkVersion": "2.0.0",
+              "sdkVersion": "{{EffectPackageProfiles.V2.SdkVersion}}",
               "shaderProfile": "skia-ganesh-3.119.4-v2",
               "files": [
                 { "path": "src/{{typeName}}.cs", "role": "csharp", "sha256": "" },
@@ -1060,20 +1063,19 @@ internal static class InitCommand
         };
     }
 
-    private static string BuildStarterVerifyJson(string slug, string template)
+    private static string BuildStarterVerifyJson(string slug, string template, string packageId)
     {
         string mount = template == "material" ? "material" : "instance";
-        string times = template == "visual" ? "[2150, 3250, 4900, 5300, 6400]" : "[2100, 3250, 4900, 6400]";
         return $$"""
             {
               "schemaVersion": 1,
               "canvas": { "width": 1280, "height": 720, "fps": 30 },
               "fixture": {
-                "preset": "ja-standard",
-                "background": "checkerboard",
+                "preset": "{{DemoScene.Preset}}",
+                "layout": "double",
+                "background": "{{BackgroundPresetRenderer.Default}}",
                 "font": "embedded",
-                "audioAnalysis": "none",
-                "ruby": false
+                "audioAnalysis": "none"
               },
               "variants": [
                 {
@@ -1081,14 +1083,8 @@ internal static class InitCommand
                   "exportId": "{{slug}}",
                   "mount": "{{mount}}",
                   "binding": "project",
-                  "overrides": {},
-                  "timesMs": {{times}},
-                  "preview": {
-                    "startMs": 1800,
-                    "durationMs": 4200,
-                    "coverMs": 3250,
-                    "background": "dark-stage"
-                  }
+                  "preview": { "background": "{{BackgroundPresetRenderer.StarterPreview(packageId)}}" },
+                  "overrides": {}
                 }
               ]
             }

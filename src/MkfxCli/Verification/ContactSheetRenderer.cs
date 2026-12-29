@@ -19,17 +19,19 @@ internal static class ContactSheetRenderer
         IReadOnlyList<ContactSheetFrame> normalFrames,
         IReadOnlyList<ContactSheetFrame> transparentFrames)
     {
-        int cols = Math.Max(1, Math.Max(normalFrames.Count, transparentFrames.Count));
+        int count = Math.Max(1, Math.Max(normalFrames.Count, transparentFrames.Count));
+        int cols = count <= 4 ? count : 3;
+        int bands = (count + cols - 1) / cols;
         int srcW = normalFrames.Count > 0 ? normalFrames[0].Frame.Width : (transparentFrames.Count > 0 ? transparentFrames[0].Frame.Width : 1280);
         int srcH = normalFrames.Count > 0 ? normalFrames[0].Frame.Height : (transparentFrames.Count > 0 ? transparentFrames[0].Frame.Height : 720);
 
-        int cellW = Math.Clamp(1920 / cols, 320, 480);
+        int cellW = Math.Min(1680 / cols, 720);
         int cellH = (int)Math.Round(cellW * (srcH / (double)srcW));
         const int pad = 12;
         const int headerH = 56;
         const int labelH = 26;
 
-        int rows = (normalFrames.Count > 0 ? 1 : 0) + (transparentFrames.Count > 0 ? 1 : 0);
+        int rows = bands * ((normalFrames.Count > 0 ? 1 : 0) + (transparentFrames.Count > 0 ? 1 : 0));
         int totalW = pad + cols * (cellW + pad);
         int totalH = headerH + pad + rows * (cellH + labelH + pad);
 
@@ -49,13 +51,15 @@ internal static class ContactSheetRenderer
         canvas.DrawText(subtitle, pad, 46, SKTextAlign.Left, subFont, subPaint);
 
         int rowIndex = 0;
-        if (normalFrames.Count > 0)
+        for (int offset = 0; offset < count; offset += cols)
         {
-            DrawRow(canvas, normalFrames, "NORMAL", drawChecker: false, rowIndex++, cellW, cellH, pad, headerH, labelH, badgeFont, textPaint, borderPaint);
-        }
-        if (transparentFrames.Count > 0)
-        {
-            DrawRow(canvas, transparentFrames, "TRANSPARENT", drawChecker: true, rowIndex, cellW, cellH, pad, headerH, labelH, badgeFont, textPaint, borderPaint);
+            // 每一组的两行使用相同的时间列，便于直接比较媒体底和透明底。
+            if (normalFrames.Count > 0)
+                DrawRow(canvas, normalFrames.Skip(offset).Take(cols).ToArray(), "NORMAL", false, rowIndex++,
+                    cellW, cellH, pad, headerH, labelH, badgeFont, textPaint, borderPaint);
+            if (transparentFrames.Count > 0)
+                DrawRow(canvas, transparentFrames.Skip(offset).Take(cols).ToArray(), "TRANSPARENT", true, rowIndex++,
+                    cellW, cellH, pad, headerH, labelH, badgeFont, textPaint, borderPaint);
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
@@ -136,7 +140,10 @@ internal static class ContactSheetRenderer
             var item = transparentFrames[idx];
             using var bmp = FixtureFactory.ToBitmap(item.Frame.Width, item.Frame.Height, item.Frame.Pixels);
             using var img = SKImage.FromBitmap(bmp);
-            canvas.DrawImage(img, srcRect, imgRect, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+            float scale = Math.Min(imgRect.Width / srcRect.Width, imgRect.Height / srcRect.Height);
+            float w = srcRect.Width * scale, h = srcRect.Height * scale;
+            var destination = SKRect.Create(imgRect.MidX - w / 2, imgRect.MidY - h / 2, w, h);
+            canvas.DrawImage(img, srcRect, destination, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
             canvas.DrawRect(imgRect, borderPaint);
 
             var capRect = new SKRect(left, top + cellH, left + cellW, top + cellH + labelH);
@@ -185,8 +192,8 @@ internal static class ContactSheetRenderer
 
         if (maxX < minX || maxY < minY)
         {
-            int cw = Math.Max(320, width * 6 / 10);
-            int ch = Math.Max(180, height * 4 / 10);
+            int cw = Math.Min(width, Math.Max(320, width * 6 / 10));
+            int ch = Math.Min(height, Math.Max(180, height * 4 / 10));
             int cx = (width - cw) / 2;
             int cy = (height - ch) / 2;
             return new SKRectI(cx, cy, cx + cw, cy + ch);
@@ -276,16 +283,5 @@ internal static class ContactSheetRenderer
         canvas.Restore();
     }
 
-    private static SKTypeface LoadLabelTypeface()
-    {
-        try
-        {
-            using var data = SKData.CreateCopy(EmbeddedResources.GetEmbeddedFontBytes().Span);
-            return SKTypeface.FromData(data, 0) ?? SKTypeface.Default;
-        }
-        catch
-        {
-            return SKTypeface.Default;
-        }
-    }
+    internal static SKTypeface LoadLabelTypeface() => DevKitFont.OpenFace(DevKitFont.Chinese);
 }
