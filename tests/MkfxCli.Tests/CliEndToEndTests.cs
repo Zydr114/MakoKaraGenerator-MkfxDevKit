@@ -731,6 +731,7 @@ public sealed class CliEndToEndTests : IDisposable
             StartInfo = new ProcessStartInfo("dotnet")
             {
                 RedirectStandardOutput = true,
+                StandardOutputEncoding = System.Text.Encoding.UTF8,
                 RedirectStandardError = true,
                 UseShellExecute = false,
                 CreateNoWindow = true,

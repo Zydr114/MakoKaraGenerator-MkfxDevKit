@@ -38,7 +38,7 @@ public sealed class ApiTests
         using var doc = JsonDocument.Parse(stdout);
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
         Assert.Empty(doc.RootElement.GetProperty("results").EnumerateArray());
-        Assert.Contains("RequestRepl", doc.RootElement.GetProperty("error").GetString());
+        Assert.Contains("未找到 “RequestRepl”", doc.RootElement.GetProperty("error").GetString());
     }
 
     [Fact]
@@ -66,6 +66,7 @@ public sealed class ApiTests
         var info = new ProcessStartInfo("dotnet")
         {
             RedirectStandardOutput = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
             WorkingDirectory = Path.GetTempPath(),
             UseShellExecute = false,
         };

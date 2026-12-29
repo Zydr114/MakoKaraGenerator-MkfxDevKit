@@ -40,6 +40,15 @@ internal sealed class CliOutput(bool jsonMode, bool quiet, bool verbose)
 
     internal void WriteJson<T>(T payload)
     {
+        // 管道中的 JSON 固定为 UTF-8。Windows 旧代码页可能把弯引号转成未转义的双引号。
+        if (Console.IsOutputRedirected)
+        {
+            using Stream stdout = Console.OpenStandardOutput();
+            JsonSerializer.Serialize(stdout, payload, JsonOptions);
+            stdout.WriteByte((byte)'\n');
+            return;
+        }
+
         string text = JsonSerializer.Serialize(payload, JsonOptions);
         Console.Out.WriteLine(text);
     }
