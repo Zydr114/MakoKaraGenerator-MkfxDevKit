@@ -45,6 +45,18 @@ python3 "$S/scripts/letterpress.py" "$S/assets/brush.json" work/plates --ink '#2
 
 需要 Pillow 和 rsvg-convert。逐字符指定 key、path、width，选填 glint 和 cap（round、square、butt）。检查 proof.png 的每个字，必要时修改造型、减小笔宽或补齐方切端点的外轮廓。查看缩小后的笔画、字腔、浊点与边缘。可编辑的 shell、body、shine 三张 SVG 以及 cells.json 索引留在包外。只将用到的 PNG 登记为 image。cells.json 对应归一化的 [左,上,右,下]，可据此在 Declare 预建查找，避免逐帧读文件或解析 JSON。实际扫色与描边仍需在 MKFX 运行时检查。
 
+## 直接交给 SDK 扫字
+
+使用支持 [字形集](typography.md) 的工具时，可以同时生成描述文件。
+
+```bash
+python3 "$S/scripts/letterpress.py" "$S/assets/brush.json" work/brush --glyph-set brush
+```
+
+将 `glyphSet.json`、`shell.png`、`body.png` 和 `shine.png` 一起放进包的 `art/` 目录，描述文件登记为 `glyphSet`，三张图片登记为 `image`。包级声明 `resources.glyphSet`，包级和同一个 `StyleModulation/cluster` 输出都声明 `cluster.glyph` 与 `cluster.glyphLayers`。运行 `mkfx refresh` 后用 `check --compile --strict` 和 `verify` 检查。目录有变化时同步修改描述内的图层路径。
+
+在 `Declare` 里用 `source.Resources.GetGlyphSet("brush")` 读取字形集。用 `GlyphShape.FromGlyphSet` 取得各层，灰度主体可选 `GlyphColorMode.Multiply`，底壳和高光可选 `GlyphColorMode.Original`。用 `SetGlyphFace` 写到对应独立底字。制版脚本的上留白是 12 个设计单位，描述里四边留白为 14，每字的 `offsetY` 补偿 2，便于和同源 TTF 的 85 单位基线对齐。
+
 ## 让原生材质跟随手绘字
 
 当专属轮廓比高光位置更重要，且目标支持[包内字体和混排](typography.md)时，可将相同的中心线交给 [make_font.py](../scripts/make_font.py)。

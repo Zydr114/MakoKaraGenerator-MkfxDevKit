@@ -18,6 +18,7 @@ def main():
     ap.add_argument("--columns", type=int, default=8)
     ap.add_argument("--tile", type=int, default=256)
     ap.add_argument("--ink", default="#2F2039")
+    ap.add_argument("--glyph-set", metavar="ID", help="Also write an SDK glyphSet.json for PNGs under art/")
     a = ap.parse_args()
     from PIL import Image
 
@@ -25,6 +26,10 @@ def main():
         data = read_letters(a.art)
     except (TypeError, ValueError) as error:
         ap.error(str(error))
+    if a.glyph_set is not None:
+        for label in [a.glyph_set, *(g["key"] for g in data)]:
+            if not label.strip() or re.search(r"[\x00-\x1f\x7f-\x9f\ud800-\udfff]", label) or len(label.encode("utf-16-le")) > 512:
+                ap.error("Glyph set ID and keys must be nonblank, control-free and at most 256 UTF-16 units.")
     if a.columns <= 0 or not 64 <= a.tile <= 1024:
         ap.error("Use a nonempty list, positive column count and a tile size from 64 to 1024.")
     cols = min(a.columns, len(data))
@@ -82,6 +87,21 @@ def main():
     (a.out / "cells.json").write_text(
         json.dumps(cells, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
+    if a.glyph_set is not None:
+        # The SVG has a 12-unit top inset. Compensate for the SDK's symmetric
+        # 14-unit padding so the centerlines align with make_font.py's baseline.
+        descriptor = {
+            "glyphSetVersion": 1,
+            "id": a.glyph_set,
+            "unitsPerEm": 100,
+            "baseline": 85,
+            "atlas": {"columns": cols, "rows": rows, "padding": 14},
+            "layers": {name: f"art/{name}.png" for name in layers},
+            "glyphs": {key: {"cell": index, "offsetY": 2} for index, key in enumerate(cells)},
+        }
+        (a.out / "glyphSet.json").write_text(
+            json.dumps(descriptor, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
 
 
 if __name__ == "__main__":

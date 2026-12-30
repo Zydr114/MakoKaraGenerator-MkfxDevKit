@@ -113,11 +113,35 @@ if (PvScore.At(42999999, 0) != PvAct.Outside ||
 
         self.tool("letterpress", BRUSH, "plates", "--tile", "128")
         out = self.work / "plates"
+        self.assertFalse((out / "glyphSet.json").exists())
         self.assertEqual(json.loads((out / "cells.json").read_bytes())["レ"], [0.5, 0, 1, 1])
         with Image.open(out / "shine.png") as image:
             self.assertIsNotNone(image.crop((0, 0, 128, 128)).getbbox())
             self.assertIsNone(image.crop((128, 0, 256, 128)).getbbox())
         self.tool("letterpress", BRUSH, "plates", reject=True)
+
+    @unittest.skipUnless(
+        find_spec("PIL") and shutil.which("rsvg-convert"), "atlas tools unavailable"
+    )
+    def test_glyph_set_description_preserves_clusters_and_rows(self):
+        source = json.loads(BRUSH.read_bytes())
+        source[0]["key"] = "し\u3099"
+        (self.work / "art.json").write_text(json.dumps(source), encoding="utf-8")
+        self.tool("letterpress", "art.json", "atlas", "--columns", "1", "--glyph-set", "brush")
+        out = self.work / "atlas"
+        doc = json.loads((out / "glyphSet.json").read_bytes())
+        self.assertEqual((doc["id"], doc["glyphSetVersion"]), ("brush", 1))
+        self.assertEqual(doc["atlas"], {"columns": 1, "rows": 2, "padding": 14})
+        self.assertEqual(doc["glyphs"]["し\u3099"], {"cell": 0, "offsetY": 2})
+        self.assertEqual(doc["glyphs"]["レ"]["cell"], 1)
+        self.assertEqual((doc["unitsPerEm"], doc["baseline"]), (100, 85))
+        self.assertEqual(set(doc["layers"]), {"body", "shell", "shine"})
+        for name, path in doc["layers"].items():
+            self.assertEqual(path, f"art/{name}.png")
+            self.assertTrue((out / Path(path).name).is_file())
+        for key in (" ", "a\nb", "𠮷" * 129):
+            self.tool("letterpress", BRUSH, "invalid", "--glyph-set", key, reject=True)
+        self.assertFalse((self.work / "invalid").exists())
 
     @unittest.skipUnless(
         shutil.which("ffmpeg")
