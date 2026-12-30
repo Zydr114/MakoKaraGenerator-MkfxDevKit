@@ -70,7 +70,7 @@ internal sealed class SdkApiIndex
     // 参考表 §20.10 的曲线、事件及订阅为合并段落，没有独立类型标题。
     private static bool Supplementary(INamedTypeSymbol type)
     {
-        if ((type.ContainingType ?? type).Name is "Curves" or "SceneElementIdentity" or "LeadInEventTarget" or "SourceSubscription")
+        if ((type.ContainingType ?? type).Name is "Curves" or "SceneElementIdentity" or "LeadInEventTarget" or "SourceSubscription" or "FontHandle")
             return true;
         for (var parent = type.BaseType; parent != null; parent = parent.BaseType)
             if (parent.Name == "TimelineEvent") return true;

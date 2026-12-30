@@ -18,6 +18,15 @@ internal static class ApiContracts
         {
             ("ITokenTypographyEffect", "ConfigureTypography") or ("TypographyOutput", "Set")
                 => WriteStyle("baseToken", C.TokenTypography, "在 ConfigureTypography 按源 Token 写入排版前的字体族或字号。"),
+            ("TypographyOutput", "SetFont") => WriteFont("baseToken", C.TokenTypography,
+                "在 ConfigureTypography 使用 source.GetFont 取得的包内字体句柄，参与静态排版。"),
+            ("ResourceCatalog" or "TypographyContext", "GetFont") or ("FontHandle", _)
+                => Read(C.FontHandle, "按清单中 role=font 的文件路径与从零开始的集合索引读取本包的固定字体。"),
+            ("ResourceCatalog", "GetGlyphSet") or ("GlyphSet" or "GlyphSetEntry" or "GlyphSetLayer", _)
+                or ("GlyphShape", "FromGlyphSet") => Read(C.GlyphSet,
+                    "按 role=glyphSet 描述内的 id 取得字形集。每层须指向 role=image 文件。用完整字簇文本查找，裁片包含留边。"),
+            ("GlyphShape", "FromPath" or "FromMask") or ("GlyphLayer", "Above" or "Behind")
+                => new([], [], "仅生成字形或装饰层，实际替换须声明 TextOutput.SetGlyphShape 或 SetGlyphFace 的输出。"),
             ("TextFrame", "GetTypography") => Read(C.TypographyRead, "查询字簇的静态排版信息。帧内换字体不改变此结果。"),
             ("VisualFrame", "TryGetDrawnOutline") => Read(C.GeometryOutline, "在 EvaluateVisuals 查询本帧实际绘制轮廓，使用变形前的布局逻辑坐标。"),
             ("TextGeometryIndex", "GetClusterText") => new([], [], "读取完整整形单元的源文本，超出当前装载或绑定时返回 null。"),
@@ -98,6 +107,10 @@ internal static class ApiContracts
         new([capability], [new("StyleModulation", target, [capability])],
             notes + " 能力须同时声明在包和该输出的 requires 中。");
 
+    private static ApiContract WriteFont(string target, string capability, string notes) =>
+        new([capability, C.FontHandle], [new("StyleModulation", target, [capability])],
+            notes + " resources.fontHandle 只需在包级 requires 声明。");
+
     private static ApiContract Style(params string[] requires) => new(requires, Outputs("StyleModulation", StyleTargets, requires),
         "在 Evaluate 按实际写入的字族、底字或文字标记分别声明输出。");
 
@@ -133,6 +146,12 @@ internal static class ApiContracts
         "SetWipe" => new([C.StyleWipe], Outputs("StyleModulation", ["tokenFamily", "baseToken"], [C.StyleWipe]),
             "仅支持字族或底字，不能写文字标记。"),
         "SetFontFamily" => WriteStyle("cluster", C.ClusterFont, "仅可替换独立底字字簇，保持排版与演唱路径。"),
+        "SetFont" => WriteFont("cluster", C.ClusterFont, "用本包字体句柄替换本帧独立底字字簇，保持排版与演唱路径。"),
+        "SetGlyphShape" => WriteStyle("cluster", C.ClusterGlyph, "替换独立底字字簇，主体沿用文字材质与原生扫字。"),
+        "SetGlyphFace" => new([C.ClusterGlyph],
+            [new("StyleModulation", "cluster", [C.ClusterGlyph]),
+                new("StyleModulation", "cluster", [C.ClusterGlyph, C.ClusterGlyphLayers])],
+            "无装饰层时仅需 cluster.glyph。存在装饰层时，在包和同一个字簇输出中同时声明 cluster.glyph 与 cluster.glyphLayers。"),
         "SetFill" => Style(C.StyleFill),
         "SetStrokes" => Style(C.StyleStroke),
         "SetShadow" => Style(C.StyleShadow),

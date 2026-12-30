@@ -23,8 +23,9 @@ public sealed class TypographyTests : IDisposable
 
     [Theory]
     [InlineData("cluster.font", "cluster")]
+    [InlineData("cluster.glyph", "cluster")]
     [InlineData("token.typography", "baseToken")]
-    public async Task TypographyRequiresAnExplicitOutputButNotOpacity(string capability, string target)
+    public async Task TypographyAndShapesRequireAnExplicitOutputButNotOpacity(string capability, string target)
     {
         Assert.Equal(0, InitCommand.Run([Package, "--flat", "--quiet"]));
         var root = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(Package, "manifest.json")))!.AsObject();
@@ -43,6 +44,34 @@ public sealed class TypographyTests : IDisposable
     }
 
     [Fact]
+    public async Task LayerAndBodyCapabilitiesMustShareOneClusterOutput()
+    {
+        Assert.Equal(0, InitCommand.Run([Package, "--flat", "--quiet"]));
+        var root = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(Package, "manifest.json")))!.AsObject();
+        var outputs = root["exports"]![0]!["outputs"]!.AsArray();
+        var write = outputs[1]!;
+        write["target"] = "cluster";
+        write["requires"] = new JsonArray("cluster.glyph");
+        var layers = write.DeepClone();
+        layers["id"] = "layers";
+        layers["requires"] = new JsonArray("cluster.glyphLayers");
+        outputs.Add(layers);
+        root["requires"] = new JsonArray("cluster.glyph", "cluster.glyphLayers", "cluster.opacity");
+        var split = await CheckAsync(root);
+        Assert.Contains(split.Errors, error => error.Contains("cluster.glyphLayers") && error.Contains("StyleModulation/cluster"));
+        outputs.Remove(layers);
+        write["requires"] = new JsonArray("cluster.glyph", "cluster.glyphLayers");
+        var combined = await CheckAsync(root);
+        Assert.True(combined.Ok, string.Join('\n', combined.Errors));
+        var missingOpacity = write.DeepClone();
+        missingOpacity["id"] = "another";
+        missingOpacity["requires"] = new JsonArray();
+        outputs.Add(missingOpacity);
+        root["requires"] = write["requires"]!.DeepClone();
+        Assert.Contains((await CheckAsync(root)).Errors, error => error.Contains("cluster.opacity"));
+    }
+
+    [Fact]
     public void TypographyAndPureHelpersAreDiscoverableFromTheCompiledSdk()
     {
         var index = new SdkApiIndex();
@@ -58,6 +87,20 @@ public sealed class TypographyTests : IDisposable
         Assert.Equal("baseToken", write.Target);
         Assert.Equal(["token.typography"], write.Requires);
         Assert.Equal(["cluster.font"], Assert.Single(Contract("TextOutput.SetFontFamily").Outputs).Requires);
+        Assert.Equal(["resources.fontHandle"], Contract("FontHandle.FaceIndex").Requires);
+        Assert.Equal(["resources.fontHandle"], Contract("ResourceCatalog.GetFont").Requires);
+        Assert.Equal(["resources.fontHandle"], Contract("TypographyContext.GetFont").Requires);
+        Assert.Equal(["cluster.font", "resources.fontHandle"], Contract("TextOutput.SetFont").Requires);
+        Assert.Equal(["cluster.font"], Assert.Single(Contract("TextOutput.SetFont").Outputs).Requires);
+        Assert.Equal(["token.typography", "resources.fontHandle"], Contract("TypographyOutput.SetFont").Requires);
+        Assert.Equal(["resources.glyphSet"], Contract("ResourceCatalog.GetGlyphSet").Requires);
+        Assert.Equal(["resources.glyphSet"], Contract("GlyphSet.TryGetGlyph").Requires);
+        Assert.Equal(["resources.glyphSet"], Contract("GlyphShape.FromGlyphSet").Requires);
+        Assert.Empty(Contract("GlyphShape.FromMask").Requires);
+        Assert.Equal(["cluster.glyph"], Contract("TextOutput.SetGlyphShape").Requires);
+        var face = Contract("TextOutput.SetGlyphFace");
+        Assert.Equal(["cluster.glyph"], face.Requires);
+        Assert.Equal(["cluster.glyph", "cluster.glyphLayers"], face.Outputs[1].Requires);
         Assert.Equal(["geometry.outline"], Contract("VisualFrame.TryGetDrawnOutline").Requires);
         Assert.Empty(Contract("TextGeometryIndex.GetClusterText").Requires);
         Assert.Empty(Contract("GlyphStroke.Expand").Requires);

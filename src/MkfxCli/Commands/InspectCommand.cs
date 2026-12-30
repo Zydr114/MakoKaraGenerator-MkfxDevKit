@@ -119,6 +119,11 @@ internal static class InspectCommand
             emitters = contents.Emitters.Select(em => new { id = em.Id, kind = em.Kind, maxLifetimeUs = em.MaxLifetimeUs }),
             exports = exportsSummary,
             parameters = rawParameters,
+            glyphSets = contents.GlyphSets.IsEmpty ? null : contents.GlyphSets.Select(set => new
+            {
+                id = set.Id, glyphCount = set.Glyphs.Length, columns = set.Columns, rows = set.Rows,
+                unitsPerEm = set.UnitsPerEm, padding = set.Padding, layers = set.Layers.OrderBy(p => p.Key, StringComparer.Ordinal).ToDictionary(),
+            }),
             files = contents.Files.Select(f => new { path = f.Path, role = f.Role, sizeBytes = f.Content.Length, sha256 = f.Sha256 }),
             readme = readmeText,
         };
@@ -136,6 +141,8 @@ internal static class InspectCommand
                 output.Info($"Archive  : {archiveSizeBytes:N0} bytes  sha256={archiveSha256}");
             output.Info($"LineExit : {contents.LineExitDurationUs} us");
             output.Info($"Requires : {(contents.Requires.IsEmpty ? "(none)" : string.Join(", ", contents.Requires))}");
+            foreach (var set in contents.GlyphSets)
+                output.Info($"GlyphSet : {set.Id}  glyphs={set.Glyphs.Length}  atlas={set.Columns}x{set.Rows}  layers={string.Join(",", set.Layers.Keys.Order(StringComparer.Ordinal))}");
             output.Info($"Exports  : {definition.Exports.Length}");
             foreach (var e in definition.Exports)
             {

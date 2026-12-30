@@ -184,13 +184,12 @@ internal static class CheckCommand
             foreach (string target in new[] { "line", "cluster" })
             {
                 string capability = target + ".opacity";
-                bool writes = controller.Outputs.Any(o => o.Kind == "StyleModulation" && o.Target == target);
                 // 旧 2.10 的透明度只要求输出目标。后续字簇写入还要求在该输出上明示能力。
-                bool writesAlternative = target == "cluster" && controller.Outputs.Any(o =>
-                    o.Kind == "StyleModulation" && o.Target == target && o.Requires.Contains("cluster.font"));
-                if (writes && !writesAlternative && !controller.Capabilities.Contains(capability))
+                var writes = controller.Outputs.Where(o => o.Kind == "StyleModulation" && o.Target == target).ToArray();
+                if (!controller.Capabilities.Contains(capability)
+                    && writes.Any(o => target != "cluster" || !o.Requires.Any(r => r is "cluster.font" or "cluster.glyph")))
                     errors.Add($"控制器 {controller.Id} 的 StyleModulation/{target} 输出缺少能力 '{capability}'。");
-                if (!writes && !definition.Requires.Contains(capability)
+                if (writes.Length == 0 && !definition.Requires.Contains(capability)
                     && controller.Outputs.Any(o => o.Requires.Contains(capability)))
                     errors.Add($"控制器 {controller.Id} 启用了可选能力 '{capability}'，但缺少 StyleModulation/{target} 输出。");
             }
@@ -204,7 +203,7 @@ internal static class CheckCommand
 
         foreach (string cap in definition.Contents.Requires)
         {
-            if (cap is "token.typography" or "cluster.font")
+            if (cap is "token.typography" or "cluster.font" or "cluster.glyph")
             {
                 string target = cap == "token.typography" ? "baseToken" : "cluster";
                 if (!definition.Controllers.SelectMany(c => c.Outputs).Any(o =>
@@ -212,6 +211,10 @@ internal static class CheckCommand
                     errors.Add($"清单 requires 声明了 '{cap}'，控制器还须在 StyleModulation/{target} 输出的 requires 中明确声明 '{cap}'。");
                 continue;
             }
+            if (cap == "cluster.glyphLayers" && !definition.Controllers.SelectMany(c => c.Outputs).Any(o =>
+                o.Kind == "StyleModulation" && o.Target == "cluster"
+                    && o.Requires.Contains("cluster.glyph") && o.Requires.Contains("cluster.glyphLayers")))
+                errors.Add("分层字面需要在同一个 StyleModulation/cluster 输出中同时声明 cluster.glyph 和 cluster.glyphLayers。");
             if (cap == "visuals.replacement" && !definition.Contents.Requires.Contains("visuals.textSurface"))
                 errors.Add("visuals.replacement 必须同时声明 visuals.textSurface。");
             if (cap == "graph.params.dynamic" && !declaredOutputs.Any(o =>

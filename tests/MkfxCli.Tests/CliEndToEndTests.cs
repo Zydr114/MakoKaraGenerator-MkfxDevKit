@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using SkiaSharp;
 
 namespace MakoKaraGenerator.MkfxCli.Tests;
 
@@ -97,6 +98,56 @@ public sealed class CliEndToEndTests : IDisposable
         Assert.Equal("archive", inspectDoc.RootElement.GetProperty("sourceKind").GetString());
         Assert.Equal(3, inspectDoc.RootElement.GetProperty("packageVersion").GetInt32());
         Assert.Equal("2.10.0", inspectDoc.RootElement.GetProperty("sdkVersion").GetString());
+        Assert.False(inspectDoc.RootElement.TryGetProperty("glyphSets", out _));
+    }
+
+    [Fact]
+    public async Task GlyphSetCompilesAndRoundTripsWithItsAtlasAndRejectsPartialCells()
+    {
+        string target = Path.Combine(_tempRoot, "Tea");
+        Assert.Equal(0, (await RunCliAsync("init", target, "--flat")).ExitCode);
+        string path = Path.Combine(target, "manifest.json");
+        var root = JsonNode.Parse(await File.ReadAllTextAsync(path))!;
+        root["requires"]!.AsArray().Add("resources.glyphSet");
+        root["files"]!.AsArray().Add(new JsonObject { ["path"] = "set.json", ["role"] = "glyphSet" });
+        root["files"]!.AsArray().Add(new JsonObject { ["path"] = "body.png", ["role"] = "image" });
+        await File.WriteAllTextAsync(path, root.ToJsonString());
+        using var bitmap = new SKBitmap(4, 2);
+        bitmap.Erase(SKColors.White);
+        using var image = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        await File.WriteAllBytesAsync(Path.Combine(target, "body.png"), image.ToArray());
+        const string descriptor = """
+            {"id":"tea","unitsPerEm":100,"atlas":{"columns":2,"rows":1,"padding":14},
+             "layers":{"body":"body.png"},"glyphs":{"ゆ":{"cell":0},"ffi":{"cell":1}}}
+            """;
+        string dataPath = Path.Combine(target, "set.json");
+        await File.WriteAllTextAsync(dataPath, descriptor);
+        string source = Assert.Single(Directory.GetFiles(target, "*.cs", SearchOption.AllDirectories));
+        await File.AppendAllTextAsync(source, """
+
+            public static class Letters
+            {
+                public static GlyphShape Get(DeclareContext source) =>
+                    GlyphShape.FromGlyphSet(source.Resources.GetGlyphSet("tea").GetGlyph("ffi"));
+            }
+            """);
+        Assert.Equal(0, (await RunCliAsync("refresh", target)).ExitCode);
+        var pack = await RunCliAsync("pack", target, "-o", Path.Combine(_tempRoot, "dist"), "--strict", "--json");
+        Assert.True(pack.ExitCode == 0, pack.Stdout + pack.Stderr);
+        string archive = JsonNode.Parse(pack.Stdout)!["packages"]![0]!["outputPath"]!.GetValue<string>();
+        var inspect = await RunCliAsync("inspect", archive, "--json");
+        Assert.True(inspect.ExitCode == 0, inspect.Stdout + inspect.Stderr);
+        var set = Assert.Single(JsonNode.Parse(inspect.Stdout)!["glyphSets"]!.AsArray())!;
+        Assert.Equal("tea", set["id"]!.GetValue<string>());
+        Assert.Equal("body.png", set["layers"]!["body"]!.GetValue<string>());
+        Assert.Equal(2, set["glyphCount"]!.GetValue<int>());
+        Assert.Equal(14, set["padding"]!.GetValue<int>());
+
+        await File.WriteAllTextAsync(dataPath, descriptor.Replace("\"columns\":2", "\"columns\":3"));
+        Assert.Equal(0, (await RunCliAsync("refresh", target)).ExitCode);
+        var broken = await RunCliAsync("check", target, "--compile", "--strict", "--json");
+        Assert.Equal(1, broken.ExitCode);
+        Assert.Contains("PackageGlyphSetGridInvalid", broken.Stdout);
     }
 
     [Fact]
