@@ -187,7 +187,7 @@ internal static class CheckCommand
                 // 旧 2.10 的透明度只要求输出目标。后续字簇写入还要求在该输出上明示能力。
                 var writes = controller.Outputs.Where(o => o.Kind == "StyleModulation" && o.Target == target).ToArray();
                 if (!controller.Capabilities.Contains(capability)
-                    && writes.Any(o => target != "cluster" || !o.Requires.Any(r => r is "cluster.font" or "cluster.glyph")))
+                    && writes.Any(o => target != "cluster" || !o.Requires.Any(r => r is "cluster.font" or "cluster.glyph" or "cluster.style")))
                     errors.Add($"控制器 {controller.Id} 的 StyleModulation/{target} 输出缺少能力 '{capability}'。");
                 if (writes.Length == 0 && !definition.Requires.Contains(capability)
                     && controller.Outputs.Any(o => o.Requires.Contains(capability)))
@@ -196,30 +196,41 @@ internal static class CheckCommand
         }
 
         // 汇总所有控制器导出声明的 (Kind, Target) 组合，避免等到工坊渲染才触发 UndeclaredPackageOutput
-        var declaredOutputs = definition.Controllers
-            .SelectMany(c => c.Outputs)
+        var outputs = definition.Controllers.SelectMany(c => c.Outputs).ToArray();
+        var declaredOutputs = outputs
             .Select(o => (o.Kind, o.Target))
             .ToHashSet();
 
         foreach (string cap in definition.Contents.Requires)
         {
-            if (cap is "token.typography" or "cluster.font" or "cluster.glyph")
+            if (cap is "token.typography" or "cluster.font" or "cluster.glyph" or "cluster.style")
             {
                 string target = cap == "token.typography" ? "baseToken" : "cluster";
-                if (!definition.Controllers.SelectMany(c => c.Outputs).Any(o =>
+                if (!outputs.Any(o =>
                     o.Kind == "StyleModulation" && o.Target == target && o.Requires.Contains(cap)))
                     errors.Add($"清单 requires 声明了 '{cap}'，控制器还须在 StyleModulation/{target} 输出的 requires 中明确声明 '{cap}'。");
                 continue;
             }
-            if (cap == "cluster.glyphLayers" && !definition.Controllers.SelectMany(c => c.Outputs).Any(o =>
+            if (cap == "cluster.glyphLayers" && !outputs.Any(o =>
                 o.Kind == "StyleModulation" && o.Target == "cluster"
                     && o.Requires.Contains("cluster.glyph") && o.Requires.Contains("cluster.glyphLayers")))
                 errors.Add("分层字面需要在同一个 StyleModulation/cluster 输出中同时声明 cluster.glyph 和 cluster.glyphLayers。");
+            if (cap is "sweep.mask" or "visuals.attachment")
+            {
+                if (cap == "sweep.mask" && !definition.Contents.Requires.Contains("sweep.ink"))
+                    errors.Add("sweep.mask 须同时在包级 requires 声明 sweep.ink，以取得本帧扫字场。");
+                if (!outputs.Any(o => o.Kind == "Overlay" && o.Target == "canvas" && o.Requires.Contains(cap)
+                    && (o.Requires.Any(r => r is "visuals.sprites" or "visuals.dynamicPath" or "visuals.mesh2d")
+                        || o.Requires.Contains("visuals.paths") && o.Requires.Contains("resources.svg.vector"))))
+                    errors.Add($"清单 requires 声明了 '{cap}'，须在同一个 Overlay/canvas 输出中明确声明 '{cap}' 和支持的图元能力（图片、SVG 矢量、动态路径或网格）。");
+                continue;
+            }
             if (cap == "visuals.replacement" && !definition.Contents.Requires.Contains("visuals.textSurface"))
                 errors.Add("visuals.replacement 必须同时声明 visuals.textSurface。");
             if (cap == "graph.params.dynamic" && !declaredOutputs.Any(o =>
                 o.Kind == "ImageGraph" && o.Target is "tokenFamily" or "line" or "textMark" or "group"
-                || o.Kind == "StyleModulation" && o.Target is "tokenFamily" or "baseToken" or "textMark"))
+                || o.Kind == "StyleModulation" && o.Target is "tokenFamily" or "baseToken" or "textMark")
+                && !outputs.Any(o => o.Kind == "StyleModulation" && o.Target == "cluster" && o.Requires.Contains("cluster.style")))
                 errors.Add("graph.params.dynamic 需要 ImageGraph 图输出或 StyleModulation 材质输出。");
             (string kind, string[] targets)? expected = cap switch
             {

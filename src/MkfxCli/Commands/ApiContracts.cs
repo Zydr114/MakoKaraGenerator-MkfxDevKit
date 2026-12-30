@@ -58,7 +58,7 @@ internal static class ApiContracts
                 => Read(C.TimelineEventsV2, "只读当前订阅范围内的帧事件，时间单位为微秒。"),
             ("TextFrame", "Shapes") or ("FrameShapes", "TryGetOutline" or "GetStatus")
                 => Read(C.GeometryOutline, "读取真实字簇的原始矢量轮廓。空白、缺字或无矢量轮廓时用 GetStatus 区分原因。"),
-            ("TextFrame", "Sweep") or ("SweepIndex", "Get") or ("SweepField", _)
+            ("TextFrame" or "VisualFrame", "Sweep") or ("SweepIndex", "Get") or ("SweepField", _)
                 => Read(C.SweepInk, "用变形前的排版逻辑坐标读取前沿。先检查 IsAvailable，GetInkSpans 可能返回空数组。"),
             ("AudioFeatures", "Mix") or ("AudioMix", _) => Read(C.AudioSpectrum,
                 "通过 Audio.Mix 读取主音轨分析，先检查 Availability。返回 Signal 的链只能在 Declare 中构建。"),
@@ -152,6 +152,8 @@ internal static class ApiContracts
             [new("StyleModulation", "cluster", [C.ClusterGlyph]),
                 new("StyleModulation", "cluster", [C.ClusterGlyph, C.ClusterGlyphLayers])],
             "无装饰层时仅需 cluster.glyph。存在装饰层时，在包和同一个字簇输出中同时声明 cluster.glyph 与 cluster.glyphLayers。"),
+        "SetClusterFill" or "SetClusterStrokes" => WriteStyle("cluster", C.ClusterStyle,
+            "仅改写独立底字或注音字簇的填充、描边。支持单态或两态，保留原生演唱分段。"),
         "SetFill" => Style(C.StyleFill),
         "SetStrokes" => Style(C.StyleStroke),
         "SetShadow" => Style(C.StyleShadow),
@@ -172,6 +174,11 @@ internal static class ApiContracts
 
     private static ApiContract? Visual(string name, string signature) => name switch
     {
+        "DrawSweptSprite" or "DrawAttachedSprite" => LocalOverlay(name, "Sprites", C.VisualsSprites),
+        "DrawSweptAtlasSprite" or "DrawAttachedAtlasSprite" => LocalOverlay(name, "Sprites", C.VisualsSprites, C.SvgAtlas),
+        "DrawSweptVector" or "DrawAttachedVector" => LocalOverlay(name, "Paths", C.VisualsPaths, C.SvgVector),
+        "DrawSweptPath" or "DrawAttachedPath" => LocalOverlay(name, "DynamicPath", C.VisualsDynamicPath),
+        "DrawSweptMesh2D" or "DrawAttachedMesh2D" => LocalOverlay(name, "Mesh2D", C.VisualsMesh2D),
         "DrawDots" => Overlay("Dots", C.VisualsDots),
         "DrawSegments" => Overlay("Segments", C.VisualsSegments),
         "DrawTrails" => Overlay("Trails", C.VisualsTrails),
@@ -192,6 +199,17 @@ internal static class ApiContracts
         },
         _ => null,
     };
+
+    private static ApiContract LocalOverlay(string name, string primitive, params string[] capabilities)
+    {
+        bool swept = name.StartsWith("DrawSwept", StringComparison.Ordinal);
+        string[] output = [.. capabilities, swept ? C.SweepMask : C.VisualsAttachment];
+        return new(swept ? [.. output, C.SweepInk] : output, [new("Overlay", "canvas", output)],
+            $"在 PreparedEffect.VisualOutputs 声明同名 VisualPrimitiveKind.{primitive}，使用 BehindText 或 AboveText。"
+            + "同名调用按顺序追加，不能与普通批次混写。"
+            + (swept ? "在 EvaluateVisuals 取 frame.Sweep.Get(target)，先裁切再跟随变形。"
+                     : "在目标局部锚点绘制，按 follow 继承几何。"));
+    }
 
     private static ApiContract Overlay(string primitive, params string[] requires) =>
         new(requires, [new("Overlay", "canvas", requires)],

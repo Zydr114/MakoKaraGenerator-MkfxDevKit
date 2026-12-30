@@ -24,6 +24,7 @@ public sealed class TypographyTests : IDisposable
     [Theory]
     [InlineData("cluster.font", "cluster")]
     [InlineData("cluster.glyph", "cluster")]
+    [InlineData("cluster.style", "cluster")]
     [InlineData("token.typography", "baseToken")]
     public async Task TypographyAndShapesRequireAnExplicitOutputButNotOpacity(string capability, string target)
     {
@@ -41,6 +42,31 @@ public sealed class TypographyTests : IDisposable
         Assert.True(correct.Ok, string.Join('\n', correct.Errors));
         var definition = EffectPackageDefinition.Read(await EffectPackageStorage.ReadSupportedDirectoryAsync(Package));
         Assert.Contains(VerifyConfigLoader.BuildAutomatic(definition).Variants, v => v.SampleRubySegments);
+    }
+
+    [Theory]
+    [InlineData("sweep.mask", "visuals.dynamicPath")]
+    [InlineData("visuals.attachment", "visuals.mesh2d")]
+    public async Task LocalVisualsRequireBothPlacementAndPrimitiveOnTheSameOverlay(string placement, string primitive)
+    {
+        Assert.Equal(0, InitCommand.Run([Package, "--flat", "--quiet"]));
+        var root = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(Package, "manifest.json")))!.AsObject();
+        var write = JsonNode.Parse("""{"id":"line","kind":"Overlay","target":"canvas","dependsOn":[]}""")!;
+        root["exports"]![0]!["outputs"] = new JsonArray(write);
+        root["requires"] = new JsonArray(placement, primitive);
+        write["requires"] = new JsonArray(primitive);
+        var missing = await CheckAsync(root);
+        Assert.Contains(missing.Errors, e => e.Contains(placement) && e.Contains("Overlay/canvas"));
+        if (placement == "sweep.mask")
+        {
+            Assert.Contains(missing.Errors, e => e.Contains("sweep.ink"));
+            root["requires"]!.AsArray().Add("sweep.ink");
+        }
+        write["requires"] = new JsonArray(placement);
+        Assert.Contains((await CheckAsync(root)).Errors, e => e.Contains(placement) && e.Contains("Overlay/canvas"));
+        write["requires"] = new JsonArray(placement, primitive);
+        var correct = await CheckAsync(root);
+        Assert.True(correct.Ok, string.Join('\n', correct.Errors));
     }
 
     [Fact]
@@ -101,6 +127,15 @@ public sealed class TypographyTests : IDisposable
         var face = Contract("TextOutput.SetGlyphFace");
         Assert.Equal(["cluster.glyph"], face.Requires);
         Assert.Equal(["cluster.glyph", "cluster.glyphLayers"], face.Outputs[1].Requires);
+        Assert.Equal(["cluster.style"], Contract("TextOutput.SetClusterFill").Requires);
+        Assert.Equal(["cluster.style"], Contract("TextOutput.SetClusterStrokes").Requires);
+        Assert.Equal(["sweep.ink"], Contract("VisualFrame.Sweep").Requires);
+        Assert.Equal(["visuals.sprites", "resources.svg.atlas", "sweep.mask", "sweep.ink"],
+            Contract("VisualOutput.DrawSweptAtlasSprite").Requires);
+        Assert.Equal(["visuals.dynamicPath", "sweep.mask"],
+            Assert.Single(Contract("VisualOutput.DrawSweptPath").Outputs).Requires);
+        Assert.Equal(["visuals.paths", "resources.svg.vector", "visuals.attachment"],
+            Contract("VisualOutput.DrawAttachedVector").Requires);
         Assert.Equal(["geometry.outline"], Contract("VisualFrame.TryGetDrawnOutline").Requires);
         Assert.Empty(Contract("TextGeometryIndex.GetClusterText").Requires);
         Assert.Empty(Contract("GlyphStroke.Expand").Requires);
