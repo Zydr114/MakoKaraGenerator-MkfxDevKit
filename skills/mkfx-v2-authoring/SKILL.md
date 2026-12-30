@@ -10,7 +10,7 @@ description: >-
 
 面向开发者与“许愿式 Agent”的 MakoKaraGenerator SDK v2（`packageVersion: 3`、`sdkVersion: "2.10.0"`、`shaderProfile: "skia-ganesh-3.119.4-v2"`）完整闭环指南。所有操作统一通过单文件 CLI `mkfx` 完成。
 
-用 `mkfx --version` 确认本地 SDK，运行 `mkfx api RequestReplacement --json` 确认离线查询可用。模板使用当前引擎版本。仅接收 SDK 2.10.x，以下版本号说明接口引入时间。旧包须更新清单，核对权限和输出，再运行 `refresh`、`check --compile --strict` 与 `verify`。无留边切片将同一墨迹框分别传给 `Mesh.FragmentsPadded` 的前两个参数。
+用 `mkfx --version` 确认本地 SDK，运行 `mkfx api RequestReplacement --json` 确认离线查询可用。模板使用当前引擎版本。仅接收 SDK 2.10.x，以下版本号说明接口引入时间。2.10 之前的包须更新清单，核对权限和输出，再运行 `refresh`、`check --compile --strict` 与 `verify`。无留边切片将同一墨迹框分别传给 `Mesh.FragmentsPadded` 的前两个参数。
 
 - SDK 2.3 提供 [字形轮廓、Path2 与扫字交点探针](references/guide-glyph-outline-and-sweep.md)。`frame.Shapes` 需要 `geometry.outline`，`frame.Sweep` 需要 `sweep.ink`。只读查询无需额外写入目标。SDK 自带的 `TryGetOutline`、`TryArrivalTime`、`TryAge` 可使用 `out var`。
 - [SDK 2.4 · 局部纹理与连续参数](references/guide-local-textures-and-uniforms.md)。图与材质可在 Declare 中取得类型化槽。帧内绑定句柄不能保存在准备记录中。
@@ -20,6 +20,11 @@ description: >-
 - [SDK 2.8 · 投影、文字表面与残影](references/guide-projection-and-afterimages.md)
 - [SDK 2.9 · 本体替换、碎散与快门](references/guide-text-replacement-and-shutter.md)
 - [SDK 2.10 · 留边切片](references/guide-padded-fragments.md)
+- [精确选字体与字形集](references/guide-glyph-resources.md) · [Token 混排](references/guide-token-typography.md)。按路径和字面索引取得 `FontHandle`，按完整字簇匹配 `glyphSet`。先查 `mkfx api ResourceCatalog.GetGlyphSet --exact --json`。
+- [手绘字面](references/guide-custom-glyphs.md) · [字簇两态样式](references/guide-cluster-style.md)。包内有手绘轮廓或分层图集时优先复用原字位与原生扫字。验证同一个 Token 含多个字簇、缺字、注音和半途扫色。
+- [扫字遮罩与装饰附着](references/guide-sweep-attachment.md) · [笔画与时间工具](references/guide-glyph-helpers.md)。晚期用本次 `VisualFrame.Sweep`，按需选择 `DrawSwept*` 或 `DrawAttached*`。纯计算不需写入输出。
+
+这些扩展沿用 SDK 2.10.0。确认工具链和宿主均支持所用接口，新权限写进包级 `requires`，写入类能力还要核对输出范围。旧包在 `optionalRequires` 声明这些新能力时仍走回退。
 
 音画联动可先选 `synthetic-120bpm` 夹具，再用主音轨复核。投影或残影要测切点两侧和重新装载。本体接管需要同时声明 `visuals.textSurface`、`visuals.replacement` 与目标的 `VisualTransform`，逐项提交获权结果。用 `canvas.motionBlur.enabled` 分别测试单时刻与多样本，比较透明输出和非顺序跳转，注意八次采样共享一帧的图元与历史预算。
 
@@ -129,7 +134,7 @@ mkfx pack MyFx --refresh --strict --json -o dist
 
 - **严格纯度与分配诊断（`MKV2001`–`MKV2009`）**：
   - Builder 保持为局部变量，或直接传递给辅助方法。通过属性访问 Builder 时，分析器可能无法确认局部所有权。受支持的 SDK 查询可用局部 `out var`。
-  - 在 `Declare` 预建固定数据。严格模式拒绝已报告的分配警告，不能保证运行时零分配。`sdk2-purity-16` 对真实 `Mesh2D` 构造器、单元素 `ImmutableArray<Affine2>` 和 `SetStrokes` 的有界隐式参数数组作了精确处理。仍须检查参数中的分配和绘制预算。
+  - 在 `Declare` 预建固定数据。严格模式拒绝已报告的分配警告，不能保证运行时零分配。`sdk2-purity-18` 对真实 `Mesh2D` 构造器、单元素 `ImmutableArray<Affine2>` 和 `SetStrokes`、`SetClusterStrokes` 的有界隐式参数数组作了精确处理。仍须检查参数中的分配和绘制预算。
   - 切片需要保留框外样式时，选择 SDK 2.10 的 `Mesh.FragmentsPadded`。`TextSurface.Bounds` 为墨迹框，`TextSurfaceParts.All` 不会自动扩大网格。
 - **合同严格闭合**：
   - `manifest.json` 根字段仅允许 SDK 规范内字段（不得混入市场元数据或自定义字段）；每次改完文件必须运行 `mkfx refresh`。

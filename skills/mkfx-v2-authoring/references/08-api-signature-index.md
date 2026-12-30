@@ -30,7 +30,7 @@
 | [20.18 SDK 2.7 新类型及扩展成员](#2018-sdk-27-新类型及扩展成员) | [`AudioFeatures`](#audiofeatures-1)、[`ParticleSource.Canvas`](#particlesourcecanvas)、[`ParticleSource.Shape`](#particlesourceshape)、[`Trail`](#trail-1)、[`Attachment`](#attachment)、[`AudioMix`](#audiomix)、[`AudioRhythm`](#audiorhythm)、[`AudioRhythmEvent`](#audiorhythmevent)、[`AudioSpectrumSample`](#audiospectrumsample)、[`CapabilityNames`](#capabilitynames-1)、[`CursorEmissionPlan`](#cursoremissionplan-1)、[`EmitterSource`](#emittersource)、[`EmitterSourceKind`](#emittersourcekind)、[`FrequencyScale`](#frequencyscale)、[`Motion`](#motion)、[`ParticleHead.Fixed`](#particleheadfixed)、[`ParticleSchedule`](#particleschedule-1)、[`ParticleSpace`](#particlespace)、[`RhythmEmissionPlan`](#rhythmemissionplan)、[`Signal<T>`](#signalt)、[`SpriteSheet`](#spritesheet) |
 | [20.19 SDK 2.8 新类型及扩展成员](#2019-sdk-28-新类型及扩展成员) | [`GeometrySample`](#geometrysample-1)、[`Camera25D`](#camera25d)、[`CapabilityNames`](#capabilitynames-2)、[`DeclareContext`](#declarecontext-1)、[`GeometryHistory`](#geometryhistory)、[`ProjectedPoint25D`](#projectedpoint25d)、[`TextOutput`](#textoutput-1)、[`TextSurface`](#textsurface)、[`TextSurfaceParts`](#textsurfaceparts)、[`TextSurfaces`](#textsurfaces)、[`TextWrite.Camera`](#textwritecamera)、[`TextWrite.Transform3D`](#textwritetransform3d)、[`Transform3D`](#transform3d)、[`VisualFrame`](#visualframe-1)、[`VisualOutput`](#visualoutput-1)、[`VisualPrimitiveKind`](#visualprimitivekind-1) |
 | [20.20 SDK 2.9 新类型及扩展成员](#2020-sdk-29-新类型及扩展成员) | [`CapabilityNames`](#capabilitynames-3)、[`Replacements`](#replacements)、[`TextOutput`](#textoutput-2)、[`TextWrite.Replacement`](#textwritereplacement)、[`VisualFrame`](#visualframe-2)、[`VisualOutput`](#visualoutput-2) |
-| [20.21 SDK 2.10 扩展成员](#2021-sdk-210-扩展成员) | [`Mesh`](#mesh-1) |
+| [20.21 SDK 2.10 扩展成员](#2021-sdk-210-扩展成员) | [`Mesh`](#mesh-1)、[`ITokenTypographyEffect`](#itokentypographyeffect)、[`TypographyContext`](#typographycontext)、[`TypographyOutput`](#typographyoutput)、[`ClusterTypography`](#clustertypography)、[`TextFrame`](#textframe-1)、[`TextOutput`](#textoutput-3)、[`TextWrite.FontFamily`](#textwritefontfamily)、[`VisualFrame`](#visualframe-3)、[`CapabilityNames`](#capabilitynames-4) |
 
 ## 20. 完整类型与成员速查
 
@@ -4257,12 +4257,326 @@ sealed class TextWrite.MaterialLayer
 
 ### 20.21 SDK 2.10 扩展成员
 
-[示例与使用说明 · 留边切片](guide-padded-fragments.md)
+[留边切片](guide-padded-fragments.md) · [歌词混排与动态换字体](guide-token-typography.md)
 
 #### Mesh
 
 ```text
   method static Mesh2D FragmentsPadded(Rect2 inkBounds, Rect2 sampleBounds, int columns, int rows, ImmutableArray<Affine2> transforms, ImmutableArray<double> opacities = default)
+```
+
+#### ITokenTypographyEffect
+
+```text
+  method void ConfigureTypography(TypographyContext source, TypographyOutput output)
+```
+
+#### TypographyContext
+
+```text
+  property ImmutableArray<SourceToken> Tokens { get; }
+  property ParameterValues Parameters { get; }
+  property ulong Seed { get; }
+```
+
+#### TypographyOutput
+
+```text
+  method void Set(TokenId tokenId, string? fontFamilyName = null, float? fontSizePx = null)
+```
+
+#### ClusterTypography
+
+```text
+  ctor (string? FontFamilyName, string ResolvedFamilyName, float FontSizePx, int FontWeight, bool IsBold, bool IsItalic)
+  property string? FontFamilyName { get; init; }
+  property string ResolvedFamilyName { get; init; }
+  property float FontSizePx { get; init; }
+  property int FontWeight { get; init; }
+  property bool IsBold { get; init; }
+  property bool IsItalic { get; init; }
+```
+
+#### TextFrame
+
+```text
+  method ClusterTypography? GetTypography(TextClusterTarget target)
+```
+
+#### TextOutput
+
+```text
+  method void SetFontFamily(TextClusterTarget target, string fontFamilyName)
+```
+
+#### TextWrite.FontFamily
+
+```text
+  property string FamilyName { get; }
+```
+
+#### VisualFrame
+
+```text
+  method bool TryGetDrawnOutline(TextClusterTarget target, out GlyphOutline? outline)
+```
+
+#### CapabilityNames
+
+```text
+  const string TokenTypography = "token.typography"
+  const string TypographyRead = "typography.read"
+  const string ClusterFont = "cluster.font"
+```
+
+### 20.22 SDK 2.10 字形与扫字扩展
+
+[手绘字面](guide-custom-glyphs.md) · [字体与字形集](guide-glyph-resources.md) · [两态外观](guide-cluster-style.md) · [扫字与附着](guide-sweep-attachment.md) · [笔画与时钟](guide-glyph-helpers.md)
+
+#### GeometryFollow
+
+```text
+  value Affine = 2
+  value Full = 3
+  value Position = 0
+  value PositionRotation = 1
+```
+
+#### GlyphAnchor
+
+```text
+  value AdvanceCenter = 1
+  value Baseline = 3
+  value InkCenter = 2
+  value Layout = 0
+```
+
+#### GlyphColorMode
+
+```text
+  value Mask = 0
+  value Multiply = 1
+  value Original = 2
+```
+
+#### GlyphStrokeCap
+
+```text
+  value Butt = 0
+  value Round = 1
+  value Square = 2
+```
+
+#### SweepRegion
+
+```text
+  value AheadOfFront = 5
+  value BehindFront = 4
+  value Front = 3
+  value Full = 0
+  value Sung = 1
+  value Unsung = 2
+```
+
+#### FontHandle
+
+```text
+  property ResourceIdentity Identity { get; }
+  property int FaceIndex { get; }
+```
+
+#### ResourceCatalog
+
+```text
+  method FontHandle GetFont(string assetId, int faceIndex = 0)
+  method GlyphSet GetGlyphSet(string id)
+```
+
+#### BeatClock
+
+```text
+  ctor (double bpm, long originUs = 0)
+  method double BeatAt(long timeUs)
+  method double Phase(long timeUs, int beatsPerCycle = 1)
+  property double BeatDurationUs { get; }
+  property double Bpm { get; }
+  property long OriginUs { get; }
+```
+
+#### GlyphFace
+
+```text
+  ctor (GlyphShape body, ImmutableArray<GlyphLayer> layers)
+  property GlyphShape Body { get; }
+  property ImmutableArray<GlyphLayer> Layers { get; }
+```
+
+#### GlyphLayer
+
+```text
+  method static GlyphLayer Above(GlyphShape shape, ColorRgba? tint = null, SweepRegion coverage = SweepRegion.Full, double widthPx = 2)
+  method static GlyphLayer Behind(GlyphShape shape, ColorRgba? tint = null, SweepRegion coverage = SweepRegion.Full, double widthPx = 2)
+  property ColorRgba Tint { get; }
+  property GlyphShape Shape { get; }
+  property SweepRegion Coverage { get; }
+  property bool IsAbove { get; }
+  property double WidthPx { get; }
+```
+
+#### GlyphSet
+
+```text
+  method GlyphSetEntry GetGlyph(string text)
+  method bool TryGetGlyph(string text, out GlyphSetEntry? entry)
+  property ImmutableArray<GlyphSetEntry> Entries { get; }
+  property ResourceIdentity Identity { get; }
+  property int Count { get; }
+```
+
+#### GlyphSetEntry
+
+```text
+  method GlyphSetLayer GetLayer(string name)
+  method bool TryGetLayer(string name, out GlyphSetLayer layer)
+  property Rect2 Source { get; }
+  property double Baseline { get; }
+  property double OffsetX { get; }
+  property double OffsetY { get; }
+  property double Padding { get; }
+  property double Scale { get; }
+  property double UnitsPerEm { get; }
+  property string Text { get; }
+```
+
+#### GlyphShape
+
+```text
+  method static GlyphShape FromGlyphSet(GlyphSetEntry entry, string layer = "body", GlyphColorMode colorMode = GlyphColorMode.Mask)
+  method static GlyphShape FromMask(ImageHandle image, Rect2? source = null, double unitsPerEm = 1, double? baseline = null, double offsetX = 0, double offsetY = 0, double scale = 1, Rect2? designBounds = null, GlyphColorMode colorMode = GlyphColorMode.Mask)
+  method static GlyphShape FromPath(Path2 outline, double unitsPerEm = 1, double? baseline = null, double offsetX = 0, double offsetY = 0, double scale = 1, PathFillRule fillRule = PathFillRule.NonZero)
+  property ImageHandle? Image { get; }
+  property Rect2 DesignBounds { get; }
+  property Rect2 Source { get; }
+  property GlyphColorMode ColorMode { get; }
+  property Path2? Path { get; }
+  property PathFillRule FillRule { get; }
+  property double Baseline { get; }
+  property double OffsetX { get; }
+  property double OffsetY { get; }
+  property double Scale { get; }
+  property double UnitsPerEm { get; }
+```
+
+#### SectionMap&lt;T&gt;
+
+```text
+  ctor (T? fallback, ImmutableArray<ValueTuple<long, T>> sections)
+  method T? At(long timeUs, long originUs = 0)
+  method T? ForLine(SourceLine line, long originUs = 0)
+```
+
+#### TextGeometryIndex
+
+```text
+  method string? GetClusterText(TextClusterTarget target)
+```
+
+#### TextOutput
+
+```text
+  method void SetClusterFill(TextClusterTarget target, TextState state, MaterialValue material)
+  method void SetClusterStrokes(TextClusterTarget target, TextState state, params StrokeValue[] strokes)
+  method void SetFont(TextClusterTarget target, FontHandle font)
+  method void SetGlyphFace(TextClusterTarget target, GlyphFace face)
+  method void SetGlyphShape(TextClusterTarget target, GlyphShape shape)
+```
+
+#### TextWrite.Glyph
+
+```text
+  property GlyphFace Face { get; }
+  property virtual Type EqualityContract { protected get; }
+```
+
+#### TypographyContext
+
+```text
+  method FontHandle GetFont(string assetId, int faceIndex = 0)
+```
+
+#### TypographyOutput
+
+```text
+  method void SetFont(TokenId tokenId, FontHandle font, float? fontSizePx = null)
+```
+
+#### VisualOutput
+
+```text
+  method void DrawAttachedAtlasSprite(OutputId id, TextTarget target, AtlasSprite sprite, GlyphAnchor anchor = GlyphAnchor.AdvanceCenter, GeometryFollow follow = GeometryFollow.Full, bool inheritOpacity = true, Rect2? clip = null)
+  method void DrawAttachedMesh2D(OutputId id, TextTarget target, Mesh2D mesh, GlyphAnchor anchor = GlyphAnchor.AdvanceCenter, GeometryFollow follow = GeometryFollow.Full, bool inheritOpacity = true, Rect2? clip = null)
+  method void DrawAttachedPath(OutputId id, TextTarget target, Path2 path, ColorRgba color, GlyphAnchor anchor = GlyphAnchor.AdvanceCenter, GeometryFollow follow = GeometryFollow.Full, bool inheritOpacity = true, Rect2? clip = null, PathFillRule fillRule = PathFillRule.NonZero)
+  method void DrawAttachedSprite(OutputId id, TextTarget target, Sprite sprite, GlyphAnchor anchor = GlyphAnchor.AdvanceCenter, GeometryFollow follow = GeometryFollow.Full, bool inheritOpacity = true, Rect2? clip = null)
+  method void DrawAttachedVector(OutputId id, TextTarget target, VectorVisual vector, GlyphAnchor anchor = GlyphAnchor.AdvanceCenter, GeometryFollow follow = GeometryFollow.Full, bool inheritOpacity = true, Rect2? clip = null)
+  method void DrawSweptAtlasSprite(OutputId id, AtlasSprite sprite, SweepField sweep, SweepRegion region, double widthPx = 2, double featherPx = 0)
+  method void DrawSweptMesh2D(OutputId id, Mesh2D mesh, SweepField sweep, SweepRegion region, double widthPx = 2, double featherPx = 0)
+  method void DrawSweptPath(OutputId id, Path2 path, ColorRgba color, SweepField sweep, SweepRegion region, double widthPx = 2, double featherPx = 0, PathFillRule fillRule = PathFillRule.NonZero)
+  method void DrawSweptSprite(OutputId id, Sprite sprite, SweepField sweep, SweepRegion region, double widthPx = 2, double featherPx = 0)
+  method void DrawSweptVector(OutputId id, VectorVisual vector, SweepField sweep, SweepRegion region, double widthPx = 2, double featherPx = 0)
+```
+
+#### CapabilityNames
+
+```text
+  const string ClusterGlyph = "cluster.glyph"
+  const string ClusterGlyphLayers = "cluster.glyphLayers"
+  const string ClusterStyle = "cluster.style"
+  const string FontHandle = "resources.fontHandle"
+  const string GlyphSet = "resources.glyphSet"
+  const string SweepMask = "sweep.mask"
+  const string VisualsAttachment = "visuals.attachment"
+```
+
+#### GlyphStroke
+
+```text
+  method static Path2 Expand(Path2 centerline, double width, GlyphStrokeCap cap = GlyphStrokeCap.Round, StrokeJoin join = StrokeJoin.Round, double miterLimit = 4, double tolerance = 0.05)
+```
+
+#### SingingEnvelope
+
+```text
+  method static double Pulse(PerformanceSample performance, long fullDurationUs = 160000)
+```
+
+#### GlyphSetLayer
+
+```text
+  property ImageHandle Image { get; }
+  property Rect2 Source { get; }
+```
+
+#### LineAnimationWindow
+
+```text
+  method static LineAnimationWindow Fit(TextLineLoad load, SourceLine line, long enterUs, long exitUs, long attackUs = 0, long releaseUs = 0, long settleUs = 0, long minimumEnterUs = 0)
+  property Window Enter { get; }
+  property Window? Attack { get; }
+  property Window? Exit { get; }
+  property Window? Release { get; }
+```
+
+#### SweepField
+
+```text
+  method double ProjectTo(Rect2 bounds)
+  method double RegionCoverage(Point2 point, SweepRegion region, double widthPx = 2, double featherPx = 0)
+```
+
+#### VisualFrame
+
+```text
+  property SweepIndex Sweep { get; }
 ```
 
 ## 21. 示例与源码索引
@@ -4300,5 +4614,5 @@ sealed class TextWrite.MaterialLayer
 - [包与能力版本](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Core/Effects/EffectPackageProfiles.cs)、[包参数格式](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Core/Effects/EffectPackageParameterParser.cs)
 - [图文件格式](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Core/Effects/EffectPackageImageGraphs.cs)、[程序格式](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Core/Effects/EffectPackageShaderPrograms.cs)、[SVG 格式](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Core/Effects/EffectPackageSvgResources.Parser.cs)
 - [媒体查询](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/MediaFeatures.cs)、[音频特征](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Scripting.Abstractions/AudioFeatures.cs)
-- [公开签名核对文件](../../../deps/MakoKaraGenerator-App/backend/tests/MakoKaraGenerator.Scripting.Tests/Snapshots/sdk-v2-public-surface.txt)
+- [2.10 原始签名](../../../deps/MakoKaraGenerator-App/backend/tests/MakoKaraGenerator.Scripting.Tests/Snapshots/sdk-v2-public-surface.txt)、[兼容扩展签名](../../../deps/MakoKaraGenerator-App/backend/tests/MakoKaraGenerator.Scripting.Tests/Snapshots/sdk-v2-public-surface.additions.txt)、[排版入口与逐帧写入](../../../deps/MakoKaraGenerator-App/backend/src/MakoKaraGenerator.Scripting.Abstractions/V2/Typography.cs)
 - [冻结 HTTP API 清单](../../../deps/MakoKaraGenerator-App/backend/web/api-index.md)与[行为合同](../../../deps/MakoKaraGenerator-App/backend/web/api-contract.md)

@@ -54,8 +54,10 @@ internal sealed class SdkApiIndex
         foreach (var type in PublicTypes(sdk.GlobalNamespace))
         {
             string typeName = type.ToDisplayString(ShortType);
-            if (!published.Contains(typeName) && !Supplementary(type)) continue;
             string ns = type.ContainingNamespace.ToDisplayString();
+            // 与 SDK 公开面快照相同，V2 命名空间中所有公开类型均属于作者接口。
+            // 兼容增量可由部署程序集直接发现，旧命名空间继续排除宿主专用类型。
+            if (ns != "MakoKaraGenerator.Scripting.V2" && !published.Contains(typeName) && !Supplementary(type)) continue;
             _entries.Add(new(type, type, typeName, ns));
             foreach (var member in type.GetMembers().Where(IsAuthorMember))
                 _entries.Add(new(type, member, typeName, ns));
@@ -68,7 +70,7 @@ internal sealed class SdkApiIndex
     // 参考表 §20.10 的曲线、事件及订阅为合并段落，没有独立类型标题。
     private static bool Supplementary(INamedTypeSymbol type)
     {
-        if ((type.ContainingType ?? type).Name is "Curves" or "SceneElementIdentity" or "LeadInEventTarget" or "SourceSubscription")
+        if ((type.ContainingType ?? type).Name is "Curves" or "SceneElementIdentity" or "LeadInEventTarget" or "SourceSubscription" or "FontHandle")
             return true;
         for (var parent = type.BaseType; parent != null; parent = parent.BaseType)
             if (parent.Name == "TimelineEvent") return true;

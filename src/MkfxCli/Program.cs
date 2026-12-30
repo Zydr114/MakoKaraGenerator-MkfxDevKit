@@ -24,7 +24,7 @@ try
 
     if (effectiveArgs[0] is "-v" or "--version" or "version")
     {
-        string cliVer = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.2.0";
+        string cliVer = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.3.0";
         Console.WriteLine($"mkfx {cliVer} (MakoKaraGenerator Engine {ProductVersion.Current}, SDK {EffectPackageProfiles.V2.SdkVersion})");
         return ExitCodes.Success;
     }

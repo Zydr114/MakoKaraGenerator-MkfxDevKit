@@ -10,7 +10,16 @@ MakoKaraGenerator SDK v2（`.mkfx` / `packageVersion: 3`）独立开发者工具
 
 当前内置 **SDK 2.10.0**，只接收包格式 3、SDK `2.10.x` 的清单。五种 `mkfx init` 模板均从引擎读取 SDK 版本。用 `mkfx --version` 查看安装版本，用 `mkfx api RequestReplacement --json` 离线查询方法签名、参数类型和清单声明。更多示例见 [SDK 专题与示例](skills/mkfx-v2-authoring/references/README.md)。
 
-SDK 2.10 新增 [`Mesh.FragmentsPadded`](skills/mkfx-v2-authoring/references/guide-padded-fragments.md)，用于在切片弯曲时保留描边、辉光和阴影。旧包须迁移清单和源码。无留边切片改用 `Mesh.FragmentsPadded(bounds, bounds, columns, rows, transforms)`。`mkfx doctor --json` 的 `sdkVersion` 和 `scriptSdk.analysisRulesVersion` 可用于记录开发环境。
+SDK 2.10 新增 [`Mesh.FragmentsPadded`](skills/mkfx-v2-authoring/references/guide-padded-fragments.md)，用于在切片弯曲时保留描边、辉光和阴影。2.10 之前的包须迁移清单和源码。无留边切片改用 `Mesh.FragmentsPadded(bounds, bounds, columns, rows, transforms)`。`mkfx doctor --json` 的 `sdkVersion` 和 `scriptSdk.analysisRulesVersion` 可用于记录开发环境。
+
+同为 2.10.x 的构建可能提供不同扩展。本版随 App 同步 [包内字体与字形集](skills/mkfx-v2-authoring/references/guide-glyph-resources.md)、[手绘字面](skills/mkfx-v2-authoring/references/guide-custom-glyphs.md)、[字簇样式](skills/mkfx-v2-authoring/references/guide-cluster-style.md)、[附着与扫字](skills/mkfx-v2-authoring/references/guide-sweep-attachment.md)、[笔画与时钟](skills/mkfx-v2-authoring/references/guide-glyph-helpers.md)。保留既有 2.10.x 清单。用下列命令核实当前编译器和离线索引，再对使用到的功能执行严格编译与渲染验证。
+
+```bash
+mkfx doctor --json
+mkfx api ResourceCatalog.GetGlyphSet --exact --json
+mkfx api TextOutput.SetGlyphFace --exact --json
+mkfx api VisualOutput.DrawSweptSprite --exact --json
+```
 
 ## AI Agent 一键配置（推荐）
 
@@ -44,7 +53,7 @@ irm https://raw.githubusercontent.com/Zydr114/MakoKaraGenerator-MkfxDevKit/main/
 
 > 用 $mkfx-pv-direction 参考我提供的 PV，为这首歌制作一套可跟唱的 MKFX。设计专属字形和材质，按唱句自动切换段落，给我看一处标志性重音和一处快句叠回原片的效果。
 
-附带的 [Python 脚本](skills/mkfx-pv-direction/references/tools.md) 支持抽帧与节奏分析、生成 C# 分段表、手绘笔画制版与制字、混排能力检测及透明字幕试叠。按需安装依赖。当前仓库固定的 Engine 0.126.0 可使用图集方案，动态换字体需支持对应扩展的工具链和宿主。
+附带的 [Python 脚本](skills/mkfx-pv-direction/references/tools.md) 支持抽帧与节奏分析、生成 C# 分段表、手绘笔画制版与制字、混排能力检测及透明字幕试叠。按需安装依赖。当前仓库支持精确选择包内字体、独立字簇替换与原生扫字。交付前请同时核对用户的 App 和 Worker 是否具有所需能力。
 
 ## 从效果构想到预览
 

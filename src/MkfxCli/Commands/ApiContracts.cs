@@ -16,6 +16,23 @@ internal static class ApiContracts
     internal static ApiContract? Lookup(string typeName, string memberName, string signature) =>
         (typeName, memberName) switch
         {
+            ("ITokenTypographyEffect", "ConfigureTypography") or ("TypographyOutput", "Set")
+                => WriteStyle("baseToken", C.TokenTypography, "在 ConfigureTypography 按源 Token 写入排版前的字体族或字号。"),
+            ("TypographyOutput", "SetFont") => WriteFont("baseToken", C.TokenTypography,
+                "在 ConfigureTypography 使用 source.GetFont 取得的包内字体句柄，参与静态排版。"),
+            ("ResourceCatalog" or "TypographyContext", "GetFont") or ("FontHandle", _)
+                => Read(C.FontHandle, "按清单中 role=font 的文件路径与从零开始的集合索引读取本包的固定字体。"),
+            ("ResourceCatalog", "GetGlyphSet") or ("GlyphSet" or "GlyphSetEntry" or "GlyphSetLayer", _)
+                or ("GlyphShape", "FromGlyphSet") => Read(C.GlyphSet,
+                    "按 role=glyphSet 描述内的 id 取得字形集。每层须指向 role=image 文件。用完整字簇文本查找，裁片包含留边。"),
+            ("GlyphShape", "FromPath" or "FromMask") or ("GlyphLayer", "Above" or "Behind")
+                => new([], [], "仅生成字形或装饰层，实际替换须声明 TextOutput.SetGlyphShape 或 SetGlyphFace 的输出。"),
+            ("TextFrame", "GetTypography") => Read(C.TypographyRead, "查询字簇的静态排版信息。帧内换字体不改变此结果。"),
+            ("VisualFrame", "TryGetDrawnOutline") => Read(C.GeometryOutline, "在 EvaluateVisuals 查询本帧实际绘制轮廓，使用变形前的布局逻辑坐标。"),
+            ("TextGeometryIndex", "GetClusterText") => new([], [], "读取完整整形单元的源文本，超出当前装载或绑定时返回 null。"),
+            ("GlyphStroke", "Expand") => new([], [], "沿中心线生成闭合笔画，重叠处使用 NonZero 填充。固定路径可保存在准备记录。"),
+            ("LineAnimationWindow" or "SingingEnvelope" or "BeatClock" or "SectionMap<T>", _)
+                => new([], [], "按歌曲绝对微秒求值。只计算数值，不写入文字输出。"),
             ("TextOutput", "RequestReplacement") or ("VisualOutput", "ReplaceWithMesh")
                 or ("VisualFrame", "Replacements") or ("Replacements", "GrantedTargets" or "IsGranted") => Replacement(),
             ("Mesh", "FragmentsPadded") => new([], [],
@@ -41,7 +58,7 @@ internal static class ApiContracts
                 => Read(C.TimelineEventsV2, "只读当前订阅范围内的帧事件，时间单位为微秒。"),
             ("TextFrame", "Shapes") or ("FrameShapes", "TryGetOutline" or "GetStatus")
                 => Read(C.GeometryOutline, "读取真实字簇的原始矢量轮廓。空白、缺字或无矢量轮廓时用 GetStatus 区分原因。"),
-            ("TextFrame", "Sweep") or ("SweepIndex", "Get") or ("SweepField", _)
+            ("TextFrame" or "VisualFrame", "Sweep") or ("SweepIndex", "Get") or ("SweepField", _)
                 => Read(C.SweepInk, "用变形前的排版逻辑坐标读取前沿。先检查 IsAvailable，GetInkSpans 可能返回空数组。"),
             ("AudioFeatures", "Mix") or ("AudioMix", _) => Read(C.AudioSpectrum,
                 "通过 Audio.Mix 读取主音轨分析，先检查 Availability。返回 Signal 的链只能在 Declare 中构建。"),
@@ -86,6 +103,14 @@ internal static class ApiContracts
     private static ApiOutput[] Outputs(string kind, string[] targets, string[] requires) =>
         [.. targets.Select(target => new ApiOutput(kind, target, requires))];
 
+    private static ApiContract WriteStyle(string target, string capability, string notes) =>
+        new([capability], [new("StyleModulation", target, [capability])],
+            notes + " 能力须同时声明在包和该输出的 requires 中。");
+
+    private static ApiContract WriteFont(string target, string capability, string notes) =>
+        new([capability, C.FontHandle], [new("StyleModulation", target, [capability])],
+            notes + " resources.fontHandle 只需在包级 requires 声明。");
+
     private static ApiContract Style(params string[] requires) => new(requires, Outputs("StyleModulation", StyleTargets, requires),
         "在 Evaluate 按实际写入的字族、底字或文字标记分别声明输出。");
 
@@ -120,6 +145,15 @@ internal static class ApiContracts
         "SetCamera" => Transform(["group"], C.Transform25D),
         "SetWipe" => new([C.StyleWipe], Outputs("StyleModulation", ["tokenFamily", "baseToken"], [C.StyleWipe]),
             "仅支持字族或底字，不能写文字标记。"),
+        "SetFontFamily" => WriteStyle("cluster", C.ClusterFont, "仅可替换独立底字字簇，保持排版与演唱路径。"),
+        "SetFont" => WriteFont("cluster", C.ClusterFont, "用本包字体句柄替换本帧独立底字字簇，保持排版与演唱路径。"),
+        "SetGlyphShape" => WriteStyle("cluster", C.ClusterGlyph, "替换独立底字字簇，主体沿用文字材质与原生扫字。"),
+        "SetGlyphFace" => new([C.ClusterGlyph],
+            [new("StyleModulation", "cluster", [C.ClusterGlyph]),
+                new("StyleModulation", "cluster", [C.ClusterGlyph, C.ClusterGlyphLayers])],
+            "无装饰层时仅需 cluster.glyph。存在装饰层时，在包和同一个字簇输出中同时声明 cluster.glyph 与 cluster.glyphLayers。"),
+        "SetClusterFill" or "SetClusterStrokes" => WriteStyle("cluster", C.ClusterStyle,
+            "仅改写独立底字或注音字簇的填充、描边。支持单态或两态，保留原生演唱分段。"),
         "SetFill" => Style(C.StyleFill),
         "SetStrokes" => Style(C.StyleStroke),
         "SetShadow" => Style(C.StyleShadow),
@@ -140,6 +174,11 @@ internal static class ApiContracts
 
     private static ApiContract? Visual(string name, string signature) => name switch
     {
+        "DrawSweptSprite" or "DrawAttachedSprite" => LocalOverlay(name, "Sprites", C.VisualsSprites),
+        "DrawSweptAtlasSprite" or "DrawAttachedAtlasSprite" => LocalOverlay(name, "Sprites", C.VisualsSprites, C.SvgAtlas),
+        "DrawSweptVector" or "DrawAttachedVector" => LocalOverlay(name, "Paths", C.VisualsPaths, C.SvgVector),
+        "DrawSweptPath" or "DrawAttachedPath" => LocalOverlay(name, "DynamicPath", C.VisualsDynamicPath),
+        "DrawSweptMesh2D" or "DrawAttachedMesh2D" => LocalOverlay(name, "Mesh2D", C.VisualsMesh2D),
         "DrawDots" => Overlay("Dots", C.VisualsDots),
         "DrawSegments" => Overlay("Segments", C.VisualsSegments),
         "DrawTrails" => Overlay("Trails", C.VisualsTrails),
@@ -160,6 +199,17 @@ internal static class ApiContracts
         },
         _ => null,
     };
+
+    private static ApiContract LocalOverlay(string name, string primitive, params string[] capabilities)
+    {
+        bool swept = name.StartsWith("DrawSwept", StringComparison.Ordinal);
+        string[] output = [.. capabilities, swept ? C.SweepMask : C.VisualsAttachment];
+        return new(swept ? [.. output, C.SweepInk] : output, [new("Overlay", "canvas", output)],
+            $"在 PreparedEffect.VisualOutputs 声明同名 VisualPrimitiveKind.{primitive}，使用 BehindText 或 AboveText。"
+            + "同名调用按顺序追加，不能与普通批次混写。"
+            + (swept ? "在 EvaluateVisuals 取 frame.Sweep.Get(target)，先裁切再跟随变形。"
+                     : "在目标局部锚点绘制，按 follow 继承几何。"));
+    }
 
     private static ApiContract Overlay(string primitive, params string[] requires) =>
         new(requires, [new("Overlay", "canvas", requires)],

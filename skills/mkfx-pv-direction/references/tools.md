@@ -6,7 +6,7 @@
 |---|---|---|
 | [scan_pv.py](../scripts/scan_pv.py) | 本地视频 → 时码拼图、帧差与 BPM 候选 | FFmpeg、ffprobe、numpy、Pillow |
 | [score.py](../scripts/score.py) | 演出表 → C# 选段函数和边界时间 | Python 标准库 |
-| [letterpress.py](../scripts/letterpress.py) | 手绘中心线 → 三层 SVG 和 PNG、字格索引 | rsvg-convert、Pillow |
+| [letterpress.py](../scripts/letterpress.py) | 手绘中心线 → 三层 SVG 和 PNG、字格索引，可用 `--glyph-set ID` 生成 SDK 字形集描述 | rsvg-convert、Pillow |
 | [make_font.py](../scripts/make_font.py) | 同一份中心线 → 单色 TTF | fonttools、skia-pathops |
 | [probe_type.py](../scripts/probe_type.py) | [字体扩展检测](typography.md) → 编译记录及像素对照 | mkfx，渲染另需 Vulkan、Pillow 和样例字体 |
 | [overlay.py](../scripts/overlay.py) | 透明预览和原片 → 对应片段的 MP4 | FFmpeg（含 libx264）、ffprobe |
