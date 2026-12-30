@@ -16,6 +16,14 @@ internal static class ApiContracts
     internal static ApiContract? Lookup(string typeName, string memberName, string signature) =>
         (typeName, memberName) switch
         {
+            ("ITokenTypographyEffect", "ConfigureTypography") or ("TypographyOutput", "Set")
+                => WriteStyle("baseToken", C.TokenTypography, "在 ConfigureTypography 按源 Token 写入排版前的字体族或字号。"),
+            ("TextFrame", "GetTypography") => Read(C.TypographyRead, "查询字簇的静态排版信息。帧内换字体不改变此结果。"),
+            ("VisualFrame", "TryGetDrawnOutline") => Read(C.GeometryOutline, "在 EvaluateVisuals 查询本帧实际绘制轮廓，使用变形前的布局逻辑坐标。"),
+            ("TextGeometryIndex", "GetClusterText") => new([], [], "读取完整整形单元的源文本，超出当前装载或绑定时返回 null。"),
+            ("GlyphStroke", "Expand") => new([], [], "沿中心线生成闭合笔画，重叠处使用 NonZero 填充。固定路径可保存在准备记录。"),
+            ("LineAnimationWindow" or "SingingEnvelope" or "BeatClock" or "SectionMap<T>", _)
+                => new([], [], "按歌曲绝对微秒求值。只计算数值，不写入文字输出。"),
             ("TextOutput", "RequestReplacement") or ("VisualOutput", "ReplaceWithMesh")
                 or ("VisualFrame", "Replacements") or ("Replacements", "GrantedTargets" or "IsGranted") => Replacement(),
             ("Mesh", "FragmentsPadded") => new([], [],
@@ -86,6 +94,10 @@ internal static class ApiContracts
     private static ApiOutput[] Outputs(string kind, string[] targets, string[] requires) =>
         [.. targets.Select(target => new ApiOutput(kind, target, requires))];
 
+    private static ApiContract WriteStyle(string target, string capability, string notes) =>
+        new([capability], [new("StyleModulation", target, [capability])],
+            notes + " 能力须同时声明在包和该输出的 requires 中。");
+
     private static ApiContract Style(params string[] requires) => new(requires, Outputs("StyleModulation", StyleTargets, requires),
         "在 Evaluate 按实际写入的字族、底字或文字标记分别声明输出。");
 
@@ -120,6 +132,7 @@ internal static class ApiContracts
         "SetCamera" => Transform(["group"], C.Transform25D),
         "SetWipe" => new([C.StyleWipe], Outputs("StyleModulation", ["tokenFamily", "baseToken"], [C.StyleWipe]),
             "仅支持字族或底字，不能写文字标记。"),
+        "SetFontFamily" => WriteStyle("cluster", C.ClusterFont, "仅可替换独立底字字簇，保持排版与演唱路径。"),
         "SetFill" => Style(C.StyleFill),
         "SetStrokes" => Style(C.StyleStroke),
         "SetShadow" => Style(C.StyleShadow),

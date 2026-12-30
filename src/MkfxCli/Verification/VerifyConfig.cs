@@ -318,7 +318,8 @@ internal static class VerifyConfigLoader
 
         // 使用已解析的实际能力，兼顾启用的可选能力，不为未获授的分支添加场景。
         if (primary is EffectControllerDefinition controller && controller.Capabilities.Any(r => r is
-            "cluster.affine" or "cluster.warp" or "cluster.opacity" or "line.opacity" or "timeline.events.v2"))
+            "cluster.affine" or "cluster.warp" or "cluster.opacity" or "line.opacity" or "timeline.events.v2"
+            or "cluster.font" or "token.typography" or "typography.read"))
         {
             variants.Add(new VariantConfig(
                 Name: "with-ruby",

@@ -185,7 +185,10 @@ internal static class CheckCommand
             {
                 string capability = target + ".opacity";
                 bool writes = controller.Outputs.Any(o => o.Kind == "StyleModulation" && o.Target == target);
-                if (writes && !controller.Capabilities.Contains(capability))
+                // 旧 2.10 的透明度只要求输出目标。后续字簇写入还要求在该输出上明示能力。
+                bool writesAlternative = target == "cluster" && controller.Outputs.Any(o =>
+                    o.Kind == "StyleModulation" && o.Target == target && o.Requires.Contains("cluster.font"));
+                if (writes && !writesAlternative && !controller.Capabilities.Contains(capability))
                     errors.Add($"控制器 {controller.Id} 的 StyleModulation/{target} 输出缺少能力 '{capability}'。");
                 if (!writes && !definition.Requires.Contains(capability)
                     && controller.Outputs.Any(o => o.Requires.Contains(capability)))
@@ -201,6 +204,14 @@ internal static class CheckCommand
 
         foreach (string cap in definition.Contents.Requires)
         {
+            if (cap is "token.typography" or "cluster.font")
+            {
+                string target = cap == "token.typography" ? "baseToken" : "cluster";
+                if (!definition.Controllers.SelectMany(c => c.Outputs).Any(o =>
+                    o.Kind == "StyleModulation" && o.Target == target && o.Requires.Contains(cap)))
+                    errors.Add($"清单 requires 声明了 '{cap}'，控制器还须在 StyleModulation/{target} 输出的 requires 中明确声明 '{cap}'。");
+                continue;
+            }
             if (cap == "visuals.replacement" && !definition.Contents.Requires.Contains("visuals.textSurface"))
                 errors.Add("visuals.replacement 必须同时声明 visuals.textSurface。");
             if (cap == "graph.params.dynamic" && !declaredOutputs.Any(o =>
