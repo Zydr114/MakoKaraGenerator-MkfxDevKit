@@ -8,7 +8,7 @@
 
 `mkfx check --compile --strict` 会把 `MKV2008` / `MKV2009` 提示视为失败。通过检查的工厂和辅助方法仍可能分配对象，应在目标帧率、文本规模和快门采样数下测量。
 
-在 `sdk2-purity-16` 下可以直接用 `new Mesh2D(vertices, indices)` 封装已准备好的不可变数组。固定单动作的 `ImmutableArray<Affine2> moves = [motion]` 与 `ImmutableArray.Create(motion)` 均可用。显式数组、展开表达式和不受控的构造仍会诊断。描边可直接传入最多四个预建 `StrokeValue`。逐字复用同一组描边时，尽量把数组转换移出目标循环。
+在 `sdk2-purity-18` 下可以直接用 `new Mesh2D(vertices, indices)` 封装已准备好的不可变数组。固定单动作的 `ImmutableArray<Affine2> moves = [motion]` 与 `ImmutableArray.Create(motion)` 均可用。显式数组、展开表达式和不受控的构造仍会诊断。`SetStrokes` 和 `SetClusterStrokes` 可直接传入最多四个预建 `StrokeValue`。逐字复用同一组描边时，尽量把数组转换移出目标循环。
 
 切片覆盖与 `TextSurfaceParts` 分开处理。示例见 [SDK 2.10 留边切片](guide-padded-fragments.md)。连续换句时按 `BindingId` 区分装载并用 `ParentId` 匹配同槽接替。若绑定单行但需要预知下一句，选择 `branch` 或 `project` 订阅。不要为每次换句自动执行 `DeclareCut`，它会同时影响全局快门和历史几何。
 

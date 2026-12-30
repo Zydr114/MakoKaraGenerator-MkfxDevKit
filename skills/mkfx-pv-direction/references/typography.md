@@ -2,7 +2,7 @@
 
 ## 先确认哪一套工具真的能运行
 
-仅在考虑使用混排或动态换字体时执行。DevKit 0.2.0 的 Engine 0.126.0 不包含这些扩展，脚本会报告 `PackageCapabilityUnsupported` 并以非零状态退出。此时可继续使用工程字体和[分层图集](direction.md)。在支持扩展的工具链上再检查字体解析和像素变化。下文 `$S` 指向本技能目录。输出路径放在包外，用新目录。
+同为 SDK 2.10.0 的不同构建可能支持不同能力。当前 DevKit 已包含混排、字簇样式、手绘字面与扫字扩展。若旧工具报告 `PackageCapabilityUnsupported`，请使用与目标 App 匹配的构建，或保留旧包的原有方案。下文 `$S` 指向本技能目录。输出路径放在包外，用新目录。
 
 ```bash
 mkfx --version
@@ -12,6 +12,10 @@ mkfx api TypographyOutput.Set --exact --json
 mkfx api TextFrame.GetTypography --exact --json
 mkfx api TextOutput.SetFontFamily --exact --json
 mkfx api VisualFrame.TryGetDrawnOutline --exact --json
+mkfx api ResourceCatalog.GetFont --exact --json
+mkfx api ResourceCatalog.GetGlyphSet --exact --json
+mkfx api TextOutput.SetGlyphFace --exact --json
+mkfx api VisualOutput.DrawSweptSprite --exact --json
 python3 "$S/scripts/probe_type.py" .build/type-check
 ```
 
@@ -32,9 +36,16 @@ python3 "$S/scripts/probe_type.py" .build/type-check
 
 静态阶段在 Declare 读取几何之前，提供源 Token、参数、种子。没有播放时刻和待求解几何。源 Token 自带的可空 TimeRange 仅代表它自己的时间。若整行要用同一外观，优先按行绑定、已知行信息或固定映射选择，避免逐 Token 跨切点误换。没有源行开唱信息时把全行选段留给帧阶段。静态字号是正数画布像素，同一 Token 只能共享声明。后写可按属性覆盖，检查冲突诊断。不要无条件覆盖手调字族。
 
-动态换字体保留原字位、字号、基线、注音锚点和扫字路径，实际墨迹仍可能越界。宽字应在静态阶段先留空间。原静态轮廓与 GetTypography 不反映当前动态字形。TryGetDrawnOutline 返回变换前的逻辑坐标，放到画布还要应用正确映射。检查字体缺字、连字、标记、竖排、字距、行尾裁切和注音。包内字体需有分发权，文件角色为 font，接口使用内部字体族名。仅系统安装的字体不保证在交付环境可用。
+动态换字体保留原字位、字号、基线、注音锚点和扫字路径，实际墨迹仍可能越界。宽字应在静态阶段先留空间。原静态轮廓与 GetTypography 不反映当前动态字形。TryGetDrawnOutline 返回变换前的逻辑坐标，放到画布还要应用正确映射。检查字体缺字、连字、标记、竖排、字距、行尾裁切和注音。包内字体需有分发权，文件角色为 `font`。可用 `source.GetFont` 或 `source.Resources.GetFont` 按包内路径和集合索引取句柄，再用 `SetFont` 写入静态排版或帧内字簇。按名称选字体时使用内部字体族名。仅系统安装的字体不保证在交付环境可用。
 
-## 何时仍然手绘
+## 保留原生扫字的手绘字
+
+1. 通过 `frame.Text.GetClusterText(unit.Target)` 匹配完整源字簇，筛选独立底字。没有对应素材时保留原字。
+2. 用 `GlyphStroke.Expand` 将中心线扩为闭合轮廓，交给 `GlyphShape.FromPath`。有分层图集时用 `GlyphShape.FromGlyphSet`，用 `GlyphLayer.Behind` 放底壳，用 `GlyphLayer.Above` 放高光或只在 `SweepRegion.Sung` 出现的纹理。在 `Declare` 预建字面。
+3. `SetGlyphShape`、`SetGlyphFace` 保留原排版和扫字关系。只需分别着色时使用 `SetClusterFill` 和 `SetClusterStrokes`。演唱时钟仍归所属词元，不要把单词的时长按字符数均分。
+4. 用 `DrawSwept*` 给外部装饰按真实前沿裁切。用 `DrawAttached*` 在字位旁绘制随动挂件。按实际调用声明能力。对旧构建可采用下面的回退方案。
+
+## 旧构建的手绘回退
 
 工程字体和混排解决大多数日常字位，手绘适合独特的轮廓、局部高光与装饰字。只有匹配单字、可独立变换、具有可用的字格和进度，且注音能安全处理时才替换。优先采用目标 SDK 支持的本体接管方式，按实际获权结果绘制。若采用原字透明加精灵的方案，在文本与晚期阶段共享严格一致的可绘制条件，确保关掉游标和装饰后仍有字，避免叠字、空洞和双重透明。无法保证就保留原字形。
 
