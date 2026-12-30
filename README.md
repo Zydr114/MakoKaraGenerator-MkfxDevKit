@@ -1,6 +1,9 @@
 # MakoKaraGenerator-MkfxDevKit
 
-MakoKaraGenerator SDK v2（`.mkfx` / `packageVersion: 3`）独立开发者工具链：包含自包含单文件无头 CLI（`mkfx`）与面向 AI Agent 的 [`mkfx-v2-authoring`](skills/mkfx-v2-authoring/SKILL.md) Skill。
+MakoKaraGenerator SDK v2（`.mkfx` / `packageVersion: 3`）独立开发者工具链，包含单文件无头 CLI（`mkfx`）和两个可配合使用的 AI Agent 技能。
+
+- [`mkfx-v2-authoring`](skills/mkfx-v2-authoring/SKILL.md) 负责效果实现、编译、渲染验证与打包。
+- [`mkfx-pv-direction`](skills/mkfx-pv-direction/SKILL.md) 根据原片设计全曲歌词演出，制作专属字形、编排段落并将字幕叠回原片检查。
 
 - 支持 **Linux x64** 与 **Windows x64**，免装 .NET SDK，内置 **资源圆体（Resource Han Rounded）700** 与 `.NET 10` 脚本编译参考集。
 - 后端编译器与渲染引擎通过 Git Submodule 直接复用 [`MakoKaraGenerator-App`](https://github.com/Zydr114/MakoKaraGenerator-App)。
@@ -14,7 +17,7 @@ SDK 2.10 新增 [`Mesh.FragmentsPadded`](skills/mkfx-v2-authoring/references/gui
 直接复制下面这句话发给你的 AI 编程 Agent，让它自行完成初期环境配置：
 
 ```text
-请参考 https://github.com/Zydr114/MakoKaraGenerator-MkfxDevKit 为当前系统配置 .mkfx 开发环境。安装支持 SDK 2.10.0 的 mkfx，加载同版本的 skills/mkfx-v2-authoring/ Skill，运行 mkfx doctor --json 和 mkfx api RequestReplacement --json，确认渲染环境及离线 API 查询可用。
+请参考 https://github.com/Zydr114/MakoKaraGenerator-MkfxDevKit 为当前系统配置 .mkfx 开发环境。安装支持 SDK 2.10.0 的 mkfx，加载 skills/mkfx-v2-authoring/ 和 skills/mkfx-pv-direction/，运行 mkfx doctor --json 和 mkfx api RequestReplacement --json，确认渲染环境及离线 API 查询可用。
 ```
 
 ## 手动安装
@@ -35,7 +38,13 @@ irm https://raw.githubusercontent.com/Zydr114/MakoKaraGenerator-MkfxDevKit/main/
 
 **2. 加载 AI Agent Skill**
 
-将 [`skills/mkfx-v2-authoring/`](skills/mkfx-v2-authoring/) 复制到项目的 `.agents/skills/mkfx-v2-authoring/`（或全局 Skills 目录），即可直接用自然语言“许愿”生成、渲染自检并打包 `.mkfx`。
+将 [`skills/mkfx-v2-authoring/`](skills/mkfx-v2-authoring/) 整个目录复制到项目的 `.agents/skills/` 或全局 Skills 目录。参考 PV 制作全曲演出时，再将 [`skills/mkfx-pv-direction/`](skills/mkfx-pv-direction/) 连同子目录复制到同一位置。CLI 安装脚本只安装命令行工具。
+
+### 参考 PV 制作全曲演出
+
+> 用 $mkfx-pv-direction 参考我提供的 PV，为这首歌制作一套可跟唱的 MKFX。设计专属字形和材质，按唱句自动切换段落，给我看一处标志性重音和一处快句叠回原片的效果。
+
+附带的 [Python 脚本](skills/mkfx-pv-direction/references/tools.md) 支持抽帧与节奏分析、生成 C# 分段表、手绘笔画制版与制字、混排能力检测及透明字幕试叠。按需安装依赖。当前仓库固定的 Engine 0.126.0 可使用图集方案，动态换字体需支持对应扩展的工具链和宿主。
 
 ## 从效果构想到预览
 
