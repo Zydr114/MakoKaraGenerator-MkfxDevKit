@@ -55,7 +55,7 @@ python3 "$S/scripts/letterpress.py" "$S/assets/brush.json" work/brush --glyph-se
 
 将 `glyphSet.json`、`shell.png`、`body.png` 和 `shine.png` 一起放进包的 `art/` 目录，描述文件登记为 `glyphSet`，三张图片登记为 `image`。包级声明 `resources.glyphSet`，包级和同一个 `StyleModulation/cluster` 输出都声明 `cluster.glyph` 与 `cluster.glyphLayers`。运行 `mkfx refresh` 后用 `check --compile --strict` 和 `verify` 检查。目录有变化时同步修改描述内的图层路径。
 
-在 `Declare` 里用 `source.Resources.GetGlyphSet("brush")` 读取字形集。用 `GlyphShape.FromGlyphSet` 取得各层，灰度主体可选 `GlyphColorMode.Multiply`，底壳和高光可选 `GlyphColorMode.Original`。用 `SetGlyphFace` 写到对应独立底字。制版脚本的上留白是 12 个设计单位，描述里四边留白为 14，每字的 `offsetY` 补偿 2，便于和同源 TTF 的 85 单位基线对齐。
+在 `Declare` 里用 `source.Resources.GetGlyphSet("brush")` 读取字形集，遍历 `Entries` 预建完整字面表。用 `GlyphShape.FromGlyphSet` 取得各层，灰度主体可选 `GlyphColorMode.Multiply`，底壳和高光可选 `GlyphColorMode.Original`。用 `SetGlyphFace` 写到对应独立底字。制版脚本的上留白是 12 个设计单位，描述里四边留白为 14，每字的 `offsetY` 补偿 2，便于和同源 TTF 的 85 单位基线对齐。
 
 ## 让原生材质跟随手绘字
 

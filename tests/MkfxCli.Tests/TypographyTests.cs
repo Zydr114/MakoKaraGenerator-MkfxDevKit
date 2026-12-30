@@ -121,6 +121,7 @@ public sealed class TypographyTests : IDisposable
         Assert.Equal(["token.typography", "resources.fontHandle"], Contract("TypographyOutput.SetFont").Requires);
         Assert.Equal(["resources.glyphSet"], Contract("ResourceCatalog.GetGlyphSet").Requires);
         Assert.Equal(["resources.glyphSet"], Contract("GlyphSet.TryGetGlyph").Requires);
+        Assert.Equal(["resources.glyphSet"], Contract("GlyphSet.Entries").Requires);
         Assert.Equal(["resources.glyphSet"], Contract("GlyphShape.FromGlyphSet").Requires);
         Assert.Empty(Contract("GlyphShape.FromMask").Requires);
         Assert.Equal(["cluster.glyph"], Contract("TextOutput.SetGlyphShape").Requires);
