@@ -2,6 +2,8 @@
 
 ## 先确认哪一套工具真的能运行
 
+用 `mkfx api TextOutput.SetGlyphFace --exact --json` 等命令核对实际使用的接口。结果含 `apiRequirement` 时，在清单顶层 `requires` 加入 `sdk.api.2.10.r1`，并单独声明所需的读写权限。这个修订标记不能放在输出声明中。缺失时，`mkfx check --compile --strict` 会给出 `MKFX2101` 并阻止通过。
+
 同为 SDK 2.10.0 的不同构建可能支持不同能力。当前 DevKit 已包含混排、字簇样式、手绘字面与扫字扩展。若旧工具报告 `PackageCapabilityUnsupported`，请使用与目标 App 匹配的构建，或保留旧包的原有方案。下文 `$S` 指向本技能目录。输出路径放在包外，用新目录。
 
 ```bash

@@ -24,7 +24,9 @@ description: >-
 - [手绘字面](references/guide-custom-glyphs.md) · [字簇两态样式](references/guide-cluster-style.md)。包内有手绘轮廓或分层图集时优先复用原字位与原生扫字。验证同一个 Token 含多个字簇、缺字、注音和半途扫色。
 - [扫字遮罩与装饰附着](references/guide-sweep-attachment.md) · [笔画与时间工具](references/guide-glyph-helpers.md)。晚期用本次 `VisualFrame.Sweep`，按需选择 `DrawSwept*` 或 `DrawAttached*`。纯计算不需写入输出。
 
-这些扩展沿用 SDK 2.10.0。确认工具链和宿主均支持所用接口，新权限写进包级 `requires`，写入类能力还要核对输出范围。旧包在 `optionalRequires` 声明这些新能力时仍走回退。
+这些扩展沿用 SDK 2.10.0。用 `mkfx api BeatClock.Phase --exact --json` 等命令核对实际使用的接口。结果含 `apiRequirement` 时，在包级 `requires` 加入 `sdk.api.2.10.r1`，包括只用新增时间工具的情况。该标记不能写进输出或 `optionalRequires`。按 `contract.requires` 和 `contract.outputs` 另行核对读写权限。旧包在 `optionalRequires` 声明可选绘制能力时仍走原回退。
+
+遇到 `MKFX2101` 时，先核对目标 App 与 Worker。若目标支持首批修订，补上顶层声明后重跑严格检查。若仍需兼容原版宿主，请改用原版 API。
 
 音画联动可先选 `synthetic-120bpm` 夹具，再用主音轨复核。投影或残影要测切点两侧和重新装载。本体接管需要同时声明 `visuals.textSurface`、`visuals.replacement` 与目标的 `VisualTransform`，逐项提交获权结果。用 `canvas.motionBlur.enabled` 分别测试单时刻与多样本，比较透明输出和非顺序跳转，注意八次采样共享一帧的图元与历史预算。
 

@@ -12,10 +12,15 @@ MakoKaraGenerator SDK v2（`.mkfx` / `packageVersion: 3`）独立开发者工具
 
 SDK 2.10 新增 [`Mesh.FragmentsPadded`](skills/mkfx-v2-authoring/references/guide-padded-fragments.md)，用于在切片弯曲时保留描边、辉光和阴影。2.10 之前的包须迁移清单和源码。无留边切片改用 `Mesh.FragmentsPadded(bounds, bounds, columns, rows, transforms)`。`mkfx doctor --json` 的 `sdkVersion` 和 `scriptSdk.analysisRulesVersion` 可用于记录开发环境。
 
-同为 2.10.x 的构建可能提供不同扩展。本版随 App 同步 [包内字体与字形集](skills/mkfx-v2-authoring/references/guide-glyph-resources.md)、[手绘字面](skills/mkfx-v2-authoring/references/guide-custom-glyphs.md)、[字簇样式](skills/mkfx-v2-authoring/references/guide-cluster-style.md)、[附着与扫字](skills/mkfx-v2-authoring/references/guide-sweep-attachment.md)、[笔画与时钟](skills/mkfx-v2-authoring/references/guide-glyph-helpers.md)。保留既有 2.10.x 清单。用下列命令核实当前编译器和离线索引，再对使用到的功能执行严格编译与渲染验证。
+同为 2.10.x 的构建可能提供不同扩展。本版随 App 同步 [包内字体与字形集](skills/mkfx-v2-authoring/references/guide-glyph-resources.md)、[手绘字面](skills/mkfx-v2-authoring/references/guide-custom-glyphs.md)、[字簇样式](skills/mkfx-v2-authoring/references/guide-cluster-style.md)、[附着与扫字](skills/mkfx-v2-authoring/references/guide-sweep-attachment.md)、[笔画与时钟](skills/mkfx-v2-authoring/references/guide-glyph-helpers.md)。用下列命令核实当前编译器和离线索引，再对使用到的功能执行严格编译与渲染验证。
+
+**声明最低 API**　当 `mkfx api` 的结果带 `apiRequirement` 时，把它加入清单顶层 `requires`。例如 `BeatClock` 和 `SectionMap<T>` 需要 `sdk.api.2.10.r1`，`sdkVersion` 仍为 `2.10.0`。该标记只约束宿主版本，实际读写权限单独声明。原版 2.10 API 可继续使用原清单。
+
+`mkfx check --compile` 和默认的 `mkfx pack` 会用 `MKFX2101` 提示漏写的修订。普通模式允许继续，`--strict` 会阻止通过。工具不会自动添加声明。[最低 API 与输出权限](skills/mkfx-v2-authoring/references/10-cli-and-verify-schema.md#11-离线-api-查询)说明了检查和打包流程。
 
 ```bash
 mkfx doctor --json
+mkfx api BeatClock.Phase --exact --json
 mkfx api ResourceCatalog.GetGlyphSet --exact --json
 mkfx api TextOutput.SetGlyphFace --exact --json
 mkfx api VisualOutput.DrawSweptSprite --exact --json
@@ -66,7 +71,7 @@ mkfx doctor                                               # 检查 Vulkan、SDK�
 mkfx api RequestReplacement --json                        # 离线查签名、所需能力与目标
 mkfx init MyFx --template visual --id author.my-fx        # 创建骨架（controller/visual/graph/material/hybrid）
 mkfx refresh MyFx                                         # 刷新 manifest.json 文件 SHA-256
-mkfx check MyFx --compile --strict                        # Roslyn 纯度与资源准入编译（将性能警告视为失败）
+mkfx check MyFx --compile --strict                        # Roslyn 纯度与资源准入编译（警告视为失败）
 mkfx verify MyFx --layout both --focus-sheet --json       # 两套普通/透明拼图与特写
 mkfx preview MyFx --layout single --background washi --format webp -o out/MyFx/washi
 mkfx preview MyFx --debug-layers ruby,cursors --format webp --cover-time 3850ms

@@ -27,11 +27,25 @@ mkfx api TextOutput.RequestReplacement --exact
 mkfx api TextTarget
 mkfx api visuals.replacement --json
 mkfx api Mesh.FragmentsPadded --json
+mkfx api BeatClock.Phase --exact --json
 ```
 
 支持类型名、成员名、`类型.成员` 或能力名，忽略大小写。精确匹配类型会展开直接成员，查询能力名可定位 `CapabilityNames` 常量。默认先尝试精确匹配，无结果时尝试子串匹配。自动化流程可用 `--exact` 限制精确匹配。查无结果时退出码为 1。
 
 读取 `sdkVersion` 和 `results[]`，按声明类型和 `signature` 区分重载。方法结果提供 `returnType` 与 `parameters`，用 `parameters[].fullType` 核实完整类型名，可选参数的默认值见 `parameters[].defaultValue`。有声明提示时，`contract.requires` 列出共同能力，`contract.outputs[]` 列出每种输出的 `kind`、`target` 与对应的 `requires`。根据实际写入目标选择声明。查不到 `contract` 时，按 [SDK 专题](README.md) 核对，不能据此推断无须声明能力。
+
+**最低 API**　结果中的 `apiRequirement` 是仅供包顶层 `requires` 声明的必需项。`BeatClock.Phase` 的 `contract.requires` 为空，仍需 `sdk.api.2.10.r1`。在已有清单中合并所需条目，保留原有读写权限。以下片段适用于同时使用 `BeatClock` 和 `line.opacity` 的控制器。
+
+```json
+{
+  "sdkVersion": "2.10.0",
+  "requires": ["sdk.api.2.10.r1", "line.opacity"]
+}
+```
+
+输出声明只放实际写入所需的权限。不要将 `sdk.api.2.10.r1` 写到输出或 `optionalRequires` 中。原版 2.10 接口（例如 `Mesh.FragmentsPadded`）无需此项。
+
+`check --compile`、`verify` 与默认 `pack` 在 C# 编译成功后按源码中的 SDK 符号核对顶层声明。缺少修订时，`MKFX2101` 指出首处引用的位置和需加入的标记。普通模式报告警告，`--strict` 返回退出码 1 并在写入归档前停止。仅检查清单的 `check` 和 `pack --no-compile` 跳过此分析。`refresh` 只刷新摘要。打包后可用 `mkfx inspect dist/MyFx.mkfx --json` 的 `requires` 核对归档内容。
 
 例如 `TextOutput.RequestReplacement(TextTarget target)` 返回 `void`。整行接管要求 `visuals.textSurface`、`visuals.replacement` 以及 `VisualTransform/line`。按 `contract.manifestExample` 合并清单时保留包内实际入口和其他导出。申请后在 `EvaluateVisuals` 中按 `frame.Replacements.GrantedTargets` 逐项提交。结合 [留边切片示例](guide-padded-fragments.md) 和 `mkfx api VisualOutput.ReplaceWithMesh` 核对提交签名。
 
