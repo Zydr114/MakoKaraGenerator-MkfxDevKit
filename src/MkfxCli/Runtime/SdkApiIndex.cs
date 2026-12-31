@@ -16,7 +16,7 @@ internal sealed class SdkApiIndex
             | SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier
             | SymbolDisplayMiscellaneousOptions.EscapeKeywordIdentifiers);
 
-    private static readonly SymbolDisplayFormat ShortType = TypeFormat(SymbolDisplayTypeQualificationStyle.NameAndContainingTypes);
+    internal static readonly SymbolDisplayFormat ShortType = TypeFormat(SymbolDisplayTypeQualificationStyle.NameAndContainingTypes);
     private static readonly SymbolDisplayFormat FullType = TypeFormat(SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces);
 
     private static readonly SymbolDisplayFormat Signature = ShortType
@@ -38,6 +38,16 @@ internal sealed class SdkApiIndex
         internal string Path => IsType ? TypeName : $"{TypeName}.{Name}";
     }
 
+    private static readonly Lazy<CSharpCompilation> ReferenceCompilation = new(() =>
+    {
+        var paths = ScriptReferenceIdentity.EnumeratePaths(EmbeddedResources.EnsureScriptRefsDirectory());
+        return CSharpCompilation.Create("MkfxApi", references: paths.Select(path => MetadataReference.CreateFromFile(path)),
+            options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+    });
+
+    internal static CSharpCompilation References => ReferenceCompilation.Value;
+    internal static IAssemblySymbol Sdk => (IAssemblySymbol)References.GetAssemblyOrModuleSymbol(References.References.Last())!;
+
     internal SdkApiIndex()
     {
         // 速查表仅用于区分作者类型和同一 DLL 内的宿主类型，不解析其中的文本签名。
@@ -47,11 +57,7 @@ internal sealed class SdkApiIndex
         using var xml = Resource("sdk.xml");
         _comments = XDocument.Load(xml).Descendants("member").ToDictionary(x => (string)x.Attribute("name")!);
 
-        var paths = ScriptReferenceIdentity.EnumeratePaths(EmbeddedResources.EnsureScriptRefsDirectory());
-        var references = paths.Select(path => MetadataReference.CreateFromFile(path)).ToArray();
-        var compilation = CSharpCompilation.Create("MkfxApi", references: references);
-        var sdk = (IAssemblySymbol)compilation.GetAssemblyOrModuleSymbol(references[^1])!;
-        foreach (var type in PublicTypes(sdk.GlobalNamespace))
+        foreach (var type in PublicTypes(Sdk.GlobalNamespace))
         {
             string typeName = type.ToDisplayString(ShortType);
             string ns = type.ContainingNamespace.ToDisplayString();

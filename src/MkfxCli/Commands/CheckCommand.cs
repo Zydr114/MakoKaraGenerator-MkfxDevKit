@@ -4,6 +4,7 @@ using MakoKaraGenerator.MkfxCli.Cli;
 using MakoKaraGenerator.MkfxCli.Runtime;
 using MakoKaraGenerator.Rendering.Skia;
 using MakoKaraGenerator.Scripting.Compilation;
+using MakoKaraGenerator.Scripting.V2;
 
 namespace MakoKaraGenerator.MkfxCli.Commands;
 
@@ -22,7 +23,7 @@ internal static class CheckCommand
 
                 校验效果包目录闭包、manifest 合同、文件 SHA-256 与语义规则。
                   --compile  同时运行 Roslyn C# 14 + 纯度分析器（MKV2001-2009）与全套图片/Shader/图/材质/SVG 准入校验
-                  --strict   将编译器 Warning（含 MKV2008/MKV2009 分配提示）视为失败
+                  --strict   将编译及最低 API 声明警告视为失败
                 """);
             return ExitCodes.Success;
         }
@@ -69,12 +70,10 @@ internal static class CheckCommand
                     output.Error("  [Error] " + err);
                 foreach (var diag in item.Diagnostics)
                 {
-                    string loc = string.IsNullOrEmpty(diag.Path) ? "" : $" {diag.Path}:{diag.Line}:{diag.Column}";
-                    string line = $"  [{diag.Severity}] {diag.Code}{loc} {diag.Message}";
                     if (diag.Severity == "Error" || strict)
-                        output.Error(line);
+                        output.Error(diag.Format());
                     else
-                        output.Info(line);
+                        output.Info(diag.Format());
                 }
             }
         }
@@ -134,7 +133,11 @@ internal static class CheckCommand
 
                     if (compiled.ControllerArtifact is { } artifact)
                     {
-                        foreach (var d in artifact.Diagnostics)
+                        var reports = artifact.Diagnostics;
+                        if (artifact.Succeeded && !contents.Requires.Contains(CapabilityNames.Api210R1)
+                            && SdkApiRevision.FindMissingRequirement(EffectPackageSources.Read(contents), cancellationToken) is { } missing)
+                            reports = reports.Add(missing);
+                        foreach (var d in reports)
                         {
                             diagnostics.Add(new DiagnosticItem(
                                 d.IsError ? "Error" : "Warning",
@@ -149,14 +152,14 @@ internal static class CheckCommand
                     if (!compiled.Succeeded)
                         errors.Add("效果包准入校验或 C# 编译失败。");
                     else if (strict && diagnostics.Any(d => d.Severity == "Warning"))
-                        errors.Add("严格模式下存在编译 Warning（含 MKV2008/MKV2009 提示）。");
+                        errors.Add("严格模式下存在编译或最低 API 声明警告。");
                 }
             }
             catch (EffectPackageException ex)
             {
                 errors.Add($"{ex.Code} ({ex.Path}): {ex.Message}");
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 errors.Add($"{ex.GetType().Name}: {ex.Message}");
             }
@@ -272,7 +275,14 @@ internal static class CheckCommand
         }
     }
 
-    internal sealed record DiagnosticItem(string Severity, string Code, string? Path, int Line, int Column, string Message);
+    internal sealed record DiagnosticItem(string Severity, string Code, string? Path, int Line, int Column, string Message)
+    {
+        internal string Format()
+        {
+            string location = string.IsNullOrEmpty(Path) ? "" : $" {Path}:{Line}:{Column}";
+            return $"  [{Severity}] {Code}{location} {Message}";
+        }
+    }
     internal sealed record PackageCheckResult(
         string Name,
         string PackageDir,

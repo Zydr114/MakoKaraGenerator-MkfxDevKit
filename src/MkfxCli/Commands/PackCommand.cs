@@ -27,7 +27,7 @@ internal static class PackCommand
                   -o, --output  输出目录（默认 ./dist）或单包时的完整 .mkfx 文件路径
                   --refresh     打包前自动刷新 manifest.json 中的 files[].sha256
                   --no-compile  跳过 Roslyn 与资源准入编译（默认开启准入编译）
-                  --strict      严格模式：将编译 Warning 视为失败
+                  --strict      将编译及最低 API 声明警告视为失败
                 """);
             return ExitCodes.Success;
         }
@@ -80,7 +80,7 @@ internal static class PackCommand
                         output.Error($"{resolved.DisplayName}: 打包前校验失败");
                         foreach (string err in check.Errors) output.Error("  - " + err);
                         foreach (var d in check.Diagnostics)
-                            output.Error($"  [{d.Severity}] {d.Code} {d.Path}:{d.Line}:{d.Column} {d.Message}");
+                            output.Error(d.Format());
                     }
                     continue;
                 }
@@ -124,6 +124,8 @@ internal static class PackCommand
 
                 if (!output.JsonMode)
                 {
+                    foreach (var d in check.Diagnostics)
+                        output.Info(d.Format());
                     output.Info($"{resolved.DisplayName}: 已打包 -> {targetPath} ({archiveBytes.LongLength:N0} bytes, sha256={archiveSha256[..16]}…)");
                 }
             }

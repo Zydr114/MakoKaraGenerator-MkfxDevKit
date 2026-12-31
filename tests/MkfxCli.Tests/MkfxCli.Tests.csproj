@@ -17,6 +17,8 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <EmbeddedResource Include="../../deps/MakoKaraGenerator-App/backend/tests/MakoKaraGenerator.Scripting.Tests/Snapshots/sdk-v2-public-surface*.txt"
+                      LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

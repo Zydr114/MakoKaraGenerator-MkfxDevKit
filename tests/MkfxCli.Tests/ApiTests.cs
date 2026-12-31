@@ -6,6 +6,21 @@ namespace MakoKaraGenerator.MkfxCli.Tests;
 
 public sealed class ApiTests
 {
+    [Theory]
+    [InlineData("BeatClock.Phase", true)]
+    [InlineData("TextGeometryIndex.GetClusterText", true)]
+    [InlineData("Mesh.FragmentsPadded", false)]
+    public async Task MinimumApiIsSeparateFromDrawingPermissions(string query, bool requiresRevision)
+    {
+        var (code, stdout) = await RunApi(query, "--exact", "--json");
+        Assert.Equal(0, code);
+        using var doc = JsonDocument.Parse(stdout);
+        var item = Assert.Single(doc.RootElement.GetProperty("results").EnumerateArray());
+        Assert.Equal(requiresRevision, item.TryGetProperty("apiRequirement", out var requirement));
+        if (requiresRevision) Assert.Equal("sdk.api.2.10.r1", requirement.GetString());
+        Assert.Empty(item.GetProperty("contract").GetProperty("requires").EnumerateArray());
+    }
+
     [Fact]
     public async Task ReplacementLookupReportsTypesAndManifestWithoutProjectOrNetwork()
     {

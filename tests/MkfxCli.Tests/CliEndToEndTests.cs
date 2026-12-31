@@ -102,6 +102,55 @@ public sealed class CliEndToEndTests : IDisposable
     }
 
     [Fact]
+    public async Task RevisionIsCheckedOnCacheHitsAndSurvivesStrictPackAndInspect()
+    {
+        const string revision = "sdk.api.2.10.r1";
+        string target = Path.Combine(_tempRoot, "Clock");
+        string archive = Path.Combine(_tempRoot, "Clock.mkfx");
+        Assert.Equal(0, (await RunCliAsync("init", target, "--flat")).ExitCode);
+        string source = Assert.Single(Directory.GetFiles(target, "*.cs", SearchOption.AllDirectories));
+        await File.AppendAllTextAsync(source, """
+
+            public static class Timing
+            {
+                public static double Phase(BeatClock clock) => clock.Phase(0);
+            }
+            """);
+        Assert.Equal(0, (await RunCliAsync("refresh", target)).ExitCode);
+        string path = Path.Combine(target, "manifest.json");
+        string original = await File.ReadAllTextAsync(path);
+        var check = await RunCliAsync("check", target, "--compile", "--json");
+        Assert.True(check.ExitCode == 0, check.Stdout + check.Stderr);
+        var warning = Assert.Single(JsonNode.Parse(check.Stdout)!["packages"]![0]!["diagnostics"]!.AsArray())!;
+        Assert.Equal("Warning", warning["severity"]!.GetValue<string>());
+        Assert.Equal("MKFX2101", warning["code"]!.GetValue<string>());
+        Assert.Contains("BeatClock", warning["message"]!.GetValue<string>());
+        Assert.Contains(revision, warning["message"]!.GetValue<string>());
+
+        var strict = await RunCliAsync("check", target, "--compile", "--strict");
+        Assert.Equal(1, strict.ExitCode);
+        Assert.Contains("MKFX2101", strict.Stderr);
+        var denied = await RunCliAsync("pack", target, "-o", archive, "--strict", "--json");
+        Assert.Equal(1, denied.ExitCode);
+        Assert.Contains("MKFX2101", denied.Stdout);
+        Assert.False(File.Exists(archive));
+        var legacy = await RunCliAsync("pack", target, "-o", Path.Combine(_tempRoot, "legacy.mkfx"));
+        Assert.Equal(0, legacy.ExitCode);
+        Assert.Contains("MKFX2101", legacy.Stdout);
+        Assert.Equal(original, await File.ReadAllTextAsync(path));
+
+        var manifest = JsonNode.Parse(original)!;
+        manifest["requires"]!.AsArray().Add(revision);
+        await File.WriteAllTextAsync(path, manifest.ToJsonString());
+        var accepted = await RunCliAsync("pack", target, "-o", archive, "--strict", "--json");
+        Assert.True(accepted.ExitCode == 0, accepted.Stdout + accepted.Stderr);
+        Assert.DoesNotContain("MKFX2101", accepted.Stdout);
+        var inspect = await RunCliAsync("inspect", archive, "--json");
+        Assert.Equal(0, inspect.ExitCode);
+        Assert.Contains(revision, JsonNode.Parse(inspect.Stdout)!["requires"]!.AsArray().Select(x => x!.GetValue<string>()));
+    }
+
+    [Fact]
     public async Task GlyphSetCompilesAndRoundTripsWithItsAtlasAndRejectsPartialCells()
     {
         string target = Path.Combine(_tempRoot, "Tea");
@@ -109,6 +158,7 @@ public sealed class CliEndToEndTests : IDisposable
         string path = Path.Combine(target, "manifest.json");
         var root = JsonNode.Parse(await File.ReadAllTextAsync(path))!;
         root["requires"]!.AsArray().Add("resources.glyphSet");
+        root["requires"]!.AsArray().Add("sdk.api.2.10.r1");
         root["files"]!.AsArray().Add(new JsonObject { ["path"] = "set.json", ["role"] = "glyphSet" });
         root["files"]!.AsArray().Add(new JsonObject { ["path"] = "body.png", ["role"] = "image" });
         await File.WriteAllTextAsync(path, root.ToJsonString());

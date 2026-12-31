@@ -136,7 +136,7 @@ internal static class VerifyCommand
             {
                 foreach (string err in check.Errors) output.Error("  [Error] " + err);
                 foreach (var d in check.Diagnostics)
-                    output.Error($"  [{d.Severity}] {d.Code} {d.Path}:{d.Line}:{d.Column} {d.Message}");
+                    output.Error(d.Format());
             }
             return ExitCodes.ValidationFailed;
         }
@@ -162,6 +162,7 @@ internal static class VerifyCommand
             if (File.Exists(tempArchive)) File.Delete(tempArchive);
         }
 
+        foreach (var d in check.Diagnostics) output.Info(d.Format());
         output.Info($"   OK  {contents.PackageId}  {contents.Revision[..Math.Min(19, contents.Revision.Length)]}…  导出: {string.Join(", ", check.Exports)}");
 
         // 2. 加载验证场景配置

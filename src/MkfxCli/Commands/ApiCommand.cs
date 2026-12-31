@@ -45,6 +45,7 @@ internal static class ApiCommand
         {
             item.Kind, item.Name, item.DeclaringType, item.Namespace, item.Signature,
             item.ReturnType, item.Parameters, item.Summary, item.Remarks,
+            apiRequirement = SdkApiRevision.Requirement(item.DeclaringType, item.Name),
             contract = ApiContracts.Lookup(item.DeclaringType, item.Name, item.Signature),
         }).ToArray();
         bool ok = results.Length > 0;
@@ -62,6 +63,8 @@ internal static class ApiCommand
                 if (result.Parameters != null)
                     foreach (var parameter in result.Parameters)
                         output.Info($"  {parameter.Name}  {parameter.FullType}");
+                if (result.apiRequirement is { } required)
+                    output.Info($"  顶层 requires  {required}");
                 if (result.contract is not { } contract) continue;
                 if (contract.Requires.Length > 0)
                     output.Info($"  requires  {string.Join(", ", contract.Requires)}");
